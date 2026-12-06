@@ -38,10 +38,16 @@ export function AuthForm({
     (!isSignUp || handle.length >= 3) &&
     !busy;
   const title = isSignUp ? "Create your account" : isForgot ? "Reset your password" : "Sign in";
-  const cleanedNext = useMemo(
-    () => (next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/profile"),
-    [next]
-  );
+  // Only same-site paths. Parse rather than pattern-match: "/\t/host" resolves to another site.
+  const cleanedNext = useMemo(() => {
+    try {
+      const base = "https://same.site";
+      const target = new URL(next, base);
+      return next.startsWith("/") && target.origin === base ? `${target.pathname}${target.search}${target.hash}` : "/profile";
+    } catch {
+      return "/profile";
+    }
+  }, [next]);
 
   async function continueWithGitHub() {
     if (!configured || busy) return;

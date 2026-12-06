@@ -5,9 +5,13 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const next = url.searchParams.get("next") || "/profile";
-  // Only same-site paths: "//host" or "/\\host" would leave the site.
-  const safeNext = next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/profile";
-  const redirectTo = new URL(safeNext, url.origin);
+  // Only same-site paths. Parse rather than pattern-match: "//host", "/\\host" and "/\t/host"
+  // all resolve to another site.
+  let redirectTo = new URL("/profile", url.origin);
+  try {
+    const target = new URL(next, url.origin);
+    if (next.startsWith("/") && target.origin === url.origin) redirectTo = target;
+  } catch {}
   const join = url.searchParams.get("join")?.trim();
   const supabase = await createServerSupabaseClient();
 
