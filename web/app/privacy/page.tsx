@@ -9,6 +9,7 @@ export default function PrivacyPage() {
       <section>
         <h2>What We Store</h2>
         <p>Burnt stores your account email, handle, display name, and any company, bio, website, or avatar you add. Your email is private. Your profile and posted screenshots, token counts, models, and captions are public. We also store follows, friends, nudges, organization memberships, blocks, and reports to run the service.</p>
+        <p>If you sign in with GitHub, we receive your GitHub email, username, name, and avatar, and use them to start your profile. If you sign in with Apple, we receive the email Apple shares with us (which can be a private relay address) and, the first time only, your name.</p>
       </section>
       <section>
         <h2>Hosting and Analytics</h2>
