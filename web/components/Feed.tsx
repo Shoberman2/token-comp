@@ -12,18 +12,44 @@ import type { Burn, Suggestion } from "@/lib/types";
 
 export function Feed() {
   const [burns, setBurns] = useState<Burn[] | null>(null);
+  const [viewerId, setViewerId] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
+  const [revision, setRevision] = useState(0);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
 
   useEffect(() => {
-    fetch("/api/feed")
+    const controller = new AbortController();
+    const { signal } = controller;
+    fetch("/api/feed", { signal })
+      .then((r) => {
+        if (!r.ok) throw new Error();
+        return r.json();
+      })
+      .then((d) => {
+        if (signal.aborted) return;
+        setBurns(d.burns);
+        setViewerId(d.viewerId ?? null);
+      })
+      .catch(() => {
+        if (!signal.aborted) setBurns((current) => current ?? []);
+      });
+    fetch("/api/discover", { signal })
       .then((r) => r.json())
-      .then((d) => setBurns(d.burns as Burn[]))
-      .catch(() => setBurns([]));
-    fetch("/api/discover")
-      .then((r) => r.json())
-      .then((d) => setSuggestions((d.suggestions as Suggestion[]).slice(0, 12)))
+      .then((d) => {
+        if (!signal.aborted) setSuggestions((d.suggestions as Suggestion[]).slice(0, 12));
+      })
       .catch(() => {});
-  }, []);
+    return () => controller.abort();
+  }, [revision]);
+
+  function moderated(burn: Burn, action: "report" | "block") {
+    if (action === "block") {
+      setBurns((current) => current?.filter((item) => item.userId !== burn.userId) ?? null);
+      setSuggestions((current) => current.filter((person) => person.handle !== burn.handle));
+    }
+    setNotice(action === "block" ? `Blocked @${burn.handle}.` : "Report sent.");
+    setRevision((current) => current + 1);
+  }
 
   if (burns === null) {
     return (
@@ -37,6 +63,7 @@ export function Feed() {
 
   return (
     <div className="flex flex-col gap-6">
+      {notice && <p role="status" className="text-fog">{notice}</p>}
       {suggestions.length > 0 && <DiscoverRail suggestions={suggestions} />}
 
       {burns.length === 0 ? (
@@ -54,7 +81,7 @@ export function Feed() {
           </Link>
         </div>
       ) : (
-        burns.map((b, i) => <BurnCard key={b.id} burn={b} index={i} />)
+        burns.map((b, i) => <BurnCard key={b.id} burn={b} index={i} viewerId={viewerId} onModerated={(action) => moderated(b, action)} />)
       )}
     </div>
   );

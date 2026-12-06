@@ -6,6 +6,7 @@ import { Camera, Copy, Loader2, LogOut, Save } from "lucide-react";
 import { Avatar } from "./Avatar";
 import { ModelSelect } from "./ModelSelect";
 import { OrgSection } from "./OrgSection";
+import { BlockedPeople, DeleteAccount } from "./AccountSafety";
 import { compact } from "@/lib/format";
 import { BASE_MODELS } from "@/lib/models";
 import { createClient, isBrowserSupabaseConfigured } from "@/lib/supabase/client";
@@ -56,7 +57,7 @@ export function ProfileEditor() {
       .then((data) => {
         if (!alive) return;
         if (!data?.profile) {
-          setNeedsAuth(true);
+          setNeedsAuth(data?.requiresAuth !== false);
           return;
         }
         const next = data.profile as Profile;
@@ -181,7 +182,12 @@ export function ProfileEditor() {
   }
 
   if (!profile) {
-    return <div className="glass rounded-card p-5 text-sm text-fog">{error || "Could not load profile."}</div>;
+    return (
+      <div className="space-y-4">
+        <p className="glass rounded-card p-5 text-sm text-fog">{error || "Could not load profile."}</p>
+        {!error && <DeleteAccount />}
+      </div>
+    );
   }
 
   return (
@@ -305,6 +311,8 @@ export function ProfileEditor() {
       </section>
 
       <OrgSection />
+      <BlockedPeople />
+      <DeleteAccount />
     </div>
   );
 }

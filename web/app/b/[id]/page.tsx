@@ -5,6 +5,7 @@ import { BurnCard } from "@/components/BurnCard";
 import { ShareButton } from "@/components/ShareButton";
 import { compact } from "@/lib/format";
 import { getBurn } from "@/lib/store";
+import { getCurrentSupabaseUser } from "@/lib/supabase/server";
 
 type BurnPageProps = {
   params: Promise<{ id: string }>;
@@ -38,7 +39,7 @@ export async function generateMetadata({ params }: BurnPageProps): Promise<Metad
 
 export default async function BurnPage({ params, searchParams }: BurnPageProps) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
-  const burn = await getBurn(id);
+  const [burn, viewer] = await Promise.all([getBurn(id), getCurrentSupabaseUser()]);
   if (!burn) notFound();
 
   const shareText = `@${burn.handle} burned ${compact(burn.tokens)} AI tokens today.`;
@@ -71,7 +72,7 @@ export default async function BurnPage({ params, searchParams }: BurnPageProps) 
         </Link>
       </header>
 
-      <BurnCard burn={burn} />
+      <BurnCard burn={burn} viewerId={viewer?.id} />
 
       <section className="glass flex flex-col items-center gap-3 rounded-card px-6 py-8 text-center">
         <p className="font-display text-lg font-bold">Your turn.</p>
