@@ -18,6 +18,10 @@ final class AppModel {
     var authBusy = false
     var loadError: String?
     var authNotice: String?
+    var moderationNotice: String?
+    private var feedRequest = 0
+    private var boardRequest = 0
+
 
     var isAuthenticated: Bool { profile != nil }
 
@@ -31,27 +35,36 @@ final class AppModel {
     }
 
     func loadBoard() async {
+        boardRequest += 1
+        let request = boardRequest
         loadingBoard = true
-        defer { loadingBoard = false }
+        defer { if request == boardRequest { loadingBoard = false } }
         do {
             async let entryRequest = API.leaderboard(range)
             async let statsRequest = API.stats()
-            entries = try await entryRequest
-            stats = try await statsRequest
+            let nextEntries = try await entryRequest
+            let nextStats = try await statsRequest
+            guard request == boardRequest else { return }
+            entries = nextEntries
+            stats = nextStats
             loadError = nil
         } catch {
-            loadError = friendly(error)
+            if request == boardRequest { loadError = friendly(error) }
         }
     }
 
     func loadFeed() async {
+        feedRequest += 1
+        let request = feedRequest
         loadingFeed = true
-        defer { loadingFeed = false }
+        defer { if request == feedRequest { loadingFeed = false } }
         do {
-            feed = try await API.feed()
+            let nextFeed = try await API.feed()
+            guard request == feedRequest else { return }
+            feed = nextFeed
             loadError = nil
         } catch {
-            loadError = friendly(error)
+            if request == feedRequest { loadError = friendly(error) }
         }
     }
 
@@ -145,6 +158,31 @@ final class AppModel {
         me = nil
         authNotice = nil
         Task { await loadFeed() }
+    }
+
+    func deleteAccount() async throws {
+        authBusy = true
+        defer { authBusy = false }
+        try await API.deleteAccount()
+        signOut()
+        authNotice = "Your account was deleted."
+        feed = []
+        entries = []
+        moderationNotice = nil
+        await loadBoard()
+    }
+
+    func block(userId: String, handle: String) async throws {
+        try await API.setBlock(userId: userId, blocked: true)
+        feed.removeAll { $0.userId == userId }
+        entries.removeAll { $0.handle == handle }
+        moderationNotice = "Blocked @\(handle)."
+    }
+
+    func refreshModeratedContent() async {
+        async let feed: Void = loadFeed()
+        async let board: Void = loadBoard()
+        _ = await (feed, board)
     }
 
     func refreshAll() async {

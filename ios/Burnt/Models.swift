@@ -2,6 +2,7 @@ import Foundation
 
 struct Burn: Codable, Identifiable, Hashable {
     let id: String
+    var userId: String? = nil
     let handle: String
     let displayName: String
     let avatar: String
@@ -77,6 +78,12 @@ struct LeaderboardResponse: Codable {
 
 struct FeedResponse: Codable {
     let burns: [Burn]
+}
+
+struct BlockedPerson: Decodable, Identifiable {
+    let id: String
+    let handle: String
+    let displayName: String
 }
 
 struct ProfileResponse: Codable {

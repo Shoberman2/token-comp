@@ -1,6 +1,8 @@
 import Foundation
 
 enum AppConfig {
+    static let websiteURL = URL(string: "https://www.aitokenmaxxing.co")!
+
     /// Override at runtime with the "burnt.baseURL" UserDefaults key.
     static var baseURL: URL {
         if let override = UserDefaults.standard.string(forKey: "burnt.baseURL"),
@@ -63,7 +65,8 @@ enum API {
     static func leaderboard(_ range: Timeframe) async throws -> [RankEntry] {
         let data = try await get(
             "api/leaderboard",
-            queryItems: [URLQueryItem(name: "range", value: range.rawValue)]
+            queryItems: [URLQueryItem(name: "range", value: range.rawValue)],
+            authorized: SessionStore.load() != nil
         )
         return try decode(LeaderboardResponse.self, from: data).entries
     }
@@ -85,8 +88,10 @@ enum API {
         try decode(Me.self, from: await get("api/me", authorized: true))
     }
 
-    static func profile() async throws -> UserProfile {
-        let response = try decode(ProfileResponse.self, from: await get("api/profile", authorized: true))
+    static func profile(handle: String? = nil) async throws -> UserProfile {
+        let query = handle.map { [URLQueryItem(name: "handle", value: $0)] } ?? []
+        let data = try await get("api/profile", queryItems: query, authorized: handle == nil || SessionStore.load() != nil)
+        let response = try decode(ProfileResponse.self, from: data)
         guard let profile = response.profile else {
             throw APIError(message: "Your profile is not ready yet.")
         }
@@ -100,6 +105,33 @@ enum API {
             throw APIError(message: "The server did not return your profile.")
         }
         return profile
+    }
+
+    static func deleteAccount() async throws {
+        var request = URLRequest(url: url("api/account"))
+        request.httpMethod = "DELETE"
+        _ = try await perform(request, authorized: true)
+    }
+
+    static func blockedPeople() async throws -> [BlockedPerson] {
+        struct Response: Decodable { let blocks: [BlockedPerson] }
+        let data = try await get("api/blocks", authorized: true)
+        return try decode(Response.self, from: data).blocks
+    }
+
+    static func setBlock(userId: String, blocked: Bool) async throws {
+        _ = try await sendJSON(
+            "api/blocks", method: blocked ? "POST" : "DELETE",
+            value: ["userId": userId], authorized: true
+        )
+    }
+
+    static func report(burnId: String?, userId: String, reason: String) async throws {
+        let target = burnId.map { ["burnId": $0] } ?? ["userId": userId]
+        _ = try await sendJSON(
+            "api/reports", method: "POST",
+            value: target.merging(["reason": reason]) { _, reason in reason }, authorized: true
+        )
     }
 
     static func signIn(email: String, password: String) async throws {

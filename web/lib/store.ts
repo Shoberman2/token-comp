@@ -12,7 +12,7 @@ import {
   PROFILE_COLUMNS,
   upsertUser,
 } from "./social";
-import { createServerSupabaseClient, isSupabaseConfigured } from "./supabase/server";
+import { createPublicSupabaseClient, createServerSupabaseClient, isSupabaseConfigured } from "./supabase/server";
 import type { ServerSupabaseClient } from "./supabase/server";
 import type { Database } from "./supabase/types";
 import type { Burn, Me, Profile, Range, RankEntry, Suggestion } from "./types";
@@ -75,13 +75,10 @@ function rowToBurn(row: BurnRow, profile?: ProfileRow | null): Burn {
   };
 }
 
-async function profilesById(ids: string[]) {
+async function profilesById(ids: string[], supabase: ServerSupabaseClient) {
   const uniqueIds = [...new Set(ids.filter(Boolean))];
   const profiles = new Map<string, ProfileRow>();
   if (uniqueIds.length === 0) return profiles;
-
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return profiles;
 
   const { data, error } = await supabase.from("profiles").select(PROFILE_COLUMNS).in("id", uniqueIds);
   if (error) throw error;
@@ -95,9 +92,9 @@ async function profilesById(ids: string[]) {
 
 /* --------------------------------- API ------------------------------------ */
 
-export async function listBurns(limit = 200): Promise<Burn[]> {
+export async function listBurns(limit = 200, client?: ServerSupabaseClient | null): Promise<Burn[]> {
   if (isSupabaseConfigured()) {
-    const supabase = await createServerSupabaseClient();
+    const supabase = client ?? (await createServerSupabaseClient());
     if (!supabase) return [];
 
     const { data, error } = await supabase
@@ -108,7 +105,7 @@ export async function listBurns(limit = 200): Promise<Burn[]> {
 
     if (error) throw error;
 
-    const profileMap = await profilesById((data ?? []).map((b) => b.user_id));
+    const profileMap = await profilesById((data ?? []).map((b) => b.user_id), supabase);
     return (data ?? []).map((b) => rowToBurn(b, profileMap.get(b.user_id)));
   }
 
@@ -118,19 +115,19 @@ export async function listBurns(limit = 200): Promise<Burn[]> {
 
 /** A single public burn. Burn rows and their author profiles are readable under
  * the public RLS policies, so shared links do not require an account. */
-export async function getBurn(id: string): Promise<Burn | null> {
+export async function getBurn(id: string, client?: ServerSupabaseClient | null): Promise<Burn | null> {
   const burnId = id.trim();
   if (!burnId) return null;
 
   if (isSupabaseConfigured()) {
-    const supabase = await createServerSupabaseClient();
+    const supabase = client ?? (await createServerSupabaseClient());
     if (!supabase) return null;
 
     const { data, error } = await supabase.from("burns").select("*").eq("id", burnId).maybeSingle();
     if (error) throw error;
     if (!data) return null;
 
-    const profileMap = await profilesById([data.user_id]);
+    const profileMap = await profilesById([data.user_id], supabase);
     return rowToBurn(data, profileMap.get(data.user_id));
   }
 
@@ -263,9 +260,9 @@ function bestDay(burns: Burn[]): { tokens: number; date?: string } {
   return { tokens: bestTokens, date: bestDate };
 }
 
-export async function me(handle: string): Promise<Me> {
+export async function me(handle: string, client?: ServerSupabaseClient | null): Promise<Me> {
   const h = normalizeHandle(handle);
-  const p = await profile(h);
+  const p = await profile(h, client);
   return {
     handle: p.handle,
     displayName: p.displayName,
@@ -279,8 +276,8 @@ export async function me(handle: string): Promise<Me> {
   };
 }
 
-export async function leaderboard(range: Range, limit = 100): Promise<RankEntry[]> {
-  const burns = await listBurns(1000);
+export async function leaderboard(range: Range, limit = 100, client?: ServerSupabaseClient | null): Promise<RankEntry[]> {
+  const burns = await listBurns(1000, client);
   const streaks = datesByHandle(burns);
   const cutoff = range === "all" ? Number.NEGATIVE_INFINITY : Date.now() - rangeWindowMs(range);
   const inWindow = burns.filter((b) => +new Date(b.createdAt) >= cutoff);
@@ -337,7 +334,7 @@ export async function leaderboard(range: Range, limit = 100): Promise<RankEntry[
 }
 
 export async function totals(): Promise<{ burned: number; posts: number; burners: number }> {
-  const burns = await listBurns(1000);
+  const burns = await listBurns(1000, createPublicSupabaseClient());
   const burners = new Set(burns.map((b) => b.handle)).size;
   const burned = burns.reduce((s, b) => s + b.tokens, 0);
   return { burned, posts: burns.length, burners };
@@ -346,13 +343,14 @@ export async function totals(): Promise<{ burned: number; posts: number; burners
 /** The home feed: burns from people you follow, plus your own. */
 export async function friendsFeed(
   handle: string,
-  limit = 100
+  limit = 100,
+  client?: ServerSupabaseClient | null
 ): Promise<{ burns: Burn[]; discover: boolean }> {
-  const burns = await listBurns(1000);
+  const burns = await listBurns(1000, client);
   const h = normalizeHandle(handle);
   if (!h) return { burns: burns.slice(0, limit), discover: true };
 
-  const following = new Set([...(await getFollowing(h)), h]);
+  const following = new Set([...(await getFollowing(h, client)), h]);
   const friends = burns.filter((b) => following.has(b.handle));
   if (friends.length === 0) {
     return { burns: burns.slice(0, limit), discover: true };
@@ -361,10 +359,10 @@ export async function friendsFeed(
 }
 
 /** People worth following, ranked by tokens burned, excluding you + who you follow. */
-export async function discover(handle: string, limit = 20): Promise<Suggestion[]> {
-  const burns = await listBurns(1000);
+export async function discover(handle: string, limit = 20, client?: ServerSupabaseClient | null): Promise<Suggestion[]> {
+  const burns = await listBurns(1000, client);
   const h = normalizeHandle(handle);
-  const exclude = new Set([h, ...(h ? await getFollowing(h) : [])].filter(Boolean));
+  const exclude = new Set([h, ...(h ? await getFollowing(h, client) : [])].filter(Boolean));
 
   const agg = new Map<string, Suggestion>();
   for (const b of burns) {
@@ -384,7 +382,7 @@ export async function discover(handle: string, limit = 20): Promise<Suggestion[]
     }
   }
 
-  const users = await listUsers();
+  const users = await listUsers(client);
   for (const u of users) {
     if (exclude.has(u.handle) || agg.has(u.handle)) continue;
     agg.set(u.handle, {
@@ -399,17 +397,17 @@ export async function discover(handle: string, limit = 20): Promise<Suggestion[]
   return [...agg.values()].sort((a, b) => b.totalTokens - a.totalTokens).slice(0, limit);
 }
 
-export async function profile(handle: string): Promise<Profile> {
+export async function profile(handle: string, client?: ServerSupabaseClient | null): Promise<Profile> {
   const h = normalizeHandle(handle);
-  const burns = await listBurns(1000);
+  const burns = await listBurns(1000, client);
   const mine = burns.filter((b) => b.handle === h);
-  const user = await getUser(h);
+  const user = await getUser(h, client);
   const dates = mine.map((b) => b.createdAt);
   const today = dayKey(new Date());
-  const counts = await followCounts(h);
+  const counts = await followCounts(h, client);
   const best = bestDay(mine);
 
-  const board = await leaderboard("all", 10_000);
+  const board = await leaderboard("all", 10_000, client);
   const rank = board.find((e) => e.handle === h)?.rank ?? null;
 
   return {

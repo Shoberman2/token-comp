@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Copy, ExternalLink, Trophy } from "lucide-react";
 import { Avatar } from "./Avatar";
+import { ModerationActions } from "./ModerationActions";
 import { FollowButton } from "./FollowButton";
 import { NudgeButton } from "./NudgeButton";
 import { Counter } from "./Counter";
@@ -14,6 +15,7 @@ export function ProfileView({ handle }: { handle?: string }) {
   const [data, setData] = useState<{ profile: Profile; isFollowing: boolean; isSelf: boolean } | null>(null);
   const [missing, setMissing] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [notice, setNotice] = useState("");
 
   const target = handle ?? "";
 
@@ -55,7 +57,7 @@ export function ProfileView({ handle }: { handle?: string }) {
   }
 
   if (missing) {
-    return <div className="glass rounded-card p-5 text-sm text-fog">Profile not found.</div>;
+    return <div className="glass rounded-card p-5 text-sm text-fog" role="status">{notice || "Profile not found."}</div>;
   }
 
   if (!data) return <div className="h-64 animate-pulse rounded-card bg-ash" />;
@@ -95,6 +97,12 @@ export function ProfileView({ handle }: { handle?: string }) {
               {data.isFollowing && !p.postedToday ? <NudgeButton handle={p.handle} /> : null}
             </>
           )}
+          {!data.isSelf && p.id && (
+            <ModerationActions userId={p.id} handle={p.handle} onComplete={(action) => {
+              setNotice(action === "block" ? `Blocked @${p.handle}.` : "Report sent.");
+              if (action === "block") setMissing(true);
+            }} />
+          )}
           <button
             type="button"
             onClick={copyProfile}
@@ -106,6 +114,7 @@ export function ProfileView({ handle }: { handle?: string }) {
         </div>
       </section>
 
+      {notice && <p role="status" className="text-fog">{notice}</p>}
       {p.bio ? <p className="text-sm leading-6 text-fog">{p.bio}</p> : null}
       {copied ? <div className="text-xs text-fog">Profile link copied.</div> : null}
 

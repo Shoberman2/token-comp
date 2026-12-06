@@ -66,9 +66,9 @@ export function rowToUser(row: ProfileRow): User {
 
 /* ---------------------------------- users --------------------------------- */
 
-export async function listUsers(): Promise<User[]> {
+export async function listUsers(client?: ServerSupabaseClient | null): Promise<User[]> {
   if (isSupabaseConfigured()) {
-    const supabase = await createServerSupabaseClient();
+    const supabase = client ?? (await createServerSupabaseClient());
     if (!supabase) return [];
 
     const { data, error } = await supabase
@@ -143,11 +143,11 @@ export async function getUserById(
   return data ? rowToUser(data) : undefined;
 }
 
-export async function searchUsers(query: string, limit = 20): Promise<User[]> {
+export async function searchUsers(query: string, limit = 20, client?: ServerSupabaseClient | null): Promise<User[]> {
   const q = normalizeHandle(query);
 
   if (isSupabaseConfigured()) {
-    const supabase = await createServerSupabaseClient();
+    const supabase = client ?? (await createServerSupabaseClient());
     if (!supabase) return [];
 
     let request = supabase.from("profiles").select(PROFILE_COLUMNS).limit(limit);
@@ -211,12 +211,12 @@ export async function listFollows(): Promise<Follow[]> {
   return readColl<Follow>(FOLLOWS_FILE);
 }
 
-export async function getFollowing(handle: string): Promise<string[]> {
+export async function getFollowing(handle: string, client?: ServerSupabaseClient | null): Promise<string[]> {
   const h = normalizeHandle(handle);
 
   if (isSupabaseConfigured()) {
-    const supabase = await createServerSupabaseClient();
-    const user = await getUser(h);
+    const supabase = client ?? (await createServerSupabaseClient());
+    const user = await getUser(h, supabase);
     if (!supabase || !user?.id) return [];
 
     const { data, error } = await supabase.from("follows").select("following_id").eq("follower_id", user.id);
@@ -352,12 +352,12 @@ export async function setFollowByUserId(
   }
 }
 
-export async function followCounts(handle: string): Promise<{ followers: number; following: number }> {
+export async function followCounts(handle: string, client?: ServerSupabaseClient | null): Promise<{ followers: number; following: number }> {
   const h = normalizeHandle(handle);
 
   if (isSupabaseConfigured()) {
-    const user = await getUser(h);
-    const supabase = await createServerSupabaseClient();
+    const supabase = client ?? (await createServerSupabaseClient());
+    const user = await getUser(h, supabase);
     if (!supabase || !user?.id) return { followers: 0, following: 0 };
 
     const [{ count: followers, error: followersError }, { count: following, error: followingError }] =

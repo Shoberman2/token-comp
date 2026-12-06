@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readViewer } from "@/lib/read-viewer";
 import { profile } from "@/lib/store";
 import {
   getUserById,
@@ -22,7 +23,8 @@ export async function GET(req: Request) {
   let requestClient: ServerSupabaseClient | null = null;
 
   if (isSupabaseConfigured()) {
-    const { supabase, user } = await getAuthenticatedRequest(req);
+    const { supabase, user, denied } = await readViewer(req, true);
+    if (denied) return denied;
     requestClient = supabase;
     viewerId = user?.id ?? null;
 
@@ -33,10 +35,10 @@ export async function GET(req: Request) {
   }
 
   if (!handle) {
-    return NextResponse.json({ profile: null, isFollowing: false, isSelf: false, requiresAuth: true });
+    return NextResponse.json({ profile: null, isFollowing: false, isSelf: false, requiresAuth: viewerId === null });
   }
 
-  const p = await profile(handle);
+  const p = await profile(handle, requestClient);
   if (!p.id && p.posts === 0) return NextResponse.json({ error: "Profile not found." }, { status: 404 });
 
   const following = viewerId
@@ -96,7 +98,10 @@ export async function PATCH(req: Request) {
     );
     return NextResponse.json({ profile: userProfile });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not save profile.";
+    const message = error && typeof error === "object" && "code" in error && "message" in error
+      && typeof error.message === "string" && (error.code === "23505" || error.code === "23514")
+      ? error.message
+      : error instanceof Error ? error.message : "Could not save profile.";
     const conflict = message.includes("duplicate") || message.includes("profiles_handle");
     return NextResponse.json({ error: conflict ? "That handle is already taken." : message }, { status: conflict ? 409 : 400 });
   }

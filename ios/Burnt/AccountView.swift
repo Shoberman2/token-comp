@@ -21,6 +21,7 @@ struct AccountView: View {
                         Button { Task { await model.loadAccount() } } label: {
                             Text("Try again").primaryButton()
                         }
+                        AccountDeletion()
                     }
                     .padding(16).glass(radius: 20)
                 } else {
@@ -29,8 +30,23 @@ struct AccountView: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
+
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 24) { policyLinks }
+                VStack(alignment: .leading) { policyLinks }
+            }
+            .foregroundStyle(Palette.bone)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
             .padding(.bottom, 130)
         }
+    }
+
+    @ViewBuilder private var policyLinks: some View {
+        Link("Privacy", destination: AppConfig.websiteURL.appending(path: "privacy")).frame(minHeight: 44)
+        Link("Terms", destination: AppConfig.websiteURL.appending(path: "terms")).frame(minHeight: 44)
+        Link("Support", destination: AppConfig.websiteURL.appending(path: "support")).frame(minHeight: 44)
     }
 }
 
@@ -45,6 +61,10 @@ private struct AuthView: View {
     @State private var error: String?
     @State private var appleNonce = ""
     @Environment(\.colorScheme) private var colorScheme
+
+    private let signUpAgreement = try? AttributedString(
+        markdown: "By creating an account you agree to the [Terms](\(AppConfig.websiteURL.appending(path: "terms"))) and [Privacy Policy](\(AppConfig.websiteURL.appending(path: "privacy")))"
+    )
 
     private var canSubmit: Bool {
         !email.trimmingCharacters(in: .whitespaces).isEmpty
@@ -130,6 +150,11 @@ private struct AuthView: View {
                     message(notice)
                 }
                 if let error { message(error) }
+
+                if signingUp, let signUpAgreement {
+                    Text(signUpAgreement).foregroundStyle(Palette.fog).tint(Palette.bone)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
 
                 Button { Task { await submit() } } label: {
                     HStack(spacing: 8) {
@@ -368,7 +393,11 @@ private struct AccountEditor: View {
                         .background(Palette.panel, in: RoundedRectangle(cornerRadius: 12))
                         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.line))
                 }
+                .disabled(model.authBusy)
             }
+
+            BlockedPeopleView()
+            AccountDeletion()
 
             if !profile.burns.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
