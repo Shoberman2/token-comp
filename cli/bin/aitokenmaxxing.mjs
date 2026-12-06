@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// aitokenmaxxing: how many tokens you burn in Claude Code and Codex, read from the logs those
-// tools keep on this computer. `sync` posts daily totals (never prompts, code or file names)
-// to www.aitokenmaxxing.co. No dependencies.
+// aitokenmaxxing: how many tokens you burn across your AI coding tools (Claude Code, Codex and
+// the others in lib/sources), read from the logs those tools keep on this computer. `sync` posts
+// daily totals (never prompts, code or file names) to www.aitokenmaxxing.co. No dependencies.
 
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -11,6 +11,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { SOURCES } from "../lib/sources/index.mjs";
 
 const VERSION = "0.1.0";
 const CLIENT = `aitokenmaxxing/${VERSION}`;
@@ -21,7 +22,7 @@ const CONFIG_DIR = path.join(process.env.XDG_CONFIG_HOME || path.join(HOME, ".co
 const CONFIG_FILE = path.join(CONFIG_DIR, "config.json");
 const DEVICE_FILE = path.join(CONFIG_DIR, "device.json");
 const CACHE_DIR = path.join(process.env.XDG_CACHE_HOME || path.join(HOME, ".cache"), "aitokenmaxxing");
-const PRICES_FILE = path.join(CACHE_DIR, "prices-v1.json");
+const PRICES_FILE = path.join(CACHE_DIR, "prices-v2.json");
 const DAY_MS = 86_400_000;
 
 // ---------------------------------------------------------------------------------------------
@@ -57,6 +58,7 @@ function usd(n) {
 function pct(part, whole) {
   if (!whole) return "0%";
   const p = (part / whole) * 100;
+  if (p > 0 && p < 0.1) return "<0.1%";
   return `${p >= 10 || p === 0 ? Math.round(p) : p.toFixed(1)}%`;
 }
 
@@ -105,217 +107,47 @@ function duration(ms) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Finding and reading the logs
-
-function walkJsonl(dir, outList = []) {
-  let entries;
-  try {
-    entries = fs.readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return outList;
-  }
-  for (const e of entries) {
-    const p = path.join(dir, e.name);
-    if (e.isDirectory()) walkJsonl(p, outList);
-    else if (e.isFile() && e.name.endsWith(".jsonl")) outList.push(p);
-  }
-  return outList;
-}
-
-function claudeDirs() {
-  const fromEnv = (process.env.CLAUDE_CONFIG_DIR || "").split(",").map((s) => s.trim()).filter(Boolean);
-  const roots = fromEnv.length ? fromEnv : [path.join(HOME, ".claude"), path.join(HOME, ".config", "claude")];
-  return [...new Set(roots.map((r) => path.join(r, "projects")))].filter((d) => fs.existsSync(d));
-}
-
-function codexDirs() {
-  const root = process.env.CODEX_HOME || path.join(HOME, ".codex");
-  return [path.join(root, "sessions"), path.join(root, "archived_sessions")].filter((d) => fs.existsSync(d));
-}
-
-// Logs are large (tool output is stored inline), so only lines containing one of the needles are
-// decoded and parsed. Lines arrive in file order.
-async function scanLines(file, needles, onLine) {
-  const keys = needles.map((n) => Buffer.from(n));
-  const fh = await fs.promises.open(file, "r");
-  const CHUNK = 4 << 20;
-  let carry = null;
-  try {
-    for (;;) {
-      const chunk = Buffer.allocUnsafe(CHUNK);
-      const { bytesRead } = await fh.read(chunk, 0, CHUNK, null);
-      if (!bytesRead) break;
-      let buf = chunk.subarray(0, bytesRead);
-      if (carry) {
-        buf = Buffer.concat([carry, buf]);
-        carry = null;
-      }
-      const last = buf.lastIndexOf(10);
-      if (last < 0) {
-        carry = buf;
-        continue;
-      }
-      const body = buf.subarray(0, last);
-      carry = Buffer.from(buf.subarray(last + 1));
-      eachMatchingLine(body, keys, onLine);
-    }
-    if (carry && carry.length) eachMatchingLine(carry, keys, onLine);
-  } finally {
-    await fh.close();
-  }
-}
-
-function eachMatchingLine(body, keys, onLine) {
-  // Next match of each needle, searched again only once the scan has passed it.
-  const next = keys.map((k) => body.indexOf(k));
-  let pos = 0;
-  while (pos < body.length) {
-    let hit = -1;
-    for (let j = 0; j < keys.length; j++) {
-      if (next[j] >= 0 && next[j] < pos) next[j] = body.indexOf(keys[j], pos);
-      if (next[j] >= 0 && (hit < 0 || next[j] < hit)) hit = next[j];
-    }
-    if (hit < 0) return;
-    const start = body.lastIndexOf(10, hit) + 1;
-    let end = body.indexOf(10, hit);
-    if (end < 0) end = body.length;
-    try {
-      onLine(body.toString("utf8", start, end));
-    } catch {
-      // One odd line never stops the scan.
-    }
-    pos = end + 1;
-  }
-}
-
-function num(v) {
-  return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0;
-}
-
-// Each usage event: one model call with its token counts.
-// input excludes cached tokens; total = input + cacheRead + cacheWrite + output.
-export async function readClaude(onEvent) {
-  const seen = new Set();
-  let files = 0;
-  for (const dir of claudeDirs()) {
-    for (const file of walkJsonl(dir)) {
-      files++;
-      await scanLines(file, ['"usage"'], (line) => {
-        let d;
-        try {
-          d = JSON.parse(line);
-        } catch {
-          return;
-        }
-        const msg = d?.message;
-        const u = msg?.usage;
-        if (d?.type !== "assistant" || !u || !d.timestamp) return;
-        // Claude Code writes one line per content block with the same usage, and resumed sessions
-        // copy earlier lines into new files.
-        const key =
-          typeof msg.id === "string" && typeof d.requestId === "string"
-            ? `${msg.id}:${d.requestId}`
-            : typeof d.uuid === "string"
-              ? d.uuid
-              : null;
-        if (key) {
-          if (seen.has(key)) return;
-          seen.add(key);
-        }
-        const ts = Date.parse(d.timestamp);
-        if (!Number.isFinite(ts)) return;
-        const cacheWrite = num(u.cache_creation_input_tokens);
-        const cacheWrite1h = Math.min(cacheWrite, num(u.cache_creation?.ephemeral_1h_input_tokens));
-        const ev = {
-          tool: "Claude Code",
-          ts,
-          model: typeof msg.model === "string" && msg.model ? msg.model : "unknown",
-          input: num(u.input_tokens),
-          output: num(u.output_tokens),
-          cacheRead: num(u.cache_read_input_tokens),
-          cacheWrite,
-          cacheWrite1h,
-          reasoning: num(u.output_tokens_details?.thinking_tokens),
-          fast: u.speed === "fast",
-          session: `claude:${typeof d.sessionId === "string" ? d.sessionId : file}`,
-          project: typeof d.cwd === "string" && d.cwd ? path.basename(d.cwd) : "",
-          sidechain: d.isSidechain === true,
-        };
-        if (ev.input + ev.output + ev.cacheRead + ev.cacheWrite > 0 && ev.model !== "<synthetic>") onEvent(ev);
-      });
-    }
-  }
-  return files;
-}
-
-export async function readCodex(onEvent, onLimits) {
-  const seen = new Set();
-  let files = 0;
-  for (const dir of codexDirs()) {
-    for (const file of walkJsonl(dir)) {
-      files++;
-      let model = "gpt-5-codex";
-      let project = "";
-      let prevTotal = -1;
-      await scanLines(file, ['"token_count"', '"turn_context"', '"session_meta"'], (line) => {
-        let d;
-        try {
-          d = JSON.parse(line);
-        } catch {
-          return;
-        }
-        const p = d?.payload;
-        if (!p) return;
-        if (d.type === "session_meta" && typeof p.cwd === "string" && p.cwd) project = path.basename(p.cwd);
-        if (d.type === "turn_context") {
-          if (typeof p.model === "string" && p.model) model = p.model;
-          if (typeof p.cwd === "string" && p.cwd) project = path.basename(p.cwd);
-          return;
-        }
-        if (d.type !== "event_msg" || p.type !== "token_count") return;
-        const ts = Date.parse(d.timestamp);
-        if (!Number.isFinite(ts)) return;
-        if (p.rate_limits) onLimits(ts, p.rate_limits);
-        const info = p.info;
-        const last = info?.last_token_usage;
-        const total = num(info?.total_token_usage?.total_tokens);
-        if (!last) return;
-        // Codex repeats a token_count when nothing changed, and forked sessions replay the parent's
-        // events, sometimes with new timestamps. A call is identified by the running total it
-        // brought the thread to plus its own counts, which a replay keeps.
-        if (total && total === prevTotal) return;
-        prevTotal = total || prevTotal;
-        const key = total
-          ? `${total}|${num(last.input_tokens)}|${num(last.cached_input_tokens)}|${num(last.output_tokens)}|${num(last.reasoning_output_tokens)}`
-          : `${d.timestamp}|${num(last.total_tokens)}`;
-        if (seen.has(key)) return;
-        seen.add(key);
-        const cached = num(last.cached_input_tokens);
-        const cacheWrite = num(last.cache_write_input_tokens);
-        const ev = {
-          tool: "Codex",
-          ts,
-          model,
-          input: Math.max(0, num(last.input_tokens) - cached - cacheWrite),
-          output: num(last.output_tokens),
-          cacheRead: cached,
-          cacheWrite,
-          cacheWrite1h: 0,
-          reasoning: num(last.reasoning_output_tokens),
-          fast: false,
-          session: `codex:${file}`,
-          project,
-          sidechain: false,
-        };
-        if (ev.input + ev.output + ev.cacheRead + ev.cacheWrite > 0) onEvent(ev);
-      });
-    }
-  }
-  return files;
-}
-
-// ---------------------------------------------------------------------------------------------
 // Prices (LiteLLM's public table, the same one ccusage uses), cached for a day
+
+// LiteLLM's table slimmed to [input, output, cache read, cache write, 1h cache write, fast multiplier]
+// per model, keyed by the lowercase model name.
+export function slimPrices(table) {
+  const slim = {};
+  const rate = (e) => {
+    if (typeof e !== "object" || !e) return null;
+    const i = e.input_cost_per_token;
+    const o = e.output_cost_per_token;
+    if (typeof i !== "number" || typeof o !== "number") return null;
+    const fast = e.provider_specific_entry && typeof e.provider_specific_entry.fast === "number" ? e.provider_specific_entry.fast : 1;
+    return [
+      i,
+      o,
+      typeof e.cache_read_input_token_cost === "number" ? e.cache_read_input_token_cost : i,
+      typeof e.cache_creation_input_token_cost === "number" ? e.cache_creation_input_token_cost : i,
+      typeof e.cache_creation_input_token_cost_above_1hr === "number" ? e.cache_creation_input_token_cost_above_1hr : null,
+      fast,
+    ];
+  };
+  // The model maker's own entry first; a provider-prefixed one ("xai/grok-4") only fills a gap,
+  // preferring the maker's API over resellers.
+  const RESELLERS = /^(openrouter|together_ai|fireworks_ai|deepinfra|bedrock|azure|azure_ai|vertex_ai|sagemaker|replicate|anyscale|groq|cerebras|ollama|perplexity|github_copilot|nscale|novita|hyperbolic|lambda_ai|nebius|featherless_ai|sambanova|watsonx|oci|snowflake|databricks|cloudflare|llamagate|heroku|gradient_ai|wandb|ovhcloud|v0|vercel_ai_gateway)\//;
+  const entries = Object.entries(table).map(([name, e]) => [name.toLowerCase(), e]);
+  for (const [name, e] of entries) {
+    if (name.includes("/")) continue;
+    const r = rate(e);
+    if (r) slim[name] = r;
+  }
+  for (const pass of [0, 1]) {
+    for (const [name, e] of entries) {
+      if (!name.includes("/") || RESELLERS.test(name) !== (pass === 1)) continue;
+      const base = name.slice(name.lastIndexOf("/") + 1);
+      if (slim[base]) continue;
+      const r = rate(e);
+      if (r) slim[base] = r;
+    }
+  }
+  return slim;
+}
 
 async function loadPrices() {
   try {
@@ -325,23 +157,7 @@ async function loadPrices() {
   try {
     const res = await fetch(PRICES_URL, { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) throw new Error(String(res.status));
-    const table = await res.json();
-    const slim = {};
-    for (const [name, e] of Object.entries(table)) {
-      if (name.includes("/") || typeof e !== "object" || !e) continue;
-      const i = e.input_cost_per_token;
-      const o = e.output_cost_per_token;
-      if (typeof i !== "number" || typeof o !== "number") continue;
-      const fast = e.provider_specific_entry && typeof e.provider_specific_entry.fast === "number" ? e.provider_specific_entry.fast : 1;
-      slim[name.toLowerCase()] = [
-        i,
-        o,
-        typeof e.cache_read_input_token_cost === "number" ? e.cache_read_input_token_cost : i,
-        typeof e.cache_creation_input_token_cost === "number" ? e.cache_creation_input_token_cost : i,
-        typeof e.cache_creation_input_token_cost_above_1hr === "number" ? e.cache_creation_input_token_cost_above_1hr : null,
-        fast,
-      ];
-    }
+    const slim = slimPrices(await res.json());
     fs.mkdirSync(CACHE_DIR, { recursive: true });
     fs.writeFileSync(PRICES_FILE, JSON.stringify(slim));
     return slim;
@@ -365,6 +181,8 @@ export function makePricer(prices) {
     return rate;
   };
   return (ev) => {
+    // A tool that records what the call cost (Grok Build does) is trusted over the price list.
+    if (typeof ev.cost === "number" && Number.isFinite(ev.cost) && ev.cost >= 0) return ev.cost;
     const r = rateFor(ev.model);
     if (!r) return null;
     const [i, o, cr, cw, cw1h, fast] = r;
@@ -531,16 +349,25 @@ async function collect() {
   const events = [];
   let limits = null;
   const started = Date.now();
-  const claudeFiles = await readClaude((ev) => events.push(ev));
-  const codexFiles = await readCodex(
-    (ev) => events.push(ev),
-    (ts, rl) => {
-      if (!limits || ts > limits.ts) limits = { ts, rl };
+  const read = [];
+  // Prices load while the logs are read.
+  const pricesPromise = loadPrices();
+  for (const source of SOURCES) {
+    try {
+      const files = await source.read((ev) => events.push(ev), {
+        onLimits: (tool, ts, rl) => {
+          if (tool === "Codex" && (!limits || ts > limits.ts)) limits = { ts, rl };
+        },
+      });
+      if (files) read.push({ tool: source.tool, files });
+    } catch (e) {
+      // One tool's unreadable files never hide the others.
+      if (process.env.AITOKENMAXXING_DEBUG) err(dim(`${source.tool}: ${e instanceof Error ? e.message : e}`));
     }
-  );
-  const prices = await loadPrices();
+  }
+  const prices = await pricesPromise;
   const stats = aggregate(events, makePricer(prices));
-  return { stats, limits, prices: Boolean(prices), claudeFiles, codexFiles, ms: Date.now() - started };
+  return { stats, limits, prices: Boolean(prices), read, ms: Date.now() - started };
 }
 
 function windowName(minutes) {
@@ -551,16 +378,16 @@ function windowName(minutes) {
   return `${minutes}-minute`;
 }
 
-function printReport({ stats: s, limits, prices, claudeFiles, codexFiles }) {
+function printReport({ stats: s, limits, prices, read }) {
   if (!s.all.tokens) {
-    out(bold("No Claude Code or Codex usage found on this computer."));
-    out(dim(`Looked in ${[...claudeDirs(), ...codexDirs()].join(", ") || "~/.claude/projects and ~/.codex/sessions"}.`));
+    out(bold("No AI coding tool usage found on this computer."));
+    out(dim(`It reads the logs of ${SOURCES.map((x) => x.tool).join(", ")}.`));
     return;
   }
   const costCell = (t) => (prices ? (t.unpriced && !t.cost ? "n/a" : usd(t.cost)) : "n/a");
 
   out();
-  out(`${fire(bold("AI Token Maxxing"))}  ${dim(`your usage on this computer · ${claudeFiles + codexFiles} logs read`)}`);
+  out(`${fire(bold("AI Token Maxxing"))}  ${dim(`your usage on this computer · ${read.reduce((a, r) => a + r.files, 0).toLocaleString("en-US")} logs from ${read.length} tool${read.length === 1 ? "" : "s"}`)}`);
   out();
   const rows = [
     ["Today", s.today.totals],
@@ -793,7 +620,7 @@ async function sync({ days = 7 } = {}) {
   let config = readConfig();
   if (!config) config = await login();
 
-  err(dim("Reading Claude Code and Codex logs…"));
+  err(dim("Reading your AI tool logs…"));
   const result = await collect();
   const { stats } = result;
   const now = Date.now();
@@ -817,7 +644,7 @@ async function sync({ days = 7 } = {}) {
   }
 
   if (!payload.length) {
-    out(`No Claude Code or Codex usage in the last ${days} days, so nothing to sync.`);
+    out(`No AI coding tool usage in the last ${days} days, so nothing to sync.`);
     return;
   }
 
@@ -834,7 +661,7 @@ async function sync({ days = 7 } = {}) {
 }
 
 function help() {
-  out(`${bold("aitokenmaxxing")} ${VERSION}: your Claude Code and Codex token usage, from the logs on this computer.
+  out(`${bold("aitokenmaxxing")} ${VERSION}: your token usage across AI coding tools, from the logs on this computer.
 
   ${bold("npx aitokenmaxxing")}             Show your usage and stats. Nothing leaves this computer.
   ${bold("npx aitokenmaxxing sync")}        Post your last 7 days of totals to aitokenmaxxing.co
@@ -844,9 +671,9 @@ function help() {
   ${bold("npx aitokenmaxxing logout")}      Disconnect this computer (--force forgets it here if offline)
       --json                        Print the stats as JSON
 
-  Sync sends daily token totals, model names and estimated API cost. Never prompts, code,
-  file names or project names. Reads ~/.claude/projects and ~/.codex/sessions
-  (or CLAUDE_CONFIG_DIR and CODEX_HOME).`);
+  Reads the logs of ${SOURCES.map((x) => x.tool).join(", ")}.
+  Sync sends daily token totals per tool, model names and estimated API cost. Never prompts,
+  code, file names or project names.`);
 }
 
 async function main(argv) {
@@ -862,7 +689,7 @@ async function main(argv) {
   if (flag("--version") || flag("-v")) return out(VERSION);
 
   if (command === "stats") {
-    if (!flag("--json")) err(dim("Reading Claude Code and Codex logs…"));
+    if (!flag("--json")) err(dim("Reading your AI tool logs…"));
     const result = await collect();
     if (flag("--json")) out(JSON.stringify(jsonReport(result), null, 2));
     else printReport(result);
