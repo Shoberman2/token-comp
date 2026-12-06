@@ -23,6 +23,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.burnt.ios
         GENERATE_INFOPLIST_FILE: "NO"
         INFOPLIST_FILE: Burnt/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Burnt/Burnt.entitlements
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_USER_SCRIPT_SANDBOXING: "YES"

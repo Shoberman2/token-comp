@@ -2,13 +2,14 @@ import { NextResponse } from "next/server";
 import { normalizeHandle } from "@/lib/social";
 import {
   createPublicSupabaseClient,
+  createServerSupabaseClient,
   isSupabaseConfigured,
 } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type AuthAction = "sign-in" | "sign-up" | "refresh";
+type AuthAction = "sign-in" | "sign-up" | "refresh" | "apple";
 
 function sessionPayload(session: {
   access_token: string;
@@ -47,6 +48,43 @@ export async function POST(request: Request) {
         refresh_token: refreshToken,
       });
       if (error) throw error;
+      return NextResponse.json({ session: sessionPayload(data.session) });
+    }
+
+    if (action === "apple") {
+      // Sign in with Apple from the iPhone app: Apple's identity token plus the raw nonce.
+      const idToken = String(body.idToken || "");
+      const nonce = String(body.nonce || "");
+      if (!idToken || !nonce) {
+        return NextResponse.json({ error: "Apple did not return a sign-in token." }, { status: 400 });
+      }
+
+      const { data, error } = await supabase.auth.signInWithIdToken({
+        provider: "apple",
+        token: idToken,
+        nonce,
+      });
+      if (error) throw error;
+
+      // Apple shares the name only on the first sign-in; use it if the profile
+      // still shows the generated handle as its name.
+      const fullName = String(body.fullName || "").trim().slice(0, 80);
+      if (fullName && data.session && data.user) {
+        const authed = await createServerSupabaseClient(
+          new Request(request.url, { headers: { Authorization: `Bearer ${data.session.access_token}` } })
+        );
+        if (authed) {
+          const { data: profileRow } = await authed
+            .from("profiles")
+            .select("handle, display_name")
+            .eq("id", data.user.id)
+            .maybeSingle();
+          if (profileRow && profileRow.display_name === profileRow.handle) {
+            await authed.from("profiles").update({ display_name: fullName }).eq("id", data.user.id);
+          }
+        }
+      }
+
       return NextResponse.json({ session: sessionPayload(data.session) });
     }
 

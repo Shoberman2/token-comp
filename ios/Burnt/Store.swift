@@ -77,6 +77,23 @@ final class AppModel {
         }
     }
 
+    func signInWithGitHub() async throws {
+        let session = try await GitHubSignIn.shared.signIn()
+        authBusy = true
+        defer { authBusy = false }
+        try SessionStore.save(session)
+        await loadAccount()
+        await loadFeed()
+    }
+
+    func signInWithApple(idToken: String, nonce: String, fullName: String?) async throws {
+        authBusy = true
+        defer { authBusy = false }
+        try await API.signInWithApple(idToken: idToken, nonce: nonce, fullName: fullName)
+        await loadAccount()
+        await loadFeed()
+    }
+
     func signIn(email: String, password: String) async throws {
         authBusy = true
         defer { authBusy = false }
