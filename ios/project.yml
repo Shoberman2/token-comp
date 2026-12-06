@@ -9,9 +9,9 @@ settings:
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
-    CODE_SIGNING_REQUIRED: "NO"
-    CODE_SIGN_IDENTITY: ""
-    CODE_SIGNING_ALLOWED: "NO"
+    # Paid Apple Developer team, signed automatically (TestFlight and App Store).
+    DEVELOPMENT_TEAM: 772YSVJ4U7
+    CODE_SIGN_STYLE: Automatic
 targets:
   Burnt:
     type: application

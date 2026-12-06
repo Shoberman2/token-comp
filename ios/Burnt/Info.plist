@@ -39,6 +39,8 @@
 	<string>Burnt uses the camera so you can snap a photo of your token usage in real time.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Burnt needs access to your photos so you can upload a screenshot of your token usage.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
