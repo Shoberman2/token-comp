@@ -10,7 +10,11 @@ const USERS_FILE = path.join(DATA_DIR, "users.json");
 const FOLLOWS_FILE = path.join(DATA_DIR, "follows.json");
 
 type Follow = { follower: string; following: string; createdAt: string };
-type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
+// join_code is private: only public.my_join_code() returns it, to its owner.
+type ProfileRow = Omit<Database["public"]["Tables"]["profiles"]["Row"], "join_code">;
+
+export const PROFILE_COLUMNS =
+  "id, handle, display_name, company, avatar_url, bio, website, default_model, invited_by, created_at, updated_at";
 
 async function readColl<T>(file: string): Promise<T[]> {
   try {
@@ -55,7 +59,6 @@ export function rowToUser(row: ProfileRow): User {
     bio: row.bio ?? undefined,
     website: row.website ?? undefined,
     defaultModel: row.default_model ?? undefined,
-    joinCode: row.join_code,
     invitedBy: row.invited_by,
     createdAt: row.created_at,
   };
@@ -70,7 +73,7 @@ export async function listUsers(): Promise<User[]> {
 
     const { data, error } = await supabase
       .from("profiles")
-      .select("*")
+      .select(PROFILE_COLUMNS)
       .order("created_at", { ascending: false })
       .limit(200);
 
@@ -118,7 +121,7 @@ export async function getUser(
     const supabase = client ?? (await createServerSupabaseClient());
     if (!supabase || !h) return undefined;
 
-    const { data, error } = await supabase.from("profiles").select("*").eq("handle", h).maybeSingle();
+    const { data, error } = await supabase.from("profiles").select(PROFILE_COLUMNS).eq("handle", h).maybeSingle();
     if (error) throw error;
     return data ? rowToUser(data) : undefined;
   }
@@ -135,7 +138,7 @@ export async function getUserById(
   const supabase = client ?? (await createServerSupabaseClient());
   if (!supabase) return undefined;
 
-  const { data, error } = await supabase.from("profiles").select("*").eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", id).maybeSingle();
   if (error) throw error;
   return data ? rowToUser(data) : undefined;
 }
@@ -147,7 +150,7 @@ export async function searchUsers(query: string, limit = 20): Promise<User[]> {
     const supabase = await createServerSupabaseClient();
     if (!supabase) return [];
 
-    let request = supabase.from("profiles").select("*").limit(limit);
+    let request = supabase.from("profiles").select(PROFILE_COLUMNS).limit(limit);
     if (q) request = request.or(`handle.ilike.%${q}%,display_name.ilike.%${q}%`);
 
     const { data, error } = await request.order("created_at", { ascending: false });
@@ -194,7 +197,7 @@ export async function updateProfileForUser(
       default_model: input.defaultModel?.trim().slice(0, 120) || null,
     })
     .eq("id", userId)
-    .select("*")
+    .select(PROFILE_COLUMNS)
     .single();
 
   if (error) throw error;

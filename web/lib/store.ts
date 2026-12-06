@@ -9,6 +9,7 @@ import {
   getUserById,
   listUsers,
   normalizeHandle,
+  PROFILE_COLUMNS,
   upsertUser,
 } from "./social";
 import { createServerSupabaseClient, isSupabaseConfigured } from "./supabase/server";
@@ -21,7 +22,7 @@ const DATA_DIR = process.env.VERCEL ? "/tmp/burnt-data" : path.join(process.cwd(
 const DATA_FILE = path.join(DATA_DIR, "burns.json");
 
 type BurnRow = Database["public"]["Tables"]["burns"]["Row"];
-type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
+type ProfileRow = Omit<Database["public"]["Tables"]["profiles"]["Row"], "join_code">;
 
 export type NewBurn = {
   userId?: string;
@@ -82,7 +83,7 @@ async function profilesById(ids: string[]) {
   const supabase = await createServerSupabaseClient();
   if (!supabase) return profiles;
 
-  const { data, error } = await supabase.from("profiles").select("*").in("id", uniqueIds);
+  const { data, error } = await supabase.from("profiles").select(PROFILE_COLUMNS).in("id", uniqueIds);
   if (error) throw error;
 
   for (const profileRow of data ?? []) {
@@ -182,7 +183,6 @@ export async function createBurn(
       bio: profile.bio ?? null,
       website: profile.website ?? null,
       default_model: profile.defaultModel ?? null,
-      join_code: profile.joinCode ?? "",
       invited_by: profile.invitedBy ?? null,
       created_at: profile.createdAt,
       updated_at: profile.createdAt,
