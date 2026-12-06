@@ -3,8 +3,8 @@ import { ProductHuntBadge } from "@/components/ProductHuntBadge";
 
 const features = [
   {
-    title: "Post the proof",
-    body: "Upload your usage screenshot, choose the model, and share what you shipped.",
+    title: "Track every tool",
+    body: "Claude Code, Codex, Gemini CLI and 13 more, synced with one command. Or post a usage screenshot.",
   },
   {
     title: "Keep your streak",

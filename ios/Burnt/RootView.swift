@@ -2,15 +2,17 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
-    @State private var tab: Tab = .feed
+    @State private var tab: Tab = SessionStore.load() != nil ? .usage : .feed
     @State private var showPost = false
     @State private var shareBurn: Burn?
 
-    enum Tab { case feed, ranks, profile }
+    enum Tab { case usage, feed, ranks, profile }
 
     init() {
         // Debug affordance for screenshots/QA: BURNT_TAB=feed, BURNT_PRESENT=post|share
         let env = ProcessInfo.processInfo.environment
+        if env["BURNT_TAB"] == "usage" { _tab = State(initialValue: .usage) }
+        if env["BURNT_TAB"] == "feed" { _tab = State(initialValue: .feed) }
         if env["BURNT_TAB"] == "ranks" { _tab = State(initialValue: .ranks) }
         if env["BURNT_TAB"] == "profile" { _tab = State(initialValue: .profile) }
         if env["BURNT_PRESENT"] == "post" { _showPost = State(initialValue: true) }
@@ -33,6 +35,7 @@ struct RootView: View {
 
                 Group {
                     switch tab {
+                    case .usage: UsageView(onSignIn: { tab = .profile })
                     case .feed: FeedView()
                     case .ranks: LeaderboardView()
                     case .profile: AccountView()
@@ -69,9 +72,9 @@ struct RootView: View {
 
     private var tabBar: some View {
         HStack {
-            tabButton(.feed, system: "square.grid.2x2.fill", label: "Feed")
+            tabButton(.usage, system: "chart.bar.fill", label: "Usage")
             Spacer()
-            tabButton(.ranks, system: "trophy.fill", label: "Ranks")
+            tabButton(.feed, system: "square.grid.2x2.fill", label: "Feed")
             Spacer()
             Button {
                 if model.isAuthenticated {
@@ -89,12 +92,14 @@ struct RootView: View {
             }
             .offset(y: -18)
             Spacer()
+            tabButton(.ranks, system: "trophy.fill", label: "Ranks")
+            Spacer()
             tabButton(.profile, system: "person.crop.circle.fill", label: "Profile")
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 18)
         .padding(.vertical, 10)
         .glass(radius: 999, stroke: true)
-        .padding(.horizontal, 26)
+        .padding(.horizontal, 16)
         .padding(.bottom, 6)
     }
 
@@ -103,11 +108,11 @@ struct RootView: View {
             tab = target
         } label: {
             VStack(spacing: 3) {
-                Image(systemName: system).font(.system(size: 20))
+                Image(systemName: system).font(.system(size: 20)).frame(height: 24)
                 Text(label).font(.system(size: 10, weight: .medium))
             }
             .foregroundStyle(tab == target ? Palette.bone : Palette.dim)
-            .frame(width: 60)
+            .frame(width: 56)
         }
     }
 }

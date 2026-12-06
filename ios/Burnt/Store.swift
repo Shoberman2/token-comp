@@ -11,6 +11,9 @@ final class AppModel {
     var me: Me?
     var profile: UserProfile?
     var models: [String] = kModels
+    var usage: [UsageDay] = []
+    var usageLoaded = false
+    var loadingUsage = false
 
     var loadingBoard = false
     var loadingFeed = false
@@ -27,6 +30,7 @@ final class AppModel {
 
     func bootstrap() async {
         await loadAccount()
+        await loadUsage()
         await loadBoard()
         await loadFeed()
         if let remoteModels = try? await API.models(), !remoteModels.isEmpty {
@@ -68,6 +72,24 @@ final class AppModel {
         }
     }
 
+    /// The signed-in person's synced days, newest first.
+    func loadUsage() async {
+        guard SessionStore.load() != nil else {
+            usage = []
+            usageLoaded = false
+            return
+        }
+        loadingUsage = true
+        defer { loadingUsage = false }
+        do {
+            usage = try await API.usage()
+            usageLoaded = true
+        } catch {
+            if SessionStore.load() == nil { usage = [] }
+            loadError = friendly(error)
+        }
+    }
+
     func loadAccount() async {
         loadingAccount = true
         defer { loadingAccount = false }
@@ -96,6 +118,7 @@ final class AppModel {
         defer { authBusy = false }
         try SessionStore.save(session)
         await loadAccount()
+        await loadUsage()
         await loadFeed()
     }
 
@@ -104,6 +127,7 @@ final class AppModel {
         defer { authBusy = false }
         try await API.signInWithApple(idToken: idToken, nonce: nonce, fullName: fullName)
         await loadAccount()
+        await loadUsage()
         await loadFeed()
     }
 
@@ -112,6 +136,7 @@ final class AppModel {
         defer { authBusy = false }
         try await API.signIn(email: email, password: password)
         await loadAccount()
+        await loadUsage()
         await loadFeed()
     }
 
@@ -135,6 +160,7 @@ final class AppModel {
             authNotice = "Check your email to confirm the account, then sign in here."
         } else {
             await loadAccount()
+            await loadUsage()
             await loadFeed()
         }
     }
@@ -156,6 +182,8 @@ final class AppModel {
         API.signOut()
         profile = nil
         me = nil
+        usage = []
+        usageLoaded = false
         authNotice = nil
         Task { await loadFeed() }
     }
@@ -189,6 +217,7 @@ final class AppModel {
         await loadBoard()
         await loadFeed()
         await loadAccount()
+        await loadUsage()
     }
 
     private func friendly(_ error: Error) -> String {

@@ -173,3 +173,28 @@ func timeAgo(_ iso: String) -> String {
     if w < 5 { return "\(w)w" }
     return "\(d / 30)mo"
 }
+
+// MARK: - Usage (synced from `npx aitokenmaxxing sync`)
+
+struct UsageRow: Codable, Hashable {
+    let name: String
+    let tokens: Int
+    var cost: Double? = nil
+}
+
+struct UsageDay: Codable, Identifiable, Hashable {
+    let id: String
+    let day: String          // yyyy-MM-dd, the computer's local day
+    let tokens: Int
+    let cost: Double
+    let tools: [UsageRow]
+    let models: [UsageRow]
+    let cacheShare: Double?
+    let sessions: Int
+    let computers: Int
+    let lastActivityAt: String
+}
+
+struct UsageResponse: Codable {
+    let days: [UsageDay]
+}

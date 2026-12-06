@@ -6,10 +6,12 @@ export function HomeHero() {
     <section className="rise flex flex-col items-center gap-6 pb-4 pt-10 text-center md:pt-16">
       <TokenMark size={56} />
       <h1 className="max-w-[17ch] font-display text-[40px] font-bold leading-[1.05] tracking-tight md:text-[52px]">
-        BeReal for your daily AI tokens.
+        Track Every AI Token You Burn
       </h1>
       <p className="max-w-md text-[15px] leading-relaxed text-fog">
-        Post your usage screenshot, keep your streak, follow friends, and see who burns the most.
+        Run <code className="font-mono text-bone">npx aitokenmaxxing sync</code> and your daily usage from Claude
+        Code, Codex, Gemini CLI and 13 more tools shows up in Burnt. Keep your streak, follow friends, and see who
+        burns the most.
       </p>
       <div className="flex items-center gap-3">
         <Link
