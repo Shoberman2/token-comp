@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createBurn, listBurns } from "@/lib/store";
 import { saveImage } from "@/lib/storage";
-import { getAuthenticatedRequest, isSupabaseConfigured } from "@/lib/supabase/server";
+import { createServerSupabaseClient, getAuthenticatedRequest, isSupabaseConfigured } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,8 +15,8 @@ const ALLOWED_IMAGE_TYPES = new Set([
   "image/heif",
 ]);
 
-export async function GET() {
-  const burns = await listBurns(100);
+export async function GET(request: Request) {
+  const burns = await listBurns(100, await createServerSupabaseClient(request));
   return NextResponse.json({ burns });
 }
 
@@ -71,6 +71,13 @@ export async function POST(req: Request) {
   const costRaw = form.get("cost");
   const parsedCost = costRaw != null && costRaw !== "" ? Number(costRaw) : undefined;
 
+  const caption = String(form.get("caption") || "").trim().slice(0, 180);
+  const { data: objectionable, error: filterError } = await supabase.rpc("contains_objectionable_text", { input: caption });
+  if (filterError) return NextResponse.json({ error: "Could not check this caption. Try again." }, { status: 500 });
+  if (objectionable) {
+    return NextResponse.json({ error: "Please remove objectionable language from your caption." }, { status: 400 });
+  }
+
   try {
     const imageUrl = await saveImage(image, user.id, supabase);
     const burn = await createBurn(
@@ -80,7 +87,7 @@ export async function POST(req: Request) {
         cost: parsedCost != null && Number.isFinite(parsedCost) ? parsedCost : undefined,
         model: String(form.get("model") || "").trim() || undefined,
         imageUrl,
-        caption: String(form.get("caption") || "").trim() || undefined,
+        caption: caption || undefined,
       },
       supabase
     );
