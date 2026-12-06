@@ -116,7 +116,11 @@ enum Timeframe: String, CaseIterable, Identifiable {
 }
 
 let kModels = [
-    "Claude Opus 4.8", "Claude Sonnet 5", "Claude Haiku 4.5", "Claude Code",
+    "Claude Fable 5.2", "Claude Opus 5.5", "Claude Sonnet 5.5", "Claude Haiku 5.5", "Claude Code",
+    "GPT-6.2 Sol", "GPT-6.2 Astra", "GPT-6.1 Terra", "Codex",
+    "Gemini 4 Neon", "Gemini 3.8 Flash", "Grok 4.7", "Cursor", "DeepSeek V4.1", "Kimi K3.1 Pro",
+    // Earlier models
+    "Claude Opus 4.8", "Claude Sonnet 5", "Claude Haiku 4.5",
     "GPT-5", "GPT-5 mini", "GPT-4.1", "GPT-4o", "o3", "o4-mini",
     "Gemini 3 Pro", "Gemini 3 Flash", "Grok 4", "Llama 4", "DeepSeek V3", "Other",
 ]
