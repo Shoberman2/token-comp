@@ -48,6 +48,9 @@ private struct AuthRequest: Encodable {
     var company: String?
     var joinCode: String?
     var refreshToken: String?
+    var idToken: String? = nil
+    var nonce: String? = nil
+    var fullName: String? = nil
 }
 
 private struct APIMessage: Decodable {
@@ -126,6 +129,18 @@ enum API {
             try SessionStore.save(authSession)
         }
         return response.requiresEmailConfirmation == true
+    }
+
+    static func signInWithApple(idToken: String, nonce: String, fullName: String?) async throws {
+        let response = try await authenticate(AuthRequest(
+            action: "apple", email: nil, password: nil,
+            handle: nil, displayName: nil, company: nil, joinCode: nil, refreshToken: nil,
+            idToken: idToken, nonce: nonce, fullName: fullName
+        ))
+        guard let authSession = response.session else {
+            throw APIError(message: "The server did not return a session.")
+        }
+        try SessionStore.save(authSession)
     }
 
     static func signOut() {

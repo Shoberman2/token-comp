@@ -1,5 +1,6 @@
-import SwiftUI
+import AuthenticationServices
 import PhotosUI
+import SwiftUI
 
 struct AccountView: View {
     @Environment(AppModel.self) private var model
@@ -42,6 +43,8 @@ private struct AuthView: View {
     @State private var displayName = ""
     @State private var company = ""
     @State private var error: String?
+    @State private var appleNonce = ""
+    @Environment(\.colorScheme) private var colorScheme
 
     private var canSubmit: Bool {
         !email.trimmingCharacters(in: .whitespaces).isEmpty
@@ -57,6 +60,36 @@ private struct AuthView: View {
                     .font(.display(28, .bold)).foregroundStyle(Palette.bone)
                 Text("One account keeps your profile, streak, and burns in sync with the web.")
                     .font(.subheadline).foregroundStyle(Palette.fog)
+            }
+
+            VStack(spacing: 10) {
+                SignInWithAppleButton(signingUp ? .signUp : .signIn) { request in
+                    appleNonce = AppleNonce.random()
+                    request.requestedScopes = [.fullName, .email]
+                    request.nonce = AppleNonce.sha256(appleNonce)
+                } onCompletion: { result in
+                    Task { await finishApple(result) }
+                }
+                .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+                .frame(height: 48)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                Button { Task { await continueWithGitHub() } } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "chevron.left.forwardslash.chevron.right")
+                        Text("Continue with GitHub")
+                    }
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Palette.bone)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(Palette.ink.opacity(0.7), in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.line))
+                }
+                .disabled(model.authBusy)
+
+                Text("or use email")
+                    .font(.caption).foregroundStyle(Palette.dim)
+                    .padding(.top, 4)
             }
 
             VStack(spacing: 12) {
@@ -143,6 +176,41 @@ private struct AuthView: View {
             .font(.subheadline).foregroundStyle(Palette.bone)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12).background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func continueWithGitHub() async {
+        error = nil
+        do {
+            try await model.signInWithGitHub()
+        } catch is CancellationError {
+            // Closed the GitHub sheet.
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func finishApple(_ result: Result<ASAuthorization, Error>) async {
+        error = nil
+        switch result {
+        case .failure(let failure):
+            if (failure as? ASAuthorizationError)?.code != .canceled {
+                error = failure.localizedDescription
+            }
+        case .success(let authorization):
+            guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+                  let tokenData = credential.identityToken,
+                  let idToken = String(data: tokenData, encoding: .utf8) else {
+                error = "Apple did not return a sign-in token."
+                return
+            }
+            let name = [credential.fullName?.givenName, credential.fullName?.familyName]
+                .compactMap { $0 }.joined(separator: " ")
+            do {
+                try await model.signInWithApple(idToken: idToken, nonce: appleNonce, fullName: name.isEmpty ? nil : name)
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
     }
 
     private func submit() async {
