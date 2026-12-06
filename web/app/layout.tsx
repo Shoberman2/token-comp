@@ -26,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const protocol = requestHeaders.get("x-forwarded-proto") === "http" ? "http" : "https";
   const origin = `${protocol}://${host}`;
   const description =
-    "Post your daily AI usage, share what you shipped with friends, keep your streak, and climb the leaderboard.";
+    "Track your daily AI coding tokens from Claude Code, Codex, Gemini CLI and 13 more tools. Share what you shipped, keep your streak, and climb the leaderboard.";
 
   return {
     title: "Burnt — daily AI token tracking",

@@ -143,7 +143,16 @@ struct BurnImageView: View {
         return Data(base64Encoded: String(raw[raw.index(after: comma)...]))
     }
 
+    // The picture fills whatever frame the caller gives it and is cropped to that frame. Drawing
+    // it in an overlay keeps a large image (a 1200×1200 synced burn card) from reporting its own
+    // size and pushing the whole screen wider than the phone.
     var body: some View {
+        Color.clear
+            .overlay { picture }
+            .clipped()
+    }
+
+    @ViewBuilder private var picture: some View {
         Group {
             if let data = rasterData, let ui = UIImage(data: data) {
                 Image(uiImage: ui).resizable().scaledToFill()
