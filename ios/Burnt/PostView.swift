@@ -9,7 +9,7 @@ struct PostView: View {
     @State private var preview: UIImage?
     @State private var imageData: Data?
     @State private var tokensText = ""
-    @State private var selectedModel = "Claude Opus 4.8"
+    @State private var selectedModel = "Claude Opus 5.5"
     @State private var caption = ""
 
     @State private var showSourceDialog = false
