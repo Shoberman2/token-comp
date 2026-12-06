@@ -87,33 +87,42 @@ export type Database = {
       }
       burns: {
         Row: {
+          breakdown: Json | null
           caption: string | null
           cost: number | null
           created_at: string
           id: string
           image_url: string
           model: string
+          source: string
           tokens: number
+          usage_day: string | null
           user_id: string
         }
         Insert: {
+          breakdown?: Json | null
           caption?: string | null
           cost?: number | null
           created_at?: string
           id?: string
           image_url: string
           model?: string
+          source?: string
           tokens: number
+          usage_day?: string | null
           user_id: string
         }
         Update: {
+          breakdown?: Json | null
           caption?: string | null
           cost?: number | null
           created_at?: string
           id?: string
           image_url?: string
           model?: string
+          source?: string
           tokens?: number
+          usage_day?: string | null
           user_id?: string
         }
         Relationships: [
@@ -371,6 +380,9 @@ export type Database = {
         Args: never
         Returns: string
       }
+      create_sync_token: { Args: { p_label: string }; Returns: string }
+      revoke_sync_token: { Args: { p_token: string }; Returns: boolean }
+      sync_usage: { Args: { p_token: string; p_days: Json }; Returns: Json }
       befriend_with_code: {
         Args: { invite_code: string }
         Returns: {

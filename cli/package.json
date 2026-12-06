@@ -1,0 +1,29 @@
+{
+  "name": "aitokenmaxxing",
+  "version": "0.1.0",
+  "description": "See how many tokens you burn in Claude Code and Codex, with stats only your logs know. Optionally sync your daily totals to aitokenmaxxing.co.",
+  "type": "module",
+  "bin": {
+    "aitokenmaxxing": "bin/aitokenmaxxing.mjs"
+  },
+  "files": [
+    "bin",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "keywords": [
+    "claude-code",
+    "codex",
+    "tokens",
+    "usage",
+    "ai",
+    "cli"
+  ],
+  "homepage": "https://www.aitokenmaxxing.co",
+  "license": "MIT"
+}

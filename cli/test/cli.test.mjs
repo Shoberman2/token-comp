@@ -1,0 +1,109 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aitokenmaxxing-test-"));
+process.env.CLAUDE_CONFIG_DIR = path.join(tmp, "claude");
+process.env.CODEX_HOME = path.join(tmp, "codex");
+const { aggregate, displayModel, makePricer, readClaude, readCodex } = await import("../bin/aitokenmaxxing.mjs");
+
+const write = (file, lines) => {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+};
+
+const usage = { input_tokens: 10, output_tokens: 20, cache_read_input_tokens: 1000, cache_creation_input_tokens: 100 };
+const assistant = (id, req, ts, extra = {}) => ({
+  type: "assistant",
+  timestamp: ts,
+  requestId: req,
+  sessionId: "s1",
+  cwd: "/work/burnt",
+  message: { id, model: "claude-opus-5-5", usage },
+  ...extra,
+});
+
+write(path.join(tmp, "claude/projects/p1/s1.jsonl"), [
+  { type: "user", timestamp: "2026-12-05T10:00:00Z", message: { content: "how is usage counted?" } },
+  assistant("msg_1", "req_1", "2026-12-05T10:00:01Z"),
+  assistant("msg_1", "req_1", "2026-12-05T10:00:02Z"), // same call, second content block
+  assistant("msg_2", "req_2", "2026-12-05T11:00:00Z", { isSidechain: true }),
+]);
+// A resumed session copies the first call into a new file.
+write(path.join(tmp, "claude/projects/p1/s2.jsonl"), [assistant("msg_1", "req_1", "2026-12-05T10:00:01Z")]);
+
+const tc = (ts, total, last) => ({
+  timestamp: ts,
+  type: "event_msg",
+  payload: {
+    type: "token_count",
+    info: {
+      total_token_usage: { total_tokens: total },
+      last_token_usage: { input_tokens: last, cached_input_tokens: last - 5, output_tokens: 7, reasoning_output_tokens: 3, total_tokens: last + 7 },
+    },
+    rate_limits: { primary: { used_percent: 40, window_minutes: 10080, resets_at: 1796000000 } },
+  },
+});
+write(path.join(tmp, "codex/sessions/2026/12/05/rollout-a.jsonl"), [
+  { timestamp: "2026-12-05T09:00:00Z", type: "session_meta", payload: { cwd: "/work/burnt" } },
+  { timestamp: "2026-12-05T09:00:01Z", type: "turn_context", payload: { model: "gpt-6.2-sol", cwd: "/work/burnt" } },
+  tc("2026-12-05T09:00:02Z", 107, 100),
+  tc("2026-12-05T09:00:03Z", 107, 100), // repeated with no change
+  tc("2026-12-05T09:05:00Z", 264, 150),
+]);
+// A fork replays the parent's first event.
+write(path.join(tmp, "codex/sessions/2026/12/05/rollout-b.jsonl"), [tc("2026-12-05T09:00:02Z", 107, 100)]);
+
+test("counts each Claude Code call once, across content blocks and resumed files", async () => {
+  const events = [];
+  await readClaude((e) => events.push(e));
+  assert.equal(events.length, 2);
+  assert.equal(events[0].input + events[0].output + events[0].cacheRead + events[0].cacheWrite, 1130);
+  assert.equal(events[1].sidechain, true);
+  assert.equal(events[0].project, "burnt");
+});
+
+test("counts each Codex turn once and splits cached input out", async () => {
+  const events = [];
+  let limits = null;
+  await readCodex((e) => events.push(e), (ts, rl) => (limits = rl));
+  assert.equal(events.length, 2);
+  assert.deepEqual(
+    events.map((e) => [e.model, e.input, e.cacheRead, e.output, e.reasoning]),
+    [
+      ["gpt-6.2-sol", 5, 95, 7, 3],
+      ["gpt-6.2-sol", 5, 145, 7, 3],
+    ]
+  );
+  assert.equal(limits.primary.used_percent, 40);
+});
+
+test("aggregates days, tools, streaks and cache share", async () => {
+  const events = [];
+  await readClaude((e) => events.push(e));
+  await readCodex((e) => events.push(e), () => {});
+  const prices = { "claude-opus-5-5": [4e-6, 2e-5, 2e-7, 5e-6, null, 2], "gpt-6.2-sol": [2e-6, 1e-5, 1e-7, 2.5e-6, null, 1] };
+  const now = Date.parse("2026-12-05T20:00:00");
+  const s = aggregate(events, makePricer(prices), now);
+  assert.equal(s.all.tokens, 1130 * 2 + 107 + 157);
+  assert.equal(s.toolsAll.get("Codex"), 264);
+  assert.equal(s.streak.current, 1);
+  assert.equal(s.sidechainShare, 0.5);
+  assert.ok(s.all.cost > 0);
+  assert.equal(s.all.unpriced, 0);
+});
+
+test("names models the way the site does", () => {
+  assert.equal(displayModel("claude-opus-5-5"), "Claude Opus 5.5");
+  assert.equal(displayModel("claude-fable-5-2"), "Claude Fable 5.2");
+  assert.equal(displayModel("claude-sonnet-4-5-20250929"), "Claude Sonnet 4.5");
+  assert.equal(displayModel("claude-3-5-sonnet-20241022"), "Claude Sonnet 3.5");
+  assert.equal(displayModel("gpt-6.2-sol"), "GPT-6.2 Sol");
+  assert.equal(displayModel("gpt-6-astra"), "GPT-6 Astra");
+  assert.equal(displayModel("gpt-5-mini"), "GPT-5 mini");
+  assert.equal(displayModel("grok-4.7"), "Grok 4.7");
+});
+
+test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
