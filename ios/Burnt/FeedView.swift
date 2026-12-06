@@ -2,6 +2,7 @@ import SwiftUI
 
 struct FeedView: View {
     @Environment(AppModel.self) private var model
+    @State private var selectedProfile: ProfileSelection?
 
     var body: some View {
         ScrollView {
@@ -14,6 +15,11 @@ struct FeedView: View {
                     Spacer()
                 }
                 .padding(.top, 6)
+
+                if let notice = model.moderationNotice {
+                    Text(notice).foregroundStyle(Palette.fog)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
 
                 if model.feed.isEmpty && model.loadingFeed {
                     ProgressView().tint(Palette.bone).padding(.top, 40)
@@ -30,7 +36,7 @@ struct FeedView: View {
                     .frame(maxWidth: .infinity).glass(stroke: true)
                 } else {
                     ForEach(model.feed) { burn in
-                        BurnCardView(burn: burn)
+                        BurnCardView(burn: burn, onProfile: { selectedProfile = ProfileSelection(handle: burn.handle) })
                     }
                 }
             }
@@ -39,26 +45,33 @@ struct FeedView: View {
             .padding(.bottom, 130)
         }
         .refreshable { await model.loadFeed() }
+        .sheet(item: $selectedProfile) { PublicProfileSheet(handle: $0.handle) }
     }
 }
 
 struct BurnCardView: View {
     let burn: Burn
+    var onProfile: (() -> Void)? = nil
+    var onBlock: () -> Void = {}
+    var onReport: () async -> Void = {}
+
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                AvatarView(
-                    name: burn.displayName,
-                    source: burn.avatarUrl ?? burn.avatar,
-                    size: 40
-                )
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(burn.displayName).font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.bone)
-                    Text("@\(burn.handle)").font(.system(size: 12)).foregroundStyle(Palette.fog)
+                if let onProfile {
+                    Button(action: onProfile) { author }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens the profile")
+                } else {
+                    author
                 }
                 Spacer()
                 Text(timeAgo(burn.createdAt)).font(.system(size: 12)).foregroundStyle(Palette.fog)
+                if let id = burn.userId, id != model.profile?.id {
+                    SafetyMenu(burnId: burn.id, userId: id, handle: burn.handle, onBlock: onBlock, onReport: onReport)
+                }
             }
             .padding(.horizontal, 14).padding(.vertical, 12)
 
@@ -126,6 +139,17 @@ struct BurnCardView: View {
             .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 1) }
         }
         .glass(stroke: true)
+    }
+    private var author: some View {
+        HStack(spacing: 12) {
+            AvatarView(name: burn.displayName, source: burn.avatarUrl ?? burn.avatar, size: 40)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(burn.displayName).font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.bone)
+                Text("@\(burn.handle)").font(.system(size: 12)).foregroundStyle(Palette.fog)
+            }
+            .lineLimit(1)
+        }
+        .frame(minHeight: 44)
     }
 }
 

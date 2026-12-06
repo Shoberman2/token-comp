@@ -2,11 +2,16 @@ import SwiftUI
 
 struct LeaderboardView: View {
     @Environment(AppModel.self) private var model
+    @State private var selectedProfile: ProfileSelection?
 
     var body: some View {
         ScrollView {
             VStack(spacing: 18) {
                 header
+                if let notice = model.moderationNotice {
+                    Text(notice).foregroundStyle(Palette.fog)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 statsStrip
                 rangePicker
                 if model.entries.isEmpty && model.loadingBoard {
@@ -14,10 +19,14 @@ struct LeaderboardView: View {
                 } else if model.entries.isEmpty {
                     emptyState
                 } else {
-                    Podium(top3: Array(model.entries.prefix(3)))
+                    Podium(top3: Array(model.entries.prefix(3)), openProfile: openProfile)
                     VStack(spacing: 8) {
                         ForEach(Array(model.entries.dropFirst(3))) { entry in
-                            RankRow(entry: entry, leaderTotal: model.entries.first?.totalTokens ?? 1)
+                            Button { openProfile(entry.handle) } label: {
+                                RankRow(entry: entry, leaderTotal: model.entries.first?.totalTokens ?? 1)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Opens the profile")
                         }
                     }
                 }
@@ -26,7 +35,13 @@ struct LeaderboardView: View {
             .padding(.top, 8)
             .padding(.bottom, 130)
         }
+        .task(id: model.isAuthenticated) { await model.loadBoard() }
         .refreshable { await model.loadBoard() }
+        .sheet(item: $selectedProfile) { PublicProfileSheet(handle: $0.handle) }
+    }
+
+    private func openProfile(_ handle: String) {
+        selectedProfile = ProfileSelection(handle: handle)
     }
 
     private var header: some View {
@@ -101,41 +116,46 @@ struct LeaderboardView: View {
 
 private struct Podium: View {
     let top3: [RankEntry]
+    let openProfile: (String) -> Void
 
     var body: some View {
         let ordered = [top3[safe: 1], top3[safe: 0], top3[safe: 2]].compactMap { $0 }
         HStack(alignment: .bottom, spacing: 10) {
             ForEach(ordered) { e in
-                ZStack(alignment: .bottomLeading) {
-                    BurnImageView(burn: burnStub(e), compact: true)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: e.rank == 1 ? 240 : (e.rank == 2 ? 208 : 190))
-                        .clipped()
-                    LinearGradient(colors: [Palette.ink, Palette.ink.opacity(0.7), Palette.ink.opacity(0.1)],
-                                   startPoint: .bottom, endPoint: .top)
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 5) {
-                            AvatarView(name: e.displayName, source: e.avatar, size: 18)
-                            Text(e.displayName).font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(Palette.bone).lineLimit(1)
+                Button { openProfile(e.handle) } label: {
+                    ZStack(alignment: .bottomLeading) {
+                        BurnImageView(burn: burnStub(e), compact: true)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: e.rank == 1 ? 240 : (e.rank == 2 ? 208 : 190))
+                            .clipped()
+                        LinearGradient(colors: [Palette.ink, Palette.ink.opacity(0.7), Palette.ink.opacity(0.1)],
+                                       startPoint: .bottom, endPoint: .top)
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 5) {
+                                AvatarView(name: e.displayName, source: e.avatar, size: 18)
+                                Text(e.displayName).font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(Palette.bone).lineLimit(1)
+                            }
+                            Text("@\(e.handle)").font(.system(size: 11)).foregroundStyle(Palette.fog).lineLimit(1)
+                            CountUp(value: e.totalTokens, font: .display(19, .bold))
+                                .foregroundStyle(LinearGradient.silver)
+                            StreakBadge(n: e.streak)
                         }
-                        Text("@\(e.handle)").font(.system(size: 11)).foregroundStyle(Palette.fog).lineLimit(1)
-                        CountUp(value: e.totalTokens, font: .display(19, .bold))
-                            .foregroundStyle(LinearGradient.silver)
-                        StreakBadge(n: e.streak)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        // rank badge
+                        RankBadge(rank: e.rank).padding(8)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     }
-                    .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    // rank badge
-                    RankBadge(rank: e.rank).padding(8)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .frame(maxWidth: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .strokeBorder(e.rank == 1 ? Color.white.opacity(0.25) : Palette.line, lineWidth: 1)
+                    )
                 }
-                .frame(maxWidth: .infinity)
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(e.rank == 1 ? Color.white.opacity(0.25) : Palette.line, lineWidth: 1)
-                )
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens the profile")
             }
         }
     }
