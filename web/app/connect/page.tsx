@@ -26,6 +26,7 @@ export default async function ConnectPage({
   const port = Number.isInteger(rawPort) && rawPort >= 1024 && rawPort <= 65535 ? rawPort : null;
   const state = /^[A-Za-z0-9_-]{16,64}$/.test(one(params.state)) ? one(params.state) : null;
   const name = one(params.name).replace(/[^\w .'-]/g, "").trim().slice(0, 40) || "this computer";
+  const challenge = /^[A-Za-z0-9_-]{43}$/.test(one(params.challenge)) ? one(params.challenge) : null;
 
   const user = await getCurrentSupabaseUser();
   if (!user) {
@@ -34,6 +35,7 @@ export default async function ConnectPage({
       query.set("port", String(port));
       query.set("state", state);
     }
+    if (challenge) query.set("challenge", challenge);
     query.set("name", name);
     redirect(`/login?next=${encodeURIComponent(`/connect?${query}`)}`);
   }
@@ -46,7 +48,12 @@ export default async function ConnectPage({
         title="Connect your computer"
         sub={`Post your daily Claude Code and Codex totals to @${profile?.handle ?? "you"} with npx aitokenmaxxing.`}
       />
-      <ConnectComputer port={port && state ? port : null} state={port && state ? state : null} name={name} />
+      <ConnectComputer
+        port={port && state ? port : null}
+        state={port && state ? state : null}
+        challenge={challenge}
+        name={name}
+      />
     </div>
   );
 }

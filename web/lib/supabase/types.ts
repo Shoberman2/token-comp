@@ -380,9 +380,10 @@ export type Database = {
         Args: never
         Returns: string
       }
-      create_sync_token: { Args: { p_label: string }; Returns: string }
+      create_sync_code: { Args: { p_label: string; p_challenge: string }; Returns: string }
+      exchange_sync_code: { Args: { p_code: string; p_verifier: string }; Returns: Json }
       revoke_sync_token: { Args: { p_token: string }; Returns: boolean }
-      sync_usage: { Args: { p_token: string; p_days: Json }; Returns: Json }
+      sync_usage: { Args: { p_token: string; p_device: string; p_days: Json }; Returns: Json }
       befriend_with_code: {
         Args: { invite_code: string }
         Returns: {

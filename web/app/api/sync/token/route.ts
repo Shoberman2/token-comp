@@ -4,14 +4,20 @@ import { getAuthenticatedRequest, isSupabaseConfigured } from "@/lib/supabase/se
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// The /connect page calls this when someone approves a computer. The token is returned once
-// and handed to the command on that computer.
+// The /connect page calls this when someone approves a computer. It returns a one-time code,
+// not a token: only the command that started the login holds the verifier to exchange it.
 export async function POST(request: Request) {
   if (!isSupabaseConfigured()) {
     return NextResponse.json({ error: "Accounts are not configured." }, { status: 501 });
   }
-  if (!(request.headers.get("content-type") || "").includes("application/json")) {
+  const type = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (type !== "application/json") {
     return NextResponse.json({ error: "Send JSON." }, { status: 415 });
+  }
+  // Cookie sessions only count from this site's own pages.
+  const origin = request.headers.get("origin");
+  if (origin && origin !== new URL(request.url).origin) {
+    return NextResponse.json({ error: "Not allowed." }, { status: 403 });
   }
 
   const { supabase, user } = await getAuthenticatedRequest(request);
@@ -20,11 +26,16 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => ({}));
-  const label = String(body?.label ?? "").trim().slice(0, 60) || "Computer";
-  const { data, error } = await supabase.rpc("create_sync_token", { p_label: label });
+  const label = typeof body?.label === "string" ? body.label.trim().slice(0, 60) || "Computer" : "Computer";
+  const challenge = typeof body?.challenge === "string" ? body.challenge : "";
+  const { data, error } = await supabase.rpc("create_sync_code", { p_label: label, p_challenge: challenge });
   if (error || typeof data !== "string") {
-    return NextResponse.json({ error: "Could not connect this computer. Try again." }, { status: 500 });
+    const known = error?.code === "22023" || error?.code === "54000";
+    return NextResponse.json(
+      { error: known ? error.message : "Could not connect this computer. Try again." },
+      { status: known ? 400 : 500 }
+    );
   }
 
-  return NextResponse.json({ token: data }, { headers: { "Cache-Control": "private, no-store" } });
+  return NextResponse.json({ code: data }, { headers: { "Cache-Control": "private, no-store" } });
 }

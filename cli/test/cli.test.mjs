@@ -7,7 +7,7 @@ import test from "node:test";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aitokenmaxxing-test-"));
 process.env.CLAUDE_CONFIG_DIR = path.join(tmp, "claude");
 process.env.CODEX_HOME = path.join(tmp, "codex");
-const { aggregate, displayModel, makePricer, readClaude, readCodex } = await import("../bin/aitokenmaxxing.mjs");
+const { aggregate, daysBack, displayModel, makePricer, readClaude, readCodex } = await import("../bin/aitokenmaxxing.mjs");
 
 const write = (file, lines) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -53,16 +53,23 @@ write(path.join(tmp, "codex/sessions/2026/12/05/rollout-a.jsonl"), [
   tc("2026-12-05T09:00:03Z", 107, 100), // repeated with no change
   tc("2026-12-05T09:05:00Z", 264, 150),
 ]);
-// A fork replays the parent's first event.
+// A fork replays the parent's first event, once as-is and once with a new timestamp.
 write(path.join(tmp, "codex/sessions/2026/12/05/rollout-b.jsonl"), [tc("2026-12-05T09:00:02Z", 107, 100)]);
+write(path.join(tmp, "codex/sessions/2026/12/06/rollout-c.jsonl"), [tc("2026-12-06T08:00:00Z", 107, 100)]);
+// Odd lines (a numeric cwd, an object id) are skipped without stopping the scan.
+write(path.join(tmp, "claude/projects/p2/odd.jsonl"), [
+  { type: "assistant", timestamp: "2026-12-05T12:00:00Z", cwd: 42, requestId: { toString: 1 }, message: { id: "msg_odd", model: 7, usage } },
+]);
 
 test("counts each Claude Code call once, across content blocks and resumed files", async () => {
   const events = [];
   await readClaude((e) => events.push(e));
-  assert.equal(events.length, 2);
+  assert.equal(events.length, 3);
   assert.equal(events[0].input + events[0].output + events[0].cacheRead + events[0].cacheWrite, 1130);
   assert.equal(events[1].sidechain, true);
   assert.equal(events[0].project, "burnt");
+  const odd = events.find((e) => e.project === "");
+  assert.equal(odd.model, "unknown");
 });
 
 test("counts each Codex turn once and splits cached input out", async () => {
@@ -84,13 +91,13 @@ test("aggregates days, tools, streaks and cache share", async () => {
   const events = [];
   await readClaude((e) => events.push(e));
   await readCodex((e) => events.push(e), () => {});
-  const prices = { "claude-opus-5-5": [4e-6, 2e-5, 2e-7, 5e-6, null, 2], "gpt-6.2-sol": [2e-6, 1e-5, 1e-7, 2.5e-6, null, 1] };
+  const prices = { "claude-opus-5-5": [4e-6, 2e-5, 2e-7, 5e-6, null, 2], "gpt-6.2-sol": [2e-6, 1e-5, 1e-7, 2.5e-6, null, 1], unknown: [0, 0, 0, 0, null, 1] };
   const now = Date.parse("2026-12-05T20:00:00");
   const s = aggregate(events, makePricer(prices), now);
-  assert.equal(s.all.tokens, 1130 * 2 + 107 + 157);
+  assert.equal(s.all.tokens, 1130 * 3 + 107 + 157);
   assert.equal(s.toolsAll.get("Codex"), 264);
   assert.equal(s.streak.current, 1);
-  assert.equal(s.sidechainShare, 0.5);
+  assert.equal(s.sidechainShare, 1 / 3);
   assert.ok(s.all.cost > 0);
   assert.equal(s.all.unpriced, 0);
 });
@@ -104,6 +111,22 @@ test("names models the way the site does", () => {
   assert.equal(displayModel("gpt-6-astra"), "GPT-6 Astra");
   assert.equal(displayModel("gpt-5-mini"), "GPT-5 mini");
   assert.equal(displayModel("grok-4.7"), "Grok 4.7");
+});
+
+test("steps back by calendar day across daylight-saving changes", () => {
+  const saved = process.env.TZ;
+  process.env.TZ = "America/New_York";
+  try {
+    // 2026-11-01 is the day clocks fall back in New York (a 25-hour day).
+    const lateNight = new Date(2026, 10, 1, 23, 30).getTime();
+    assert.deepEqual([0, 1, 2].map((i) => daysBack(lateNight, i)), ["2026-11-01", "2026-10-31", "2026-10-30"]);
+    // 2026-03-08 is the day clocks spring forward (a 23-hour day).
+    const earlyMorning = new Date(2026, 2, 9, 0, 30).getTime();
+    assert.deepEqual([0, 1, 2].map((i) => daysBack(earlyMorning, i)), ["2026-03-09", "2026-03-08", "2026-03-07"]);
+  } finally {
+    if (saved === undefined) delete process.env.TZ;
+    else process.env.TZ = saved;
+  }
 });
 
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));

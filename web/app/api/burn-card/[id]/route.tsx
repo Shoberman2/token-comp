@@ -9,11 +9,17 @@ export const runtime = "nodejs";
 
 const SIZE = 1200;
 
-type Breakdown = {
-  tools?: { name: string; tokens: number }[];
-  models?: { name: string; tokens: number }[];
-  cacheShare?: number | null;
-};
+type Row = { name: string; tokens: number };
+
+// The database builds breakdown, but read it as untrusted anyway.
+function rows(value: unknown, limit: number): Row[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((r): r is { name: unknown; tokens: unknown } => typeof r === "object" && r !== null)
+    .map((r) => ({ name: typeof r.name === "string" ? r.name.slice(0, 60) : "", tokens: Number(r.tokens) }))
+    .filter((r) => r.name && Number.isFinite(r.tokens) && r.tokens > 0)
+    .slice(0, limit);
+}
 
 function compact(value: number) {
   if (value >= 1e9) return `${(value / 1e9).toFixed(value >= 1e10 ? 0 : 1).replace(/\.0$/, "")}B`;
@@ -43,11 +49,15 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     return new Response("Not found", { status: 404 });
   }
 
-  const breakdown = (burn.breakdown ?? {}) as Breakdown;
-  const tools = (breakdown.tools ?? []).filter((t) => t.tokens > 0);
-  const models = (breakdown.models ?? []).slice(0, 3);
+  const breakdown =
+    burn.breakdown && typeof burn.breakdown === "object" && !Array.isArray(burn.breakdown)
+      ? (burn.breakdown as Record<string, unknown>)
+      : {};
+  const tools = rows(breakdown.tools, 4);
+  const models = rows(breakdown.models, 3);
   const top = Math.max(1, ...tools.map((t) => t.tokens));
-  const cache = typeof breakdown.cacheShare === "number" ? Math.round(breakdown.cacheShare * 100) : null;
+  const share = Number(breakdown.cacheShare);
+  const cache = breakdown.cacheShare != null && share >= 0 && share <= 1 ? Math.round(share * 100) : null;
 
   return new ImageResponse(
     <div
@@ -100,7 +110,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     {
       width: SIZE,
       height: SIZE,
-      headers: { "Cache-Control": "public, max-age=3600, s-maxage=86400" },
+      // The URL changes whenever the numbers do; keep shared copies short so a deleted post's
+      // picture goes away soon.
+      headers: { "Cache-Control": "public, max-age=300, s-maxage=3600" },
     }
   );
 }

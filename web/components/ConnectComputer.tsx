@@ -7,10 +7,12 @@ type Status = "idle" | "connecting" | "sent" | "show-code";
 export function ConnectComputer({
   port,
   state,
+  challenge,
   name,
 }: {
   port: number | null;
   state: string | null;
+  challenge: string | null;
   name: string;
 }) {
   const [status, setStatus] = useState<Status>("idle");
@@ -25,22 +27,23 @@ export function ConnectComputer({
       const res = await fetch("/api/sync/token", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ label: name }),
+        body: JSON.stringify({ label: name, challenge }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || typeof data.token !== "string") {
+      if (!res.ok || typeof data.code !== "string") {
         throw new Error(data.error || "Could not connect this computer. Try again.");
       }
 
       if (port && state) {
-        // Hand the token to the command waiting on this computer.
+        // Hand the one-time code to the command waiting on this computer. Only that command
+        // holds the verifier that turns it into a token.
         setStatus("sent");
         const callback = new URL(`http://127.0.0.1:${port}/callback`);
         callback.searchParams.set("state", state);
-        callback.searchParams.set("token", data.token);
+        callback.searchParams.set("code", data.code);
         window.location.assign(callback.toString());
       } else {
-        setCode(data.token);
+        setCode(data.code);
         setStatus("show-code");
       }
     } catch (e) {
@@ -68,9 +71,13 @@ export function ConnectComputer({
         <p className="text-fog">Each synced day becomes one post on your profile, updated every time you sync.</p>
       </div>
 
-      {status === "show-code" ? (
+      {!challenge ? (
+        <p className="text-sm text-fog">
+          This link is missing its check. Run <code className="font-mono text-bone">npx aitokenmaxxing login</code> again.
+        </p>
+      ) : status === "show-code" ? (
         <div className="flex flex-col gap-3">
-          <p className="text-sm text-fog">Paste this code into the terminal that asked for it. Keep it private: it can post to your profile.</p>
+          <p className="text-sm text-fog">Paste this code into the terminal that asked for it. It works once, within 10 minutes.</p>
           <code className="break-all rounded-(--radius-control) bg-ash px-4 py-3 font-mono text-sm text-bone">
             {code}
           </code>

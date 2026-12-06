@@ -10,6 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 const VERSION = "0.1.0";
 const CLIENT = `aitokenmaxxing/${VERSION}`;
@@ -18,6 +19,7 @@ const PRICES_URL = "https://raw.githubusercontent.com/BerriAI/litellm/main/model
 const HOME = os.homedir();
 const CONFIG_DIR = path.join(process.env.XDG_CONFIG_HOME || path.join(HOME, ".config"), "aitokenmaxxing");
 const CONFIG_FILE = path.join(CONFIG_DIR, "config.json");
+const DEVICE_FILE = path.join(CONFIG_DIR, "device.json");
 const CACHE_DIR = path.join(process.env.XDG_CACHE_HOME || path.join(HOME, ".cache"), "aitokenmaxxing");
 const PRICES_FILE = path.join(CACHE_DIR, "prices-v1.json");
 const DAY_MS = 86_400_000;
@@ -72,6 +74,13 @@ function pad(s, n) {
 function lpad(s, n) {
   const visible = String(s).replace(/\x1b\[[0-9;]*m/g, "");
   return visible.length >= n ? String(s) : " ".repeat(n - visible.length) + String(s);
+}
+
+// The local calendar day `back` days before `now` (stepping by date, not by 24 hours, so
+// daylight-saving changes never skip or repeat a day).
+export function daysBack(now, back) {
+  const d = new Date(now);
+  return localDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() - back, 12).getTime());
 }
 
 function localDay(ts) {
@@ -170,7 +179,11 @@ function eachMatchingLine(body, keys, onLine) {
     const start = body.lastIndexOf(10, hit) + 1;
     let end = body.indexOf(10, hit);
     if (end < 0) end = body.length;
-    onLine(body.toString("utf8", start, end));
+    try {
+      onLine(body.toString("utf8", start, end));
+    } catch {
+      // One odd line never stops the scan.
+    }
     pos = end + 1;
   }
 }
@@ -199,7 +212,12 @@ export async function readClaude(onEvent) {
         if (d?.type !== "assistant" || !u || !d.timestamp) return;
         // Claude Code writes one line per content block with the same usage, and resumed sessions
         // copy earlier lines into new files.
-        const key = msg.id && d.requestId ? `${msg.id}:${d.requestId}` : d.uuid;
+        const key =
+          typeof msg.id === "string" && typeof d.requestId === "string"
+            ? `${msg.id}:${d.requestId}`
+            : typeof d.uuid === "string"
+              ? d.uuid
+              : null;
         if (key) {
           if (seen.has(key)) return;
           seen.add(key);
@@ -211,7 +229,7 @@ export async function readClaude(onEvent) {
         const ev = {
           tool: "Claude Code",
           ts,
-          model: String(msg.model || "unknown"),
+          model: typeof msg.model === "string" && msg.model ? msg.model : "unknown",
           input: num(u.input_tokens),
           output: num(u.output_tokens),
           cacheRead: num(u.cache_read_input_tokens),
@@ -219,8 +237,8 @@ export async function readClaude(onEvent) {
           cacheWrite1h,
           reasoning: num(u.output_tokens_details?.thinking_tokens),
           fast: u.speed === "fast",
-          session: `claude:${d.sessionId || file}`,
-          project: d.cwd ? path.basename(d.cwd) : "",
+          session: `claude:${typeof d.sessionId === "string" ? d.sessionId : file}`,
+          project: typeof d.cwd === "string" && d.cwd ? path.basename(d.cwd) : "",
           sidechain: d.isSidechain === true,
         };
         if (ev.input + ev.output + ev.cacheRead + ev.cacheWrite > 0 && ev.model !== "<synthetic>") onEvent(ev);
@@ -248,10 +266,10 @@ export async function readCodex(onEvent, onLimits) {
         }
         const p = d?.payload;
         if (!p) return;
-        if (d.type === "session_meta" && p.cwd) project = path.basename(p.cwd);
+        if (d.type === "session_meta" && typeof p.cwd === "string" && p.cwd) project = path.basename(p.cwd);
         if (d.type === "turn_context") {
-          if (p.model) model = String(p.model);
-          if (p.cwd) project = path.basename(p.cwd);
+          if (typeof p.model === "string" && p.model) model = p.model;
+          if (typeof p.cwd === "string" && p.cwd) project = path.basename(p.cwd);
           return;
         }
         if (d.type !== "event_msg" || p.type !== "token_count") return;
@@ -262,10 +280,14 @@ export async function readCodex(onEvent, onLimits) {
         const last = info?.last_token_usage;
         const total = num(info?.total_token_usage?.total_tokens);
         if (!last) return;
-        // Codex repeats a token_count when nothing changed; forks and resumes replay old events.
+        // Codex repeats a token_count when nothing changed, and forked sessions replay the parent's
+        // events, sometimes with new timestamps. A call is identified by the running total it
+        // brought the thread to plus its own counts, which a replay keeps.
         if (total && total === prevTotal) return;
         prevTotal = total || prevTotal;
-        const key = `${d.timestamp}|${total}|${num(last.total_tokens)}`;
+        const key = total
+          ? `${total}|${num(last.input_tokens)}|${num(last.cached_input_tokens)}|${num(last.output_tokens)}|${num(last.reasoning_output_tokens)}`
+          : `${d.timestamp}|${num(last.total_tokens)}`;
         if (seen.has(key)) return;
         seen.add(key);
         const cached = num(last.cached_input_tokens);
@@ -443,7 +465,7 @@ export function aggregate(events, priceOf, now = Date.now()) {
     const models = new Map();
     const tools = new Map();
     for (let i = 0; i < days; i++) {
-      const d = byDay.get(localDay(now - i * DAY_MS));
+      const d = byDay.get(daysBack(now, i));
       if (!d) continue;
       for (const k of Object.keys(t)) t[k] += d.totals[k];
       for (const [n, v] of d.models) {
@@ -469,7 +491,7 @@ export function aggregate(events, priceOf, now = Date.now()) {
     prev = cur;
   }
   let current = 0;
-  for (let i = byDay.has(today) ? 0 : 1; byDay.has(localDay(now - i * DAY_MS)); i++) current++;
+  for (let i = byDay.has(today) ? 0 : 1; byDay.has(daysBack(now, i)); i++) current++;
 
   let bestDay = null;
   for (const [day, d] of byDay) if (!bestDay || d.totals.tokens > bestDay.tokens) bestDay = { day, tokens: d.totals.tokens, cost: d.totals.cost };
@@ -488,7 +510,7 @@ export function aggregate(events, priceOf, now = Date.now()) {
     week: windowTotals(7),
     month: windowTotals(30),
     toolsAll,
-    spark: Array.from({ length: 30 }, (_, i) => byDay.get(localDay(now - (29 - i) * DAY_MS))?.totals.tokens || 0),
+    spark: Array.from({ length: 30 }, (_, i) => byDay.get(daysBack(now, 29 - i))?.totals.tokens || 0),
     streak: { current, longest },
     bestDay,
     bestSession,
@@ -626,6 +648,19 @@ function jsonReport({ stats: s, limits }) {
   };
 }
 
+// A random id for this computer, kept across logins so its totals replace rather than add to
+// what it synced before. Other computers on the same account add their own.
+function deviceId() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(DEVICE_FILE, "utf8"));
+    if (typeof saved.id === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(saved.id)) return saved.id;
+  } catch {}
+  const id = crypto.randomBytes(16).toString("base64url");
+  fs.mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(DEVICE_FILE, JSON.stringify({ id }), { mode: 0o600 });
+  return id;
+}
+
 function readConfig() {
   try {
     const c = JSON.parse(fs.readFileSync(CONFIG_FILE, "utf8"));
@@ -680,16 +715,20 @@ const DONE_PAGE = `<!doctype html><meta charset="utf-8"><title>Connected</title>
 
 async function login({ code = false } = {}) {
   const name = os.hostname().replace(/\.(local|lan|home)$/i, "").slice(0, 40);
-  let token = "";
+  // The page hands back a one-time code; only this process knows the verifier that turns it
+  // into a token, so a code caught on the way is useless.
+  const verifier = crypto.randomBytes(32).toString("base64url");
+  const challenge = crypto.createHash("sha256").update(verifier).digest("base64url");
+  let oneTimeCode = "";
 
   if (code) {
-    const url = `${SITE}/connect?name=${encodeURIComponent(name)}`;
+    const url = `${SITE}/connect?challenge=${challenge}&name=${encodeURIComponent(name)}`;
     err(`Open this page, sign in, and approve this computer:\n  ${url}`);
     openBrowser(url);
-    token = await askLine("Paste the code here: ");
+    oneTimeCode = await askLine("Paste the code here: ");
   } else {
     const state = crypto.randomBytes(18).toString("base64url");
-    token = await new Promise((resolve, reject) => {
+    oneTimeCode = await new Promise((resolve, reject) => {
       const server = http.createServer((req, res) => {
         const u = new URL(req.url || "/", "http://127.0.0.1");
         if (u.pathname !== "/callback" || u.searchParams.get("state") !== state) {
@@ -699,7 +738,7 @@ async function login({ code = false } = {}) {
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(DONE_PAGE);
         clearTimeout(timer);
         server.close();
-        resolve(u.searchParams.get("token") || "");
+        resolve(u.searchParams.get("code") || "");
       });
       const timer = setTimeout(() => {
         server.close();
@@ -708,7 +747,7 @@ async function login({ code = false } = {}) {
       server.on("error", reject);
       server.listen(0, "127.0.0.1", () => {
         const { port } = server.address();
-        const url = `${SITE}/connect?port=${port}&state=${state}&name=${encodeURIComponent(name)}`;
+        const url = `${SITE}/connect?port=${port}&state=${state}&challenge=${challenge}&name=${encodeURIComponent(name)}`;
         err(`Opening your browser to connect this computer to AI Token Maxxing.`);
         err(dim(`If it doesn't open, visit:\n  ${url}`));
         err(dim(`On a server without a browser? Run: npx aitokenmaxxing login --code`));
@@ -717,24 +756,37 @@ async function login({ code = false } = {}) {
     });
   }
 
-  if (!/^btm_[0-9a-f]{48}$/.test(token)) throw new Error("That code doesn't look right. Run `npx aitokenmaxxing login` again.");
-  const check = await api("POST", "/api/sync", token, { client: CLIENT, days: [] });
-  if (!check.ok) throw new Error(check.data.error || `Could not connect (HTTP ${check.status}).`);
-  const config = { site: SITE, token, handle: check.data.handle || null, connectedAt: new Date().toISOString() };
+  oneTimeCode = oneTimeCode.trim();
+  if (!/^btc_[0-9a-f]{32}$/.test(oneTimeCode)) throw new Error("That code doesn't look right. Run `npx aitokenmaxxing login` again.");
+  const res = await fetch(`${SITE}/api/sync/exchange`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "User-Agent": CLIENT },
+    body: JSON.stringify({ code: oneTimeCode, verifier }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || typeof data.token !== "string") throw new Error(data.error || `Could not connect (HTTP ${res.status}).`);
+  const config = { site: SITE, token: data.token, handle: data.handle || null, connectedAt: new Date().toISOString() };
   writeConfig(config);
   err(`Connected as ${bold(`@${config.handle}`)}.`);
   return config;
 }
 
-async function logout() {
+async function logout({ force = false } = {}) {
   const config = readConfig();
   if (!config) {
     out("This computer isn't connected.");
     return;
   }
-  await api("DELETE", "/api/sync", config.token).catch(() => {});
+  const res = await api("DELETE", "/api/sync", config.token).catch((e) => ({ ok: false, status: 0, data: { error: e.message } }));
+  if (!res.ok && !force) {
+    throw new Error(
+      `Could not reach AI Token Maxxing to disconnect (${res.data?.error || `HTTP ${res.status}`}). This computer is still connected. ` +
+        "Try again, or run `npx aitokenmaxxing logout --force` to forget it here only."
+    );
+  }
   fs.rmSync(CONFIG_FILE, { force: true });
-  out(`Disconnected this computer from @${config.handle}.`);
+  out(res.ok ? `Disconnected this computer from @${config.handle}.` : "Forgot the connection on this computer. It still works until revoked.");
 }
 
 async function sync({ days = 7 } = {}) {
@@ -747,7 +799,7 @@ async function sync({ days = 7 } = {}) {
   const now = Date.now();
   const payload = [];
   for (let i = days - 1; i >= 0; i--) {
-    const day = localDay(now - i * DAY_MS);
+    const day = daysBack(now, i);
     const d = stats.byDay.get(day);
     if (!d || !d.totals.tokens) continue;
     const read = d.totals.input + d.totals.cacheRead + d.totals.cacheWrite;
@@ -769,7 +821,7 @@ async function sync({ days = 7 } = {}) {
     return;
   }
 
-  const res = await api("POST", "/api/sync", config.token, { client: CLIENT, days: payload });
+  const res = await api("POST", "/api/sync", config.token, { client: CLIENT, device: deviceId(), days: payload });
   if (res.status === 401) {
     fs.rmSync(CONFIG_FILE, { force: true });
     throw new Error("This computer was disconnected. Run `npx aitokenmaxxing login`, then sync again.");
@@ -789,7 +841,7 @@ function help() {
       --days <1-31>                 How many days to sync (default 7)
   ${bold("npx aitokenmaxxing login")}       Connect this computer to your account (opens a browser)
       --code                        Paste a code instead (for servers without a browser)
-  ${bold("npx aitokenmaxxing logout")}      Disconnect this computer
+  ${bold("npx aitokenmaxxing logout")}      Disconnect this computer (--force forgets it here if offline)
       --json                        Print the stats as JSON
 
   Sync sends daily token totals, model names and estimated API cost. Never prompts, code,
@@ -822,14 +874,14 @@ async function main(argv) {
     return sync({ days });
   }
   if (command === "login") return void (await login({ code: flag("--code") }));
-  if (command === "logout") return logout();
+  if (command === "logout") return logout({ force: flag("--force") });
   help();
   process.exitCode = 1;
 }
 
 const isMain = (() => {
   try {
-    return fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url).pathname);
+    return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
   } catch {
     return false;
   }
