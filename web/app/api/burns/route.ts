@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
+import { readViewer } from "@/lib/read-viewer";
 import { createBurn, listBurns } from "@/lib/store";
 import { saveImage } from "@/lib/storage";
-import { createServerSupabaseClient, getAuthenticatedRequest, isSupabaseConfigured } from "@/lib/supabase/server";
+import { getAuthenticatedRequest, isSupabaseConfigured } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,7 +17,9 @@ const ALLOWED_IMAGE_TYPES = new Set([
 ]);
 
 export async function GET(request: Request) {
-  const burns = await listBurns(100, await createServerSupabaseClient(request));
+  const { supabase, denied } = await readViewer(request);
+  if (denied) return denied;
+  const burns = await listBurns(100, supabase);
   return NextResponse.json({ burns });
 }
 

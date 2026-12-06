@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { readViewer } from "@/lib/read-viewer";
 import { getBurn } from "@/lib/store";
 
 export const runtime = "nodejs";
@@ -11,7 +11,9 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const burn = await getBurn(id, await createServerSupabaseClient(request));
+    const { supabase, denied } = await readViewer(request);
+    if (denied) return denied;
+    const burn = await getBurn(id, supabase);
     if (!burn) return NextResponse.json({ error: "Burn not found." }, { status: 404 });
     return NextResponse.json({ burn });
   } catch (error) {

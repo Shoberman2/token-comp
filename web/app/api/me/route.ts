@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
+import { readViewer } from "@/lib/read-viewer";
 import { me } from "@/lib/store";
 import { getUserById } from "@/lib/social";
-import { getAuthenticatedRequest } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,7 +9,8 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   let handle = new URL(req.url).searchParams.get("handle") || "";
 
-  const { supabase, user } = await getAuthenticatedRequest(req);
+  const { supabase, user, denied } = await readViewer(req, true);
+  if (denied) return denied;
   if (!handle && user?.id) {
     handle = (await getUserById(user.id, supabase))?.handle ?? "";
   }

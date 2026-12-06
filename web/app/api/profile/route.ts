@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readViewer } from "@/lib/read-viewer";
 import { profile } from "@/lib/store";
 import {
   getUserById,
@@ -22,7 +23,8 @@ export async function GET(req: Request) {
   let requestClient: ServerSupabaseClient | null = null;
 
   if (isSupabaseConfigured()) {
-    const { supabase, user } = await getAuthenticatedRequest(req);
+    const { supabase, user, denied } = await readViewer(req, true);
+    if (denied) return denied;
     requestClient = supabase;
     viewerId = user?.id ?? null;
 

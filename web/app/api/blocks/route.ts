@@ -10,13 +10,18 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Sign in to see your blocked people." }, { status: 401 });
   }
 
-  const { data, error } = await supabase.rpc("my_blocked_users");
-  if (error) {
-    return NextResponse.json({ error: "Could not load blocked people. Try again." }, { status: 500 });
+  const blocks: { id: string; handle: string; displayName: string }[] = [];
+  const pageSize = 100;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase.rpc("my_blocked_users")
+      .order("handle").order("id").range(offset, offset + pageSize - 1);
+    if (error) {
+      return NextResponse.json({ error: "Could not load blocked people. Try again." }, { status: 500 });
+    }
+    blocks.push(...(data ?? []).map(({ id, handle, display_name }) => ({ id, handle, displayName: display_name })));
+    if ((data?.length ?? 0) < pageSize) break;
   }
-  return NextResponse.json({
-    blocks: (data ?? []).map(({ id, handle, display_name }) => ({ id, handle, displayName: display_name })),
-  });
+  return NextResponse.json({ blocks }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 async function changeBlock(request: Request, block: boolean) {
