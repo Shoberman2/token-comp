@@ -46,7 +46,7 @@ export default async function ConnectPage({
     <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
       <PageHeader
         title="Connect your computer"
-        sub={`Post your daily Claude Code and Codex totals to @${profile?.handle ?? "you"} with npx aitokenmaxxing.`}
+        sub={`Post your daily AI coding totals to @${profile?.handle ?? "you"} with npx aitokenmaxxing.`}
       />
       <ConnectComputer
         port={port && state ? port : null}

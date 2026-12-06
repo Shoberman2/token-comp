@@ -5,9 +5,14 @@ import path from "node:path";
 import test from "node:test";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aitokenmaxxing-test-"));
+process.env.AITOKENMAXXING_HOME = tmp;
 process.env.CLAUDE_CONFIG_DIR = path.join(tmp, "claude");
 process.env.CODEX_HOME = path.join(tmp, "codex");
-const { aggregate, daysBack, displayModel, makePricer, readClaude, readCodex } = await import("../bin/aitokenmaxxing.mjs");
+const { aggregate, daysBack, displayModel, makePricer, slimPrices } = await import("../bin/aitokenmaxxing.mjs");
+const { SOURCES } = await import("../lib/sources/index.mjs");
+const source = (id) => SOURCES.find((s) => s.id === id);
+const readClaude = (cb) => source("claude").read(cb);
+const readCodex = (cb, onLimits = () => {}) => source("codex").read(cb, { onLimits: (tool, ts, rl) => onLimits(ts, rl) });
 
 const write = (file, lines) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -111,6 +116,30 @@ test("names models the way the site does", () => {
   assert.equal(displayModel("gpt-6-astra"), "GPT-6 Astra");
   assert.equal(displayModel("gpt-5-mini"), "GPT-5 mini");
   assert.equal(displayModel("grok-4.7"), "Grok 4.7");
+  assert.equal(displayModel("google/gemini-4-neon"), "Gemini 4 Neon");
+  assert.equal(displayModel("qwen/qwen4-max"), "Qwen 4 Max");
+  assert.equal(displayModel("moonshotai/kimi-k3.1-pro"), "Kimi K3.1 Pro");
+  assert.equal(displayModel("deepseek/deepseek-v4.1"), "DeepSeek V4.1");
+  assert.equal(displayModel("mistral/mistral-large-4"), "Mistral Large 4");
+});
+
+test("uses a cost the tool recorded, and prices provider-prefixed models", () => {
+  const slim = slimPrices({
+    "grok-4": { input_cost_per_token: 3e-6, output_cost_per_token: 1.5e-5 },
+    "xai/grok-4": { input_cost_per_token: 9, output_cost_per_token: 9 },
+    "openrouter/acme/coder-1": { input_cost_per_token: 5e-6, output_cost_per_token: 5e-6 },
+    "acme/coder-1": { input_cost_per_token: 1e-6, output_cost_per_token: 2e-6, cache_read_input_token_cost: 1e-7 },
+    "xai/grok-9": { input_cost_per_token: 2e-6, output_cost_per_token: 1e-5 },
+    "sample_spec": { input_cost_per_token: "n/a" },
+  });
+  assert.deepEqual(slim["grok-4"].slice(0, 2), [3e-6, 1.5e-5]); // the maker's own entry wins
+  assert.deepEqual(slim["coder-1"].slice(0, 3), [1e-6, 2e-6, 1e-7]); // not the reseller's
+  assert.deepEqual(slim["grok-9"].slice(0, 2), [2e-6, 1e-5]); // filled from the prefixed entry
+  assert.equal(slim.sample_spec, undefined);
+  const price = makePricer(slim);
+  const ev = { model: "grok-9", input: 1000, output: 100, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0 };
+  assert.ok(Math.abs(price(ev) - (1000 * 2e-6 + 100 * 1e-5)) < 1e-12);
+  assert.equal(price({ ...ev, cost: 0.5 }), 0.5);
 });
 
 test("steps back by calendar day across daylight-saving changes", () => {
