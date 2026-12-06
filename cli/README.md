@@ -1,6 +1,6 @@
 # aitokenmaxxing
 
-See how many tokens you burn in Claude Code and Codex, with stats only your logs know. Post your real daily totals to [AI Token Maxxing](https://www.aitokenmaxxing.co) if you want to.
+See how many tokens you burn across your AI coding tools, with stats only your logs know. Post your real daily totals to [AI Token Maxxing](https://www.aitokenmaxxing.co) if you want to.
 
 ```sh
 npx aitokenmaxxing          # your usage and stats; nothing leaves your computer
@@ -20,12 +20,32 @@ npx aitokenmaxxing sync     # post your last 7 days to your profile
 
 ## How it counts
 
-It reads the logs Claude Code (`~/.claude/projects`, or `CLAUDE_CONFIG_DIR`) and Codex (`~/.codex/sessions` and `archived_sessions`, or `CODEX_HOME`) keep on your computer.
+It reads the logs these tools keep on your computer. Tools you don't use are skipped.
 
-- Claude Code writes the same API call to its log more than once (one line per content block, and again when a session is resumed). Each call is counted once, by message and request ID.
-- Codex repeats its token counts and forked sessions replay old ones. Each turn is counted once.
+| Tool | Where it looks |
+|---|---|
+| Claude Code | `~/.claude/projects` (or `CLAUDE_CONFIG_DIR`) |
+| Codex | `~/.codex/sessions` and `archived_sessions` (or `CODEX_HOME`) |
+| Grok Build | `~/.grok/sessions` |
+| Gemini CLI | `~/.gemini/tmp/*/chats` (or `GEMINI_CLI_HOME`) |
+| OpenCode | `~/.local/share/opencode` database and message files (or `OPENCODE_DB`) |
+| GitHub Copilot | Copilot CLI's `~/.copilot` (or `COPILOT_HOME`) and VS Code's Copilot Chat sessions |
+| Amp | `~/.local/share/amp/threads` |
+| Cline, Roo Code, Kilo Code | Their task folders in VS Code, Cursor, Windsurf, VSCodium, Trae and Kiro, plus Cline's CLI and Kilo's database |
+| Qwen Code | `~/.qwen/projects/*/chats` |
+| Kimi CLI | `~/.kimi/sessions` and `~/.kimi-code/sessions` |
+| OpenClaw | `~/.openclaw/agents` (or `OPENCLAW_STATE_DIR`) |
+| Pi | `~/.pi/agent/sessions` (or `PI_CODING_AGENT_DIR`) |
+| Goose | Goose's `sessions.db` |
+| Kiro | Kiro CLI's `data.sqlite3` |
+
+`~/.local/share` is `$XDG_DATA_HOME` when set. Databases are opened read-only; nothing a tool keeps is changed.
+
+- Each API call is counted once. Claude Code writes the same call to its log more than once (one line per content block, and again when a session is resumed), Codex repeats its token counts and replays them in forked sessions, and OpenCode, Pi and others copy calls into forks. When OpenCode or OpenClaw drives Claude Code or Codex, the call is counted once, under Claude Code or Codex.
 - Total tokens are input + cache reads + cache writes + output, the same as each provider bills.
-- Costs use [LiteLLM's public price list](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json), cached for a day. They're what the same usage would cost on the API, not what your plan charges.
+- Costs use [LiteLLM's public price list](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json), cached for a day, or the tool's own figure when it records one (Grok Build, OpenCode, Pi and others). They're what the same usage would cost on the API, not what your plan charges.
+
+Not counted yet: Cursor keeps accurate usage only on its servers, Factory Droid stores one total per session with no dates, and chat apps (ChatGPT, claude.ai, Gemini) don't store token counts on your computer.
 
 Claude Code deletes logs older than 30 days unless `cleanupPeriodDays` is raised in its settings, so "all time" starts at your oldest log.
 

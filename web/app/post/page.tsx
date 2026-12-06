@@ -11,7 +11,7 @@ export default function PostPage() {
       <PageHeader title="Post token usage" sub="Upload a usage screenshot and select the AI model" />
       <PostForm />
       <p className="text-sm text-fog">
-        Use Claude Code or Codex? Run <code className="font-mono text-bone">npx aitokenmaxxing sync</code> in a terminal to post your real daily totals instead of a screenshot.
+        Code with Claude Code, Codex, Gemini CLI, OpenCode, Copilot or another AI agent? Run <code className="font-mono text-bone">npx aitokenmaxxing sync</code> in a terminal to post your real daily totals from all of them instead of a screenshot.
       </p>
     </div>
   );

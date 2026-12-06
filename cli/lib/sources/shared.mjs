@@ -51,7 +51,9 @@ export function events(source, onEvent) {
       project: projectName(typeof cwd === "string" ? cwd.replaceAll("\\", path.sep) : cwd),
       sidechain: sidechain === true,
     };
-    if (typeof cost === "number" && Number.isFinite(cost) && cost >= 0) event.cost = cost;
+    // A recorded cost of 0 usually means a plan or subscription, not a free call; leave those to
+    // the API price list like every other tool.
+    if (typeof cost === "number" && Number.isFinite(cost) && cost > 0) event.cost = cost;
     onEvent(event);
   };
 }
