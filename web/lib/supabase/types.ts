@@ -66,6 +66,25 @@ export type Database = {
         }
         Relationships: []
       }
+      blocks: {
+        Row: { blocker_id: string; blocked_id: string; created_at: string }
+        Insert: { blocker_id: string; blocked_id: string; created_at?: string }
+        Update: Partial<Database["public"]["Tables"]["blocks"]["Insert"]>
+        Relationships: [
+          { foreignKeyName: "blocks_blocker_id_fkey"; columns: ["blocker_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+          { foreignKeyName: "blocks_blocked_id_fkey"; columns: ["blocked_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+        ]
+      }
+      reports: {
+        Row: { id: string; reporter_id: string; burn_id: string | null; reported_user_id: string | null; reason: string; created_at: string }
+        Insert: { id?: string; reporter_id: string; burn_id?: string | null; reported_user_id?: string | null; reason: string; created_at?: string }
+        Update: Partial<Database["public"]["Tables"]["reports"]["Insert"]>
+        Relationships: [
+          { foreignKeyName: "reports_reporter_id_fkey"; columns: ["reporter_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+          { foreignKeyName: "reports_burn_id_fkey"; columns: ["burn_id"]; isOneToOne: false; referencedRelation: "burns"; referencedColumns: ["id"] },
+          { foreignKeyName: "reports_reported_user_id_fkey"; columns: ["reported_user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+        ]
+      }
       burns: {
         Row: {
           caption: string | null
@@ -342,6 +361,12 @@ export type Database = {
       }
     }
     Functions: {
+      contains_objectionable_text: { Args: { input: string }; Returns: boolean }
+      delete_my_account: { Args: never; Returns: undefined }
+      my_blocked_users: {
+        Args: never
+        Returns: { id: string; handle: string; display_name: string }[]
+      }
       my_join_code: {
         Args: never
         Returns: string
