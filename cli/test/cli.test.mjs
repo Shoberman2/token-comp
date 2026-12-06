@@ -116,6 +116,11 @@ test("names models the way the site does", () => {
   assert.equal(displayModel("gpt-6-astra"), "GPT-6 Astra");
   assert.equal(displayModel("gpt-5-mini"), "GPT-5 mini");
   assert.equal(displayModel("grok-4.7"), "Grok 4.7");
+  assert.equal(displayModel("google/gemini-4-neon"), "Gemini 4 Neon");
+  assert.equal(displayModel("qwen/qwen4-max"), "Qwen 4 Max");
+  assert.equal(displayModel("moonshotai/kimi-k3.1-pro"), "Kimi K3.1 Pro");
+  assert.equal(displayModel("deepseek/deepseek-v4.1"), "DeepSeek V4.1");
+  assert.equal(displayModel("mistral/mistral-large-4"), "Mistral Large 4");
 });
 
 test("uses a cost the tool recorded, and prices provider-prefixed models", () => {

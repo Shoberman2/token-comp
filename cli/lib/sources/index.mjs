@@ -17,5 +17,20 @@
 import claude from "./claude.mjs";
 import codex from "./codex.mjs";
 import grok from "./grok.mjs";
+import gemini from "./gemini.mjs";
+import opencode from "./opencode.mjs";
+import copilot from "./copilot.mjs";
+import amp from "./amp.mjs";
+import cline from "./cline.mjs";
+import roocode from "./roocode.mjs";
+import kilocode from "./kilocode.mjs";
+import qwen from "./qwen.mjs";
+import kimi from "./kimi.mjs";
+import openclaw from "./openclaw.mjs";
+import pi from "./pi.mjs";
+import goose from "./goose.mjs";
+import kiro from "./kiro.mjs";
 
-export const SOURCES = [claude, codex, grok];
+export const SOURCES = [claude, codex, grok,
+  gemini, opencode, copilot, amp, cline, roocode, kilocode, qwen, kimi, openclaw, pi, goose, kiro,
+];

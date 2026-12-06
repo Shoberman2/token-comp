@@ -205,6 +205,10 @@ export function displayModel(id) {
   if ((r = m.match(/^gpt-(\d+(?:\.\d+)?)(?:-([a-z]+))?/))) return `GPT-${r[1]}${r[2] ? ` ${r[2] === "mini" || r[2] === "nano" ? r[2] : cap(r[2])}` : ""}`;
   if ((r = m.match(/^grok-(\d+(?:\.\d+)?)/))) return `Grok ${r[1]}`;
   if ((r = m.match(/^gemini-(\d+(?:\.\d+)?)-([a-z]+)/))) return `Gemini ${r[1]} ${cap(r[2])}`;
+  if ((r = m.match(/^qwen-?(\d+(?:\.\d+)?)(?:-(max))?$/))) return `Qwen ${r[1]}${r[2] ? " Max" : ""}`;
+  if ((r = m.match(/^kimi-k(\d+(?:\.\d+)?)(?:-(pro))?$/))) return `Kimi K${r[1]}${r[2] ? " Pro" : ""}`;
+  if ((r = m.match(/^deepseek-([vr])(\d+(?:\.\d+)?)$/))) return `DeepSeek ${r[1].toUpperCase()}${r[2]}`;
+  if ((r = m.match(/^mistral-large(?:-(\d))?$/))) return `Mistral Large${r[1] ? ` ${r[1]}` : ""}`;
   return String(id);
 }
 
