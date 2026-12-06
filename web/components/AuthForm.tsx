@@ -212,6 +212,7 @@ export function AuthForm({
 
         {error ? <p className="rounded-(--radius-control) bg-bone/10 px-3 py-2 text-sm text-bone">{error}</p> : null}
         {notice ? <p className="rounded-(--radius-control) bg-bone/10 px-3 py-2 text-sm text-bone">{notice}</p> : null}
+        {isSignUp ? <p className="text-sm text-fog">By creating an account you agree to the <Link href="/terms" className="text-bone underline underline-offset-4">Terms</Link> and <Link href="/privacy" className="text-bone underline underline-offset-4">Privacy Policy</Link></p> : null}
 
         <button
           type="button"

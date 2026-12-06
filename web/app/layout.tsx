@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, Inter } from "next/font/google";
 import { headers } from "next/headers";
+import Link from "next/link";
 import "./globals.css";
 import { Nav } from "@/components/Nav";
 import { TokenMark } from "@/components/Logo";
@@ -79,6 +80,11 @@ export default function RootLayout({
             </span>
             <span>Daily AI token tracking</span>
           </div>
+          <nav aria-label="Legal and support" className="mt-2 flex flex-wrap gap-x-5 text-sm text-fog">
+            <Link className="inline-flex min-h-11 items-center hover:text-bone" href="/privacy">Privacy</Link>
+            <Link className="inline-flex min-h-11 items-center hover:text-bone" href="/terms">Terms</Link>
+            <Link className="inline-flex min-h-11 items-center hover:text-bone" href="/support">Support</Link>
+          </nav>
         </footer>
         <Analytics />
       </body>
