@@ -342,6 +342,10 @@ export type Database = {
       }
     }
     Functions: {
+      my_join_code: {
+        Args: never
+        Returns: string
+      }
       befriend_with_code: {
         Args: { invite_code: string }
         Returns: {

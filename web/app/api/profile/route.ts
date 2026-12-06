@@ -42,7 +42,16 @@ export async function GET(req: Request) {
   const following = viewerId
     ? await isFollowingUserId(viewerId, handle, requestClient)
     : false;
-  return NextResponse.json({ profile: p, isFollowing: following, isSelf: viewerId === p.id });
+  const isSelf = viewerId !== null && viewerId === p.id;
+
+  // A join code befriends whoever signs up with it, so only its owner sees it.
+  let joinCode: string | undefined;
+  if (isSelf && requestClient) {
+    const { data } = await requestClient.rpc("my_join_code");
+    joinCode = typeof data === "string" && data ? data : undefined;
+  }
+
+  return NextResponse.json({ profile: { ...p, joinCode }, isFollowing: following, isSelf });
 }
 
 export async function PATCH(req: Request) {
