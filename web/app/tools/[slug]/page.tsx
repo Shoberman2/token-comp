@@ -119,6 +119,10 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
           Start burning
         </Link>
       </section>
+
+      <p className="text-center text-[16px] leading-relaxed text-dim">
+        aitokenmaxxing isn&apos;t affiliated with or endorsed by {tool.maker}. {tool.name} is a trademark of its owner.
+      </p>
     </div>
   );
 }
