@@ -197,4 +197,6 @@ struct UsageDay: Codable, Identifiable, Hashable {
 
 struct UsageResponse: Codable {
     let days: [UsageDay]
+    /// Missing from older servers, and null until 5 people sync.
+    let rank: PeerRank?
 }

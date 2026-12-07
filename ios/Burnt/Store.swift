@@ -13,6 +13,8 @@ final class AppModel {
     var models: [String] = kModels
     var usage: [UsageDay] = []
     var usageLoaded = false
+    /// Where the last 30 days rank among everyone who syncs (nil until 5 people do).
+    var usageRank: PeerRank?
     var loadingUsage = false
 
     var loadingBoard = false
@@ -76,13 +78,27 @@ final class AppModel {
     func loadUsage() async {
         guard SessionStore.load() != nil else {
             usage = []
+            usageRank = nil
             usageLoaded = false
             return
         }
         loadingUsage = true
         defer { loadingUsage = false }
         do {
-            usage = try await API.usage()
+            #if DEBUG
+            // QA in the Simulator: BURNT_DEBUG_USAGE={"days":[…]} shows those days instead of the
+            // account's. Never compiled into TestFlight or App Store builds.
+            if let raw = ProcessInfo.processInfo.environment["BURNT_DEBUG_USAGE"],
+               let response = try? JSONDecoder().decode(UsageResponse.self, from: Data(raw.utf8)) {
+                usage = response.days
+                usageRank = response.rank
+                usageLoaded = true
+                return
+            }
+            #endif
+            let response = try await API.usage()
+            usage = response.days
+            usageRank = response.rank
             usageLoaded = true
         } catch {
             if SessionStore.load() == nil { usage = [] }
@@ -183,6 +199,7 @@ final class AppModel {
         profile = nil
         me = nil
         usage = []
+        usageRank = nil
         usageLoaded = false
         authNotice = nil
         Task { await loadFeed() }

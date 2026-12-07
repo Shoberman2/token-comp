@@ -23,17 +23,11 @@ struct RootView: View {
             AuroraBackground()
 
             VStack(spacing: 0) {
-                // Top brand bar
-                HStack(spacing: 8) {
-                    TokenLogo(size: 24)
-                    Spacer(minLength: 0)
-                    StreakChip(me: model.me)
-                        .fixedSize()
-                        .layoutPriority(1)
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 10)
-                .background(.ultraThinMaterial.opacity(0.6))
+                // No brand bar: each screen starts with its own title. A blur behind the status
+                // bar keeps the time readable over scrolled content.
+                Color.clear
+                    .frame(height: 0)
+                    .background(.ultraThinMaterial.opacity(0.6), ignoresSafeAreaEdges: .top)
 
                 Group {
                     switch tab {
@@ -85,14 +79,14 @@ struct RootView: View {
                     tab = .profile
                 }
             } label: {
+                // Sits inside the bar, centered with the tabs.
                 Image(systemName: "plus")
-                    .font(.system(size: 28, weight: .bold))
+                    .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(Palette.ink)
-                    .frame(width: 62, height: 62)
+                    .frame(width: 50, height: 50)
                     .background(Palette.bone, in: Circle())
-                    .shadow(color: Color.white.opacity(0.3), radius: 14, y: 6)
             }
-            .offset(y: -18)
+            .accessibilityLabel("Post")
             Spacer()
             tabButton(.ranks, system: "trophy.fill", label: "Ranks")
             Spacer()

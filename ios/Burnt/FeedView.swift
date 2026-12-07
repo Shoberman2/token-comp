@@ -7,12 +7,13 @@ struct FeedView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                HStack(alignment: .bottom) {
+                HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Feed").font(.display(26, .bold)).foregroundStyle(Palette.bone)
                         Text("Burns from people you follow").font(.geist(.subheadline)).foregroundStyle(Palette.fog)
                     }
                     Spacer()
+                    StreakChip(me: model.me).fixedSize()
                 }
                 .padding(.top, 6)
 
