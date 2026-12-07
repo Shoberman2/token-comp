@@ -31,7 +31,7 @@ export function ToolTile({ name, size = 28, className = "" }: { name: string; si
       className={`inline-grid shrink-0 place-items-center rounded-[8px] bg-panel-2 text-bone ${className}`}
       style={{ width: size, height: size }}
     >
-      {tool && TOOL_LOGOS[tool.slug] ? (
+      {tool && TOOL_LOGOS[tool.slug]?.length ? (
         <ToolLogo tool={tool} size={Math.round(size * 0.56)} />
       ) : (
         <span className="font-display font-bold leading-none" style={{ fontSize: Math.round(size * 0.44) }}>

@@ -1,5 +1,8 @@
 import { ToolLogo } from "@/components/ToolLogo";
-import { TOOLS, type Tool } from "@/lib/tools";
+import { TOOL_LOGOS, TOOLS, type Tool } from "@/lib/tools";
+
+/** Only tools with a real logo slide by; the rest are listed on /tools. */
+const SHOWN = TOOLS.filter((t) => TOOL_LOGOS[t.slug]?.length);
 
 function Item({ tool }: { tool: Tool }) {
   return (
@@ -16,12 +19,12 @@ export function ToolMarquee() {
     <div className="marquee relative w-full overflow-hidden py-4" aria-label={`Supported tools: ${TOOLS.map((t) => t.name).join(", ")}`}>
       <div className="marquee-track">
         <ul className="flex items-center">
-          {TOOLS.map((t) => (
+          {SHOWN.map((t) => (
             <Item key={t.slug} tool={t} />
           ))}
         </ul>
         <ul className="marquee-dup flex items-center" aria-hidden>
-          {TOOLS.map((t) => (
+          {SHOWN.map((t) => (
             <Item key={t.slug} tool={t} />
           ))}
         </ul>
