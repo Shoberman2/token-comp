@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  return { title: `${slug} — aitokenmaxxing` };
+  return { title: `${slug}` };
 }
 
 export default async function OrgPage({ params }: { params: Promise<{ slug: string }> }) {

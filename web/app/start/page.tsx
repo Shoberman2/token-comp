@@ -1,0 +1,104 @@
+import Link from "next/link";
+import { CopyCommand } from "@/components/CopyCommand";
+import { JsonLd } from "@/components/JsonLd";
+import { SITE_URL } from "@/lib/site";
+import { TOOLS } from "@/lib/tools";
+
+export const metadata = {
+  title: "Sync Your AI Token Usage",
+  description:
+    "Track Claude Code, Codex, Gemini CLI and 13 more AI coding tools with one command: npx aitokenmaxxing sync. See what's sent and how to keep your streak.",
+  alternates: { canonical: "/start" },
+};
+
+const sections = [
+  {
+    title: "See Your Usage First",
+    command: "npx aitokenmaxxing",
+    body: "Your tokens and cost at API prices for today, the week, the month and all time, split by tool and model, with your cache share, busiest hour and hungriest project. Nothing leaves your computer.",
+  },
+  {
+    title: "Post It To Your Profile",
+    command: "npx aitokenmaxxing sync",
+    body: "The first time, a browser page opens so you can approve this computer. Then your last 7 days post to your profile, one burn per day. Sync again any time: each day updates in place.",
+  },
+];
+
+export default function StartPage() {
+  return (
+    <div className="flex flex-col gap-16">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "HowTo",
+          name: "Track your AI coding token usage with aitokenmaxxing",
+          url: `${SITE_URL}/start`,
+          step: sections.map((s) => ({ "@type": "HowToStep", name: s.title, text: `Run ${s.command}. ${s.body}` })),
+        }}
+      />
+
+      <header className="rise flex flex-col gap-4 pt-4">
+        <h1 className="font-display text-[40px] font-bold leading-[1.02] tracking-[-0.035em] md:text-[56px]">
+          Sync Your AI Tokens
+        </h1>
+        <p className="text-[17px] leading-relaxed text-fog">
+          One command reads the usage logs your AI coding tools already keep and posts your daily totals. It needs
+          Node.js 18 or newer and works on macOS, Linux and Windows.
+        </p>
+      </header>
+
+      {sections.map((s) => (
+        <section key={s.title} className="flex flex-col gap-4">
+          <h2 className="font-display text-2xl font-bold tracking-tight">{s.title}</h2>
+          <CopyCommand command={s.command} />
+          <p className="text-[16px] leading-relaxed text-fog">{s.body}</p>
+        </section>
+      ))}
+
+      <section className="flex flex-col gap-4">
+        <h2 className="font-display text-2xl font-bold tracking-tight">Keep Your Streak</h2>
+        <p className="text-[16px] leading-relaxed text-fog">
+          Sync once a day to keep your streak going. Use more than one computer? Connect each one and their days add
+          up into one burn. Add <code className="font-mono text-bone">--days 31</code> to sync a whole month, or{" "}
+          <code className="font-mono text-bone">login --code</code> to connect a computer without a browser.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <h2 className="font-display text-2xl font-bold tracking-tight">What Gets Sent</h2>
+        <p className="text-[16px] leading-relaxed text-fog">
+          For each day: total tokens per tool, the top models with their tokens and estimated cost, the cache share,
+          the number of sessions and the time of the last activity. Never prompts, code, file names or project names.
+          Databases are opened read-only, so nothing your tools keep is changed.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <h2 className="font-display text-2xl font-bold tracking-tight">Supported Tools</h2>
+        <p className="text-[16px] leading-relaxed text-fog">
+          {TOOLS.map((t, i) => (
+            <span key={t.slug}>
+              <Link href={`/tools/${t.slug}`} className="text-bone underline underline-offset-4">
+                {t.name}
+              </Link>
+              {i < TOOLS.length - 2 ? ", " : i === TOOLS.length - 2 ? " and " : "."}
+            </span>
+          ))}
+        </p>
+      </section>
+
+      <section className="flex flex-col items-center gap-5 rounded-[24px] bg-panel-2 px-6 py-12 text-center">
+        <h2 className="font-display text-[28px] font-bold tracking-tight md:text-[36px]">No Account Yet?</h2>
+        <p className="max-w-md text-[16px] leading-relaxed text-fog">
+          Create one in seconds with GitHub or email, then run the sync command to connect your computer.
+        </p>
+        <Link
+          href="/login"
+          className="rounded-(--radius-control) bg-bone px-6 py-3 text-[15px] font-bold text-ink transition hover:-translate-y-px hover:opacity-90"
+        >
+          Start burning
+        </Link>
+      </section>
+    </div>
+  );
+}

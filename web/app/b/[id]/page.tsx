@@ -15,9 +15,9 @@ type BurnPageProps = {
 export async function generateMetadata({ params }: BurnPageProps): Promise<Metadata> {
   const { id } = await params;
   const burn = await getBurn(id);
-  if (!burn) return { title: "Burn not found — aitokenmaxxing" };
+  if (!burn) return { title: "Burn not found" };
 
-  const title = `${burn.displayName}'s daily burn — aitokenmaxxing`;
+  const title = `${burn.displayName}'s daily burn`;
   const description = `@${burn.handle} burned ${compact(burn.tokens)} AI tokens today${burn.model ? ` with ${burn.model}` : ""}.`;
   return {
     title,
@@ -77,10 +77,10 @@ export default async function BurnPage({ params, searchParams }: BurnPageProps) 
       <section className="glass flex flex-col items-center gap-3 rounded-card px-6 py-8 text-center">
         <p className="font-display text-lg font-bold">Your turn.</p>
         <p className="max-w-sm text-sm leading-6 text-fog">
-          Post today&apos;s AI usage, show your friends what you shipped, and keep your streak alive.
+          Sync today&apos;s AI usage with one command, compare it with your friends, and keep your streak alive.
         </p>
-        <Link href="/post" className="rounded-(--radius-control) bg-bone px-5 py-2.5 text-sm font-bold text-ink">
-          Post your burn
+        <Link href="/start" className="rounded-(--radius-control) bg-bone px-5 py-2.5 text-sm font-bold text-ink">
+          Sync your tokens
         </Link>
       </section>
     </div>

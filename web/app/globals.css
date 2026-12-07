@@ -1,11 +1,32 @@
 @import "tailwindcss";
 
 /*
- * Theme tokens. Dark is the default (matches system when no explicit choice),
- * light kicks in via prefers-color-scheme or an explicit data-theme override
- * set by the ThemeToggle before first paint.
+ * Theme tokens. Light (white) is the default for everyone, even when the device is in dark
+ * mode. Dark is a choice: the ThemeToggle sets data-theme="dark" before first paint.
  */
 :root {
+  --ink: #ffffff;
+  --ink-2: #ffffff;
+  --panel: #ffffff;
+  --panel-2: #f2f2f4;
+  --ash: #ebebee;
+  --smoke: #d5d5db;
+  --line: rgba(9, 9, 11, 0.1);
+  --fog: #55555c;
+  --dim: #6b6b73;
+  --bone: #101014;
+  --blur-bg: rgba(255, 255, 255, 0.88);
+  --lit-edge: rgba(9, 9, 11, 0.04);
+  --silver-1: #17171b;
+  --silver-2: #3f3f47;
+  --silver-3: #71717a;
+  --selection: rgba(9, 9, 11, 0.16);
+  --ring: rgba(9, 9, 11, 0.35);
+  --aurora-glow: rgba(9, 9, 11, 0.03);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
   --ink: #09090b;
   --ink-2: #0d0d10;
   --panel: #131316;
@@ -14,7 +35,7 @@
   --smoke: #2a2a31;
   --line: rgba(255, 255, 255, 0.1);
   --fog: #8b8b93;
-  --dim: #5b5b61;
+  --dim: #6f6f77;
   --bone: #fafafa;
   --blur-bg: rgba(13, 13, 16, 0.9);
   --lit-edge: rgba(255, 255, 255, 0.06);
@@ -25,52 +46,6 @@
   --ring: rgba(255, 255, 255, 0.4);
   --aurora-glow: rgba(255, 255, 255, 0.06);
   color-scheme: dark;
-}
-
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    --ink: #f6f6f7;
-    --ink-2: #ffffff;
-    --panel: #ffffff;
-    --panel-2: #ededf0;
-    --ash: #e6e6ea;
-    --smoke: #d5d5db;
-    --line: rgba(9, 9, 11, 0.12);
-    --fog: #55555c;
-    --dim: #8b8b93;
-    --bone: #101014;
-    --blur-bg: rgba(255, 255, 255, 0.88);
-    --lit-edge: rgba(9, 9, 11, 0.04);
-    --silver-1: #17171b;
-    --silver-2: #3f3f47;
-    --silver-3: #71717a;
-    --selection: rgba(9, 9, 11, 0.16);
-    --ring: rgba(9, 9, 11, 0.35);
-    --aurora-glow: rgba(9, 9, 11, 0.04);
-    color-scheme: light;
-  }
-}
-
-:root[data-theme="light"] {
-  --ink: #f6f6f7;
-  --ink-2: #ffffff;
-  --panel: #ffffff;
-  --panel-2: #ededf0;
-  --ash: #e6e6ea;
-  --smoke: #d5d5db;
-  --line: rgba(9, 9, 11, 0.12);
-  --fog: #55555c;
-  --dim: #8b8b93;
-  --bone: #101014;
-  --blur-bg: rgba(255, 255, 255, 0.88);
-  --lit-edge: rgba(9, 9, 11, 0.04);
-  --silver-1: #17171b;
-  --silver-2: #3f3f47;
-  --silver-3: #71717a;
-  --selection: rgba(9, 9, 11, 0.16);
-  --ring: rgba(9, 9, 11, 0.35);
-  --aurora-glow: rgba(9, 9, 11, 0.04);
-  color-scheme: light;
 }
 
 @theme inline {
@@ -217,4 +192,37 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Endless logo row on the home page. Two copies of the list slide left by one copy's width. */
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.marquee {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+}
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee 45s linear infinite;
+}
+.marquee:hover .marquee-track { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .marquee { -webkit-mask-image: none; mask-image: none; }
+  .marquee-track { animation: none !important; width: 100%; justify-content: center; }
+  .marquee-track ul { flex-wrap: wrap; justify-content: center; row-gap: 12px; }
+  .marquee-dup { display: none !important; }
+}
+
+.faq summary::-webkit-details-marker { display: none; }
+
+/* Lets a home page section run wider than the reading column on big screens. */
+.bleed {
+  position: relative;
+  left: 50%;
+  align-self: flex-start; /* start at the column's left edge even inside a centered flex column */
+  width: min(1080px, calc(100vw - 40px));
+  transform: translateX(-50%);
 }

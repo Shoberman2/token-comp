@@ -1,7 +1,7 @@
 import { FriendClaim } from "@/components/FriendClaim";
 
 export const metadata = {
-  title: "Join aitokenmaxxing",
+  title: { absolute: "Join aitokenmaxxing" },
 };
 
 export default async function JoinPage({

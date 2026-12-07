@@ -10,6 +10,10 @@ const nextConfig: NextConfig = {
       ),
     ],
   },
+  async redirects() {
+    // Posting a screenshot was replaced by syncing with `npx aitokenmaxxing sync`.
+    return [{ source: "/post", destination: "/start", permanent: true }];
+  },
   turbopack: {
     root: path.join(__dirname),
   },

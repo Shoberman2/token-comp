@@ -7,24 +7,18 @@ const KEY = "burnt-theme";
 const CHANGE_EVENT = "burnt-theme-change";
 
 function subscribe(onChange: () => void) {
-  const media = window.matchMedia("(prefers-color-scheme: light)");
-  media.addEventListener("change", onChange);
   window.addEventListener(CHANGE_EVENT, onChange);
-  return () => {
-    media.removeEventListener("change", onChange);
-    window.removeEventListener(CHANGE_EVENT, onChange);
-  };
+  return () => window.removeEventListener(CHANGE_EVENT, onChange);
 }
 
+// Light is the default for everyone; dark only when the person picked it.
 function getTheme(): "light" | "dark" {
-  const explicit = document.documentElement.dataset.theme;
-  if (explicit === "light" || explicit === "dark") return explicit;
-  return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
 
 export function ThemeToggle({ className = "" }: { className?: string }) {
-  // Server snapshot says "dark" (the default theme); the client corrects on hydration.
-  const theme = useSyncExternalStore(subscribe, getTheme, () => "dark" as const);
+  // Server snapshot says "light" (the default theme); the client corrects on hydration.
+  const theme = useSyncExternalStore(subscribe, getTheme, () => "light" as const);
 
   function toggle() {
     const next = theme === "dark" ? "light" : "dark";

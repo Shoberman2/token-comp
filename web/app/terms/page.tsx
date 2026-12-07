@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PolicyPage } from "@/components/PolicyPage";
 import { SUPPORT_EMAIL } from "@/lib/site";
 
-export const metadata = { title: "Terms of Use | aitokenmaxxing" };
+export const metadata = { title: "Terms of Use" };
 
 export default function TermsPage() {
   return (

@@ -1,11 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, Inter } from "next/font/google";
-import { headers } from "next/headers";
 import Link from "next/link";
 import "./globals.css";
 import { Nav } from "@/components/Nav";
 import { TokenMark } from "@/components/Logo";
 import { Analytics } from "@vercel/analytics/next";
+import { JsonLd } from "@/components/JsonLd";
+import { SITE_URL } from "@/lib/site";
+import { TOOLS } from "@/lib/tools";
 
 const display = Space_Grotesk({
   variable: "--font-space",
@@ -18,44 +20,80 @@ const sans = Inter({
   subsets: ["latin"],
 });
 
-export async function generateMetadata(): Promise<Metadata> {
-  const requestHeaders = await headers();
-  const candidateHost =
-    requestHeaders.get("x-forwarded-host") || requestHeaders.get("host") || "burnt.app";
-  const host = /^[a-z0-9.-]+(?::\d+)?$/i.test(candidateHost) ? candidateHost : "burnt.app";
-  const protocol = requestHeaders.get("x-forwarded-proto") === "http" ? "http" : "https";
-  const origin = `${protocol}://${host}`;
-  const description =
-    "Track your daily AI coding tokens from Claude Code, Codex, Gemini CLI and 13 more tools. Share what you shipped, keep your streak, and climb the leaderboard.";
+const description =
+  "Compare your AI coding token usage with friends. Sync daily totals from Claude Code, Codex, Gemini CLI and 13 more tools, keep your streak, and climb the leaderboard.";
 
-  return {
-    title: "aitokenmaxxing — daily AI token tracking",
+export const metadata: Metadata = {
+  title: {
+    default: "aitokenmaxxing: Track and Compare Your AI Token Usage",
+    template: "%s · aitokenmaxxing",
+  },
+  description,
+  applicationName: "aitokenmaxxing",
+  metadataBase: new URL(SITE_URL),
+  keywords: [
+    "AI token tracker",
+    "Claude Code token usage",
+    "Codex token usage",
+    "Gemini CLI usage",
+    "AI coding leaderboard",
+    "token usage stats",
+  ],
+  openGraph: {
+    title: "aitokenmaxxing",
     description,
-    applicationName: "aitokenmaxxing",
-    metadataBase: new URL(origin),
-    openGraph: {
-      title: "aitokenmaxxing",
-      description,
-      type: "website",
-      images: [{ url: `${origin}/og.png`, width: 1200, height: 630, alt: "aitokenmaxxing — your daily AI tokens, shared" }],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: "aitokenmaxxing",
-      description,
-      images: [`${origin}/og.png`],
-    },
-  };
-}
+    type: "website",
+    siteName: "aitokenmaxxing",
+    url: SITE_URL,
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "aitokenmaxxing: your daily AI tokens, shared" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "aitokenmaxxing",
+    description,
+    images: ["/og.png"],
+  },
+};
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#09090b" },
-    { media: "(prefers-color-scheme: light)", color: "#f6f6f7" },
-  ],
+  themeColor: "#ffffff",
   width: "device-width",
   initialScale: 1,
 };
+
+const FOOTER: { title: string; links: { label: string; href: string }[] }[] = [
+  {
+    title: "Product",
+    links: [
+      { label: "Feed", href: "/feed" },
+      { label: "Leaderboard", href: "/leaderboard" },
+      { label: "Get started", href: "/start" },
+      { label: "Sign in", href: "/login" },
+    ],
+  },
+  {
+    title: "Tools",
+    links: [
+      ...TOOLS.slice(0, 4).map((t) => ({ label: t.name, href: `/tools/${t.slug}` })),
+      { label: "All tools", href: "/tools" },
+    ],
+  },
+  {
+    title: "Resources",
+    links: [
+      { label: "Support", href: "/support" },
+      { label: "npm package", href: "https://www.npmjs.com/package/aitokenmaxxing" },
+      { label: "Product Hunt", href: "https://www.producthunt.com/products/burnt-2" },
+    ],
+  },
+  {
+    title: "Legal",
+    links: [
+      { label: "Privacy", href: "/privacy" },
+      { label: "Terms", href: "/terms" },
+    ],
+  },
+];
 
 /** Applies a saved explicit theme before first paint so there is no flash. */
 const themeInit = `(function(){try{var t=localStorage.getItem("burnt-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}})();`;
@@ -69,22 +107,51 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeInit }} />
       </head>
       <body className="flex min-h-dvh flex-col">
+        <JsonLd
+          data={[
+            {
+              "@context": "https://schema.org",
+              "@type": "Organization",
+              name: "aitokenmaxxing",
+              url: SITE_URL,
+              logo: `${SITE_URL}/apple-icon.png`,
+              sameAs: ["https://www.npmjs.com/package/aitokenmaxxing", "https://github.com/Shoberman2/token-comp"],
+            },
+            {
+              "@context": "https://schema.org",
+              "@type": "WebSite",
+              name: "aitokenmaxxing",
+              url: SITE_URL,
+              description,
+            },
+          ]}
+        />
         <div className="aurora" />
         <div className="grain" />
         <Nav />
         <main className="mx-auto w-full max-w-2xl flex-1 px-5 pt-7 md:pt-9">{children}</main>
-        <footer className="mx-auto w-full max-w-2xl px-5 pb-[max(104px,env(safe-area-inset-bottom))] pt-16 md:pb-10">
-          <div className="flex items-center justify-between border-t border-line pt-5 text-xs text-dim">
-            <span className="inline-flex items-center gap-2 font-semibold text-fog">
-              <TokenMark size={16} /> aitokenmaxxing
-            </span>
-            <span>Daily AI token tracking</span>
-          </div>
-          <nav aria-label="Legal and support" className="mt-2 flex flex-wrap gap-x-5 text-sm text-fog">
-            <Link className="inline-flex min-h-11 items-center hover:text-bone" href="/privacy">Privacy</Link>
-            <Link className="inline-flex min-h-11 items-center hover:text-bone" href="/terms">Terms</Link>
-            <Link className="inline-flex min-h-11 items-center hover:text-bone" href="/support">Support</Link>
+        <footer className="mx-auto w-full max-w-5xl px-5 pb-[max(104px,env(safe-area-inset-bottom))] pt-24 md:pb-12">
+          <nav aria-label="Site" className="mx-auto grid max-w-3xl grid-cols-2 gap-x-8 gap-y-10 text-[16px] md:grid-cols-4">
+            {FOOTER.map((col) => (
+              <div key={col.title} className="flex flex-col gap-1">
+                <h2 className="mb-1 text-[16px] font-semibold text-bone">{col.title}</h2>
+                {col.links.map((l) =>
+                  l.href.startsWith("http") ? (
+                    <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center text-fog hover:text-bone">
+                      {l.label}
+                    </a>
+                  ) : (
+                    <Link key={l.href} href={l.href} className="inline-flex min-h-10 items-center text-fog hover:text-bone">
+                      {l.label}
+                    </Link>
+                  ),
+                )}
+              </div>
+            ))}
           </nav>
+          <div className="mt-14 flex items-center justify-center gap-2 text-[15px] text-fog">
+            <TokenMark size={18} /> © {new Date().getFullYear()} aitokenmaxxing
+          </div>
         </footer>
         <Analytics />
       </body>

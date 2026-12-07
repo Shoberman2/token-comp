@@ -16,7 +16,8 @@ export function Counter({
   duration?: number;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true, margin: "-40px" });
+  // Vertical margin only: a narrow number near the left edge must still count as in view.
+  const inView = useInView(ref, { once: true, margin: "-40px 0px" });
   const fmt = format === "full" ? withCommas : compact;
 
   useEffect(() => {

@@ -1,7 +1,7 @@
 import { AuthForm } from "@/components/AuthForm";
 
 export const metadata = {
-  title: "Sign in — aitokenmaxxing",
+  title: "Sign in",
 };
 
 export default async function LoginPage({

@@ -1,7 +1,7 @@
 import { PolicyPage } from "@/components/PolicyPage";
 import { SUPPORT_EMAIL } from "@/lib/site";
 
-export const metadata = { title: "Privacy Policy | aitokenmaxxing" };
+export const metadata = { title: "Privacy Policy" };
 
 export default function PrivacyPage() {
   return (

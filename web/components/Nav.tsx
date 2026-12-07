@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Plus, Trophy, User } from "lucide-react";
+import { Home, Trophy, User } from "lucide-react";
 import { Logo } from "./Logo";
 import { StreakChip } from "./StreakChip";
 import { ThemeToggle } from "./ThemeToggle";
@@ -12,12 +12,13 @@ import type { Profile } from "@/lib/types";
 const links = [
   { href: "/feed", label: "Feed", icon: <Home size={20} /> },
   { href: "/leaderboard", label: "Ranks", icon: <Trophy size={20} /> },
-  { href: "/post", label: "Post", icon: <Plus size={20} /> },
   { href: "/profile", label: "Profile", icon: <User size={20} /> },
 ];
 
 export function Nav() {
   const pathname = usePathname();
+  // The home page is marketing: no streak badge and no app tab bar covering its buttons.
+  const isHome = pathname === "/";
   const [profile, setProfile] = useState<Profile | null>(null);
 
   useEffect(() => {
@@ -54,7 +55,7 @@ export function Nav() {
 
           <div className="hidden items-center gap-2.5 justify-self-end md:flex">
             <ThemeToggle />
-            <StreakChip />
+            {isHome ? null : <StreakChip />}
             {profile ? (
               <Link
                 href="/profile"
@@ -74,14 +75,23 @@ export function Nav() {
 
           <div className="flex items-center gap-2 md:hidden">
             <ThemeToggle />
-            <StreakChip />
+            {isHome ? (
+              <Link
+                href={profile ? "/feed" : "/login"}
+                className="rounded-(--radius-control) bg-bone px-3.5 py-1.5 text-sm font-bold text-ink transition hover:opacity-90"
+              >
+                {profile ? "Open feed" : "Sign in"}
+              </Link>
+            ) : (
+              <StreakChip />
+            )}
           </div>
         </div>
       </header>
 
-      <nav className="fixed inset-x-0 bottom-0 z-50 md:hidden" aria-label="Mobile navigation">
+      <nav className={`fixed inset-x-0 bottom-0 z-50 md:hidden ${isHome ? "hidden" : ""}`} aria-label="Mobile navigation">
         <div className="mx-auto max-w-2xl px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-2">
-          <div className="glass-blur grid grid-cols-4 rounded-card p-1 shadow-[0_10px_32px_-18px_rgba(0,0,0,0.9)]">
+          <div className="glass-blur grid grid-cols-3 rounded-card p-1 shadow-[0_10px_32px_-18px_rgba(0,0,0,0.9)]">
             {links.map((link) => (
               <TabLink
                 key={link.href}
