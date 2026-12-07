@@ -5,9 +5,16 @@ export function ToolLogo({ tool, size, className = "" }: { tool: Tool; size: num
   const paths = TOOL_LOGOS[tool.slug] ?? [];
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden fillRule="evenodd" className={`shrink-0 fill-current ${className}`}>
-      {paths.map((d) => (
+      {paths.length ? paths.map((d) => (
         <path key={d.slice(0, 24)} d={d} />
-      ))}
+      )) : (
+        <>
+          <rect x="1" y="1" width="22" height="22" rx="5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          <text x="12" y="16.5" textAnchor="middle" fontSize="13" fontWeight="600">
+            {tool.name.charAt(0).toUpperCase()}
+          </text>
+        </>
+      )}
     </svg>
   );
 }
