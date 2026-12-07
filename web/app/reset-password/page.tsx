@@ -1,7 +1,7 @@
 import { ResetPasswordForm } from "@/components/ResetPasswordForm";
 
 export const metadata = {
-  title: "Reset password — aitokenmaxxing",
+  title: "Reset password",
 };
 
 export default function ResetPasswordPage() {

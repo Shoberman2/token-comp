@@ -5,7 +5,7 @@ import { getUserById } from "@/lib/social";
 import { createServerSupabaseClient, getCurrentSupabaseUser } from "@/lib/supabase/server";
 
 export const metadata = {
-  title: "Connect your computer — aitokenmaxxing",
+  title: "Connect your computer",
 };
 
 export const dynamic = "force-dynamic";

@@ -28,8 +28,8 @@ export function NudgeBanner() {
   const first = nudges[0].displayName;
   const label =
     nudges.length === 1
-      ? `${first} nudged you to post today's usage.`
-      : `${first} and ${nudges.length - 1} other${nudges.length > 2 ? "s" : ""} nudged you to post today.`;
+      ? `${first} nudged you to sync today's usage.`
+      : `${first} and ${nudges.length - 1} other${nudges.length > 2 ? "s" : ""} nudged you to sync today.`;
 
   return (
     <div className="glass rise flex items-center justify-between gap-3 rounded-card px-4 py-3">
@@ -40,10 +40,10 @@ export function NudgeBanner() {
         </span>
       </div>
       <Link
-        href="/post"
+        href="/start"
         className="shrink-0 rounded-(--radius-control) bg-bone px-3.5 py-1.5 text-sm font-bold text-ink transition hover:opacity-90"
       >
-        Post now
+        Sync now
       </Link>
     </div>
   );

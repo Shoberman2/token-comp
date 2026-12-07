@@ -24,7 +24,7 @@ function cleanHandle(value: string) {
   return value.replace(/^@+/, "").replace(/[^a-zA-Z0-9_]/g, "").toLowerCase().slice(0, 24);
 }
 
-export function ProfileEditor() {
+export function ProfileEditor({ insights }: { insights?: React.ReactNode }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [needsAuth, setNeedsAuth] = useState(false);
@@ -33,6 +33,7 @@ export function ProfileEditor() {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
 
   const [handle, setHandle] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -117,6 +118,7 @@ export function ProfileEditor() {
 
       const { data: publicData } = supabase.storage.from("avatars").getPublicUrl(data.path);
       setAvatarUrl(`${publicData.publicUrl}?v=${Date.now()}`);
+      setEditing(true); // the new picture is saved with the rest of the profile
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not upload image.");
     } finally {
@@ -190,9 +192,11 @@ export function ProfileEditor() {
     );
   }
 
+  const inputClass = "w-full rounded-(--radius-control) bg-panel-2 px-3.5 py-3 text-[16px] text-bone outline-none ring-bone/40 focus:ring-2";
+
   return (
-    <div className="flex flex-col gap-6">
-      <section className="flex items-start gap-4">
+    <div className="flex flex-col gap-10">
+      <section className="flex flex-col gap-5 pt-2">
         <input
           ref={fileRef}
           type="file"
@@ -200,119 +204,135 @@ export function ProfileEditor() {
           className="hidden"
           onChange={(event) => uploadAvatar(event.target.files?.[0] ?? null)}
         />
-        <button
-          type="button"
-          onClick={() => fileRef.current?.click()}
-          className="relative rounded-full"
-          aria-label="Upload profile picture"
-        >
-          <Avatar name={displayName || handle} handle={handle} src={avatarUrl} size={84} />
-          <span className="absolute bottom-0 right-0 grid h-8 w-8 place-items-center rounded-full bg-bone text-ink">
-            {uploading ? <Loader2 size={15} className="animate-spin" /> : <Camera size={15} />}
-          </span>
-        </button>
-        <div className="min-w-0 pt-1">
-          <h1 className="truncate font-display text-2xl font-bold">{displayName || handle}</h1>
-          <p className="truncate text-sm text-fog">@{handle}</p>
-          {company ? <p className="mt-1 truncate text-sm text-fog">{company}</p> : null}
+        <div className="flex items-start gap-4">
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className="relative shrink-0 rounded-full"
+            aria-label="Upload profile picture"
+          >
+            <Avatar name={displayName || handle} handle={handle} src={avatarUrl} size={88} />
+            <span className="absolute bottom-0 right-0 grid h-8 w-8 place-items-center rounded-full bg-bone text-ink">
+              {uploading ? <Loader2 size={15} className="animate-spin" /> : <Camera size={15} />}
+            </span>
+          </button>
+          <div className="min-w-0 flex-1 pt-1">
+            <h1 className="truncate font-display text-[28px] font-bold leading-tight tracking-tight">{displayName || handle}</h1>
+            <p className="truncate text-[15px] text-fog">
+              @{handle}
+              {company ? <span> · {company}</span> : null}
+            </p>
+            {bio && !editing ? <p className="mt-2 text-[15px] leading-relaxed text-fog">{bio}</p> : null}
+          </div>
         </div>
-      </section>
 
-      <section className="glass grid grid-cols-2 gap-0 divide-x divide-line rounded-card py-4 text-center sm:grid-cols-4">
-        <Stat label="Total tokens" value={profile.totalTokens} />
-        <Stat label="Burns" value={profile.posts} />
-        <Stat label="Best day" value={profile.bestDayTokens} />
-        <Stat label="Streak" value={profile.streak} />
-      </section>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setEditing((v) => !v)}
+            aria-expanded={editing}
+            aria-controls="edit-profile"
+            className="rounded-(--radius-control) bg-bone px-4 py-2 text-sm font-bold text-ink"
+          >
+            {editing ? "Close editor" : "Edit profile"}
+          </button>
+          <Link
+            href={`/u/${profile.handle}`}
+            className="rounded-(--radius-control) border border-line px-4 py-2 text-sm font-semibold text-fog transition hover:text-bone"
+          >
+            View public profile
+          </Link>
+        </div>
 
-      <section className="glass flex flex-col gap-4 rounded-card p-5">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Handle">
-            <div className="lit flex items-center rounded-(--radius-control) bg-ink/70 px-3 py-3">
-              <span className="text-fog">@</span>
-              <input
-                value={handle}
-                onChange={(event) => setHandle(cleanHandle(event.target.value))}
-                className="w-full bg-transparent text-sm outline-none"
-              />
+        {editing ? (
+          <div id="edit-profile" className="glass flex flex-col gap-4 rounded-card p-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Handle">
+                <div className="flex items-center rounded-(--radius-control) bg-panel-2 px-3.5 ring-bone/40 focus-within:ring-2">
+                  <span className="text-fog">@</span>
+                  <input
+                    value={handle}
+                    onChange={(event) => setHandle(cleanHandle(event.target.value))}
+                    className="w-full bg-transparent py-3 text-[16px] text-bone outline-none"
+                  />
+                </div>
+              </Field>
+              <Field label="Display name">
+                <input value={displayName} onChange={(event) => setDisplayName(event.target.value)} className={inputClass} />
+              </Field>
+              <Field label="Company">
+                <input value={company} onChange={(event) => setCompany(event.target.value)} className={inputClass} />
+              </Field>
+              <Field label="Website">
+                <input value={website} onChange={(event) => setWebsite(event.target.value)} className={inputClass} />
+              </Field>
             </div>
-          </Field>
 
-          <Field label="Display name">
-            <input
-              value={displayName}
-              onChange={(event) => setDisplayName(event.target.value)}
-              className="lit w-full rounded-(--radius-control) bg-ink/70 px-3 py-3 text-sm outline-none"
-            />
-          </Field>
-        </div>
+            <Field label="Bio">
+              <textarea
+                value={bio}
+                onChange={(event) => setBio(event.target.value.slice(0, 220))}
+                rows={3}
+                className={`${inputClass} resize-none`}
+              />
+            </Field>
 
-        <Field label="Company">
-          <input
-            value={company}
-            onChange={(event) => setCompany(event.target.value)}
-            className="lit w-full rounded-(--radius-control) bg-ink/70 px-3 py-3 text-sm outline-none"
-          />
-        </Field>
+            <Field label="Default model">
+              <ModelSelect value={defaultModel} onChange={setDefaultModel} />
+            </Field>
 
-        <Field label="Website">
-          <input
-            value={website}
-            onChange={(event) => setWebsite(event.target.value)}
-            className="lit w-full rounded-(--radius-control) bg-ink/70 px-3 py-3 text-sm outline-none"
-          />
-        </Field>
+            {error ? <p className="rounded-(--radius-control) bg-bone/10 px-3 py-2 text-sm text-bone">{error}</p> : null}
 
-        <Field label="Bio">
-          <textarea
-            value={bio}
-            onChange={(event) => setBio(event.target.value.slice(0, 220))}
-            rows={3}
-            className="lit w-full resize-none rounded-(--radius-control) bg-ink/70 px-3 py-3 text-sm outline-none"
-          />
-        </Field>
-
-        <Field label="Default model">
-          <ModelSelect value={defaultModel} onChange={setDefaultModel} />
-        </Field>
-
-        {error ? <p className="rounded-(--radius-control) bg-bone/10 px-3 py-2 text-sm text-bone">{error}</p> : null}
-
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <button
-            type="button"
-            disabled={saving || handle.length < 3 || !displayName.trim()}
-            onClick={save}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-(--radius-control) bg-bone px-4 py-3 text-sm font-bold text-ink disabled:opacity-40"
-          >
-            {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-            Save profile
-          </button>
-          <button
-            type="button"
-            onClick={signOut}
-            className="inline-flex items-center justify-center gap-2 rounded-(--radius-control) border border-line px-4 py-3 text-sm font-semibold text-fog"
-          >
-            <LogOut size={16} />
-            Sign out
-          </button>
-        </div>
+            <button
+              type="button"
+              disabled={saving || handle.length < 3 || !displayName.trim()}
+              onClick={save}
+              className="inline-flex items-center justify-center gap-2 rounded-(--radius-control) bg-bone px-4 py-3 text-sm font-bold text-ink disabled:opacity-40"
+            >
+              {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+              Save profile
+            </button>
+          </div>
+        ) : error ? (
+          <p className="rounded-(--radius-control) bg-bone/10 px-3 py-2 text-sm text-bone">{error}</p>
+        ) : null}
       </section>
 
-      <section className="glass flex flex-col gap-3 rounded-card p-5">
-        <h2 className="font-display text-lg font-bold">Share</h2>
-        <ShareRow label="Public profile" value={publicUrl} onCopy={() => copy(publicUrl, "profile")} />
-        <ShareRow label="Friend invite link" value={joinUrl} onCopy={() => copy(joinUrl, "join")} />
-        {copied ? <p className="text-xs text-fog">Copied {copied} link.</p> : null}
-        <p className="text-xs text-dim">
-          Anyone who joins with your invite link automatically becomes your friend — you follow
-          each other and can nudge each other to post.
+      {insights ?? (
+        <section className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4" aria-label="Totals">
+          <Stat label="Tokens burned" value={profile.totalTokens} />
+          <Stat label="Burns" value={profile.posts} />
+          <Stat label="Best day" value={profile.bestDayTokens} />
+          <Stat label="Day streak" value={profile.streak} />
+        </section>
+      )}
+
+      <section className="flex flex-col gap-4" aria-labelledby="share-title">
+        <h2 id="share-title" className="font-display text-xl font-bold tracking-tight">Invite Friends</h2>
+        <p className="text-[15px] leading-relaxed text-fog">
+          Anyone who joins with your invite link becomes your friend right away: you follow each other and can nudge
+          each other to sync.
         </p>
+        <ShareRow label="Friend invite link" value={joinUrl} onCopy={() => copy(joinUrl, "invite")} />
+        <ShareRow label="Public profile" value={publicUrl} onCopy={() => copy(publicUrl, "profile")} />
+        {copied ? <p className="text-sm text-fog" role="status">Copied the {copied} link.</p> : null}
       </section>
 
       <OrgSection />
-      <BlockedPeople />
-      <DeleteAccount />
+
+      <section className="flex flex-col gap-4" aria-labelledby="account-title">
+        <h2 id="account-title" className="font-display text-xl font-bold tracking-tight">Account</h2>
+        <button
+          type="button"
+          onClick={signOut}
+          className="inline-flex w-fit items-center justify-center gap-2 rounded-(--radius-control) border border-line px-4 py-2.5 text-sm font-semibold text-fog transition hover:text-bone"
+        >
+          <LogOut size={16} />
+          Sign out
+        </button>
+        <BlockedPeople />
+        <DeleteAccount />
+      </section>
     </div>
   );
 }
@@ -320,7 +340,7 @@ export function ProfileEditor() {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-xs font-semibold uppercase tracking-wide text-dim">{label}</span>
+      <span className="text-sm font-medium text-fog">{label}</span>
       {children}
     </label>
   );
@@ -328,9 +348,9 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="px-2">
-      <div className="font-display text-xl font-bold">{compact(value)}</div>
-      <div className="text-[11px] uppercase tracking-wide text-dim">{label}</div>
+    <div className="flex flex-col gap-0.5">
+      <div className="font-display text-[28px] font-bold leading-tight tracking-tight tabular">{compact(value)}</div>
+      <div className="text-sm text-fog">{label}</div>
     </div>
   );
 }
@@ -339,8 +359,8 @@ function ShareRow({ label, value, onCopy }: { label: string; value: string; onCo
   return (
     <div className="flex items-center gap-2">
       <div className="min-w-0 flex-1">
-        <div className="text-xs font-semibold uppercase tracking-wide text-dim">{label}</div>
-        <div className="truncate font-mono text-xs text-fog">{value || "Unavailable"}</div>
+        <div className="text-sm font-medium text-bone">{label}</div>
+        <div className="truncate font-mono text-sm text-fog">{value || "Unavailable"}</div>
       </div>
       <button
         type="button"

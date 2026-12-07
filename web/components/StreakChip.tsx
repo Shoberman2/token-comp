@@ -22,7 +22,7 @@ export function StreakChip() {
       className={`lit flex items-center gap-1.5 rounded-full bg-panel px-3 py-1.5 text-xs font-bold text-bone ${
         me.postedToday ? "" : "opacity-80"
       }`}
-      title={me.postedToday ? "Streak locked in for today" : "Post today to keep your streak"}
+      title={me.postedToday ? "Streak locked in for today" : "Sync today to keep your streak"}
     >
       {me.streak} day{me.streak === 1 ? "" : "s"}
     </span>

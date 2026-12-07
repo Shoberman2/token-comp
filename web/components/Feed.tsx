@@ -71,13 +71,13 @@ export function Feed() {
           <TokenMark size={40} className="opacity-60" />
           <div>
             <p className="font-display text-lg font-bold">No burns yet</p>
-            <p className="mt-1 text-sm text-fog">Be the first to post today&apos;s usage.</p>
+            <p className="mt-1 text-sm text-fog">Be the first to sync today&apos;s usage.</p>
           </div>
           <Link
-            href="/post"
+            href="/start"
             className="rounded-(--radius-control) bg-bone px-4 py-2 text-sm font-bold text-ink transition hover:opacity-90"
           >
-            Post a burn
+            Sync your tokens
           </Link>
         </div>
       ) : (

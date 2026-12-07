@@ -200,8 +200,8 @@ function LoadingState() {
 function EmptyState() {
   return (
     <div className="glass flex flex-col items-center gap-3 rounded-card px-6 py-16 text-center">
-      <p className="text-sm text-fog">Nobody&apos;s posted a burn in this window yet.</p>
-      <Link href="/post" className="font-display text-sm font-bold text-bone underline underline-offset-4">
+      <p className="text-sm text-fog">Nobody&apos;s synced in this window yet.</p>
+      <Link href="/start" className="font-display text-sm font-bold text-bone underline underline-offset-4">
         Be the first
       </Link>
     </div>
