@@ -99,30 +99,44 @@ struct UsageView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                header
-                if !model.isAuthenticated && !model.loadingAccount {
-                    signedOut
-                } else if model.usage.isEmpty && (model.loadingUsage || !model.usageLoaded) {
-                    ProgressView().tint(Palette.bone).padding(.top, 60)
-                } else if model.usage.isEmpty {
-                    gettingStarted
-                } else {
-                    rangePicker
-                    totals
-                    chart
-                    if !summary.tools.isEmpty { toolsCard }
-                    if !summary.models.isEmpty { modelsCard }
-                    facts
-                    syncFooter
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 16) {
+                    header
+                    if !model.isAuthenticated && !model.loadingAccount {
+                        signedOut
+                    } else if model.usage.isEmpty && (model.loadingUsage || !model.usageLoaded) {
+                        ProgressView().tint(Palette.bone).padding(.top, 60)
+                    } else if model.usage.isEmpty {
+                        gettingStarted
+                    } else {
+                        let trends = UsageTrends(days: model.usage, rank: model.usageRank)
+                        rangePicker
+                        totals
+                        if !summary.tools.isEmpty { toolsCard }
+                        if !summary.models.isEmpty { modelsCard }
+                        DailyTrendCard(trends: trends, highlightFrom: range.span.map { DayKey.back($0 - 1) })
+                            .id("daily")
+                        if trends.weekly.count >= 2 { WeeklyTrendCard(weeks: trends.weekly).id("weekly") }
+                        ActivityMapCard(heat: trends.heat).id("activity")
+                        InsightsCard(facts: trends.facts).id("insights")
+                        syncFooter
+                    }
                 }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 130)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 130)
+            .refreshable { await model.loadUsage() }
+            #if DEBUG
+            // Screenshots: BURNT_SCROLL=daily|weekly|activity|insights scrolls to that section.
+            .task(id: model.usageLoaded) {
+                guard let target = ProcessInfo.processInfo.environment["BURNT_SCROLL"], model.usageLoaded else { return }
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                proxy.scrollTo(target, anchor: .top)
+            }
+            #endif
         }
-        .refreshable { await model.loadUsage() }
         .onChange(of: scenePhase) { _, phase in
             // Ran the command on the computer, then picked up the phone: show the new numbers.
             if phase == .active { Task { await model.loadUsage() } }
@@ -135,12 +149,13 @@ struct UsageView: View {
     // MARK: Sections
 
     private var header: some View {
-        HStack(alignment: .bottom) {
+        HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Usage").font(.display(26, .bold)).foregroundStyle(Palette.bone)
                 Text("Every AI coding tool, every computer").font(.geist(.subheadline)).foregroundStyle(Palette.fog)
             }
             Spacer()
+            StreakChip(me: model.me).fixedSize()
         }
         .padding(.top, 6)
     }
@@ -178,6 +193,12 @@ struct UsageView: View {
                 .font(.geist(16))
                 .foregroundStyle(Palette.fog)
                 .multilineTextAlignment(.center)
+            if let change = rangeChange, let span = range.span {
+                Text("\(change >= 0 ? "Up" : "Down") \(UsageTrends.pct(abs(change))) on the \(span) days before")
+                    .font(.geist(15, .semibold))
+                    .foregroundStyle(Palette.bone)
+                    .padding(.top, 4)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 26)
@@ -185,64 +206,22 @@ struct UsageView: View {
         .glass(stroke: true)
     }
 
+    /// This range against the same number of days just before it, only when syncing covered all of them.
+    private var rangeChange: Double? {
+        guard let span = range.span, span > 1 else { return nil }
+        let start = DayKey.back(span - 1), prevStart = DayKey.back(2 * span - 1), prevEnd = DayKey.back(span)
+        guard let first = model.usage.filter({ $0.tokens > 0 }).map(\.day).min(), first <= prevStart else { return nil }
+        let prev = model.usage.filter { $0.day >= prevStart && $0.day <= prevEnd }.reduce(0) { $0 + $1.tokens }
+        guard prev > 0 else { return nil }
+        let current = model.usage.filter { $0.day >= start }.reduce(0) { $0 + $1.tokens }
+        return Double(current) / Double(prev) - 1
+    }
+
     private func costLine(_ s: UsageSummary) -> String {
         if s.tokens == 0 { return range == .today ? "Nothing synced for today yet" : "Nothing synced in this range" }
         var parts = ["\(usd(s.cost)) at API prices"]
         if s.sessions > 0 { parts.append("\(s.sessions) session\(s.sessions == 1 ? "" : "s")") }
         return parts.joined(separator: " · ")
-    }
-
-    private struct Bar: Identifiable {
-        let id: String
-        let date: Date
-        let tokens: Int
-        let highlighted: Bool
-    }
-
-    private var chart: some View {
-        let byDay = Dictionary(model.usage.map { ($0.day, $0.tokens) }, uniquingKeysWith: +)
-        let start = range.span.map { DayKey.back($0 - 1) }
-        let bars: [Bar] = (0..<30).reversed().compactMap { back in
-            let key = DayKey.back(back)
-            guard let date = DayKey.date(key) else { return nil }
-            return Bar(id: key, date: date, tokens: byDay[key] ?? 0, highlighted: start.map { key >= $0 } ?? true)
-        }
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("Last 30 Days").font(.display(17, .bold)).foregroundStyle(Palette.bone)
-            Chart(bars) { bar in
-                BarMark(
-                    x: .value("Day", bar.date, unit: .day),
-                    y: .value("Tokens", bar.tokens)
-                )
-                .foregroundStyle(bar.highlighted ? Palette.bone : Palette.smoke)
-                .cornerRadius(3)
-            }
-            .chartYAxis {
-                AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
-                    AxisValueLabel {
-                        if let v = value.as(Double.self) {
-                            Text(compact(v)).font(.geist(12)).foregroundStyle(Palette.dim)
-                        }
-                    }
-                }
-            }
-            .chartXAxis {
-                // Four dates a week apart, the last one six days back, so no label is cut off at
-                // the chart's right edge.
-                AxisMarks(values: [27, 20, 13, 6].compactMap { DayKey.date(DayKey.back($0)) }) { value in
-                    AxisValueLabel {
-                        if let d = value.as(Date.self) {
-                            Text(d.formatted(.dateTime.month(.abbreviated).day()))
-                                .font(.geist(12)).foregroundStyle(Palette.dim)
-                        }
-                    }
-                }
-            }
-            .frame(height: 160)
-            .animation(.snappy, value: range)
-        }
-        .padding(18)
-        .glass(stroke: true)
     }
 
     private var toolsCard: some View {
@@ -294,38 +273,6 @@ struct UsageView: View {
         }
         .padding(18)
         .glass(stroke: true)
-    }
-
-    private var facts: some View {
-        let s = summary
-        let best = model.usage.max { $0.tokens < $1.tokens }
-        var rows: [(String, String)] = []
-        if let share = s.cacheShare { rows.append(("Read from cache", "\(Int((share * 100).rounded()))%")) }
-        rows.append(("Streak", streakText))
-        if let best { rows.append(("Biggest day", "\(compact(best.tokens)) on \(DayKey.label(best.day))")) }
-        if s.computers > 1 { rows.append(("Computers", "\(s.computers)")) }
-        return VStack(alignment: .leading, spacing: 18) {
-            ForEach(rows, id: \.0) { label, value in
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(label).font(.geist(13, .medium)).foregroundStyle(Palette.dim)
-                    Text(value).font(.geist(17, .semibold)).foregroundStyle(Palette.bone)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
-        .glass(stroke: true)
-    }
-
-    private var streakText: String {
-        let days = Set(model.usage.filter { $0.tokens > 0 }.map(\.day))
-        var back = days.contains(DayKey.back(0)) ? 0 : 1
-        var count = 0
-        while days.contains(DayKey.back(back)) {
-            count += 1
-            back += 1
-        }
-        return count == 1 ? "1 day" : "\(count) days"
     }
 
     private var syncFooter: some View {

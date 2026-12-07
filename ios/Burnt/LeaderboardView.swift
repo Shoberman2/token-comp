@@ -45,13 +45,14 @@ struct LeaderboardView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .bottom) {
+        HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Leaderboard").font(.display(26, .bold)).foregroundStyle(Palette.bone)
                 Text("Ranked by verified token usage posts")
                     .font(.geist(.subheadline)).foregroundStyle(Palette.fog)
             }
             Spacer()
+            StreakChip(me: model.me).fixedSize()
         }
         .padding(.top, 6)
     }

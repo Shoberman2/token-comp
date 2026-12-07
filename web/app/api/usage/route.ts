@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { peerRank } from "@/lib/insights";
 import { readViewer } from "@/lib/read-viewer";
 
 export const runtime = "nodejs";
@@ -60,5 +61,8 @@ export async function GET(request: Request) {
     };
   });
 
-  return NextResponse.json({ days }, { headers: { "Cache-Control": "private, no-store" } });
+  // Where their last 30 days rank among everyone who syncs (null until there are 5 people).
+  const rank = await peerRank(user.id).catch(() => null);
+
+  return NextResponse.json({ days, rank }, { headers: { "Cache-Control": "private, no-store" } });
 }

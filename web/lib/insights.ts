@@ -232,6 +232,18 @@ const peerTotals = unstable_cache(
   { revalidate: 600 },
 );
 
+/**
+ * Where someone's last 30 days rank among everyone who synced, as the share of other people they
+ * burned more than. Null until 5 people have synced (too few to compare) or if they have not.
+ */
+export async function peerRank(userId: string): Promise<{ value: number; people: number } | null> {
+  const peers = new Map(await peerTotals().catch(() => []));
+  if (!userId || peers.size < 5 || !peers.has(userId)) return null;
+  const mine = peers.get(userId) ?? 0;
+  const others = [...peers.entries()].filter(([id]) => id !== userId);
+  return { value: others.filter(([, v]) => v < mine).length / others.length, people: peers.size };
+}
+
 /** One person's stats, for their profile. Returns null when they have not synced yet. */
 export async function userInsights(userId: string): Promise<Insights | null> {
   const supabase = createPublicSupabaseClient();

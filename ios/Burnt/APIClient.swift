@@ -84,8 +84,8 @@ enum API {
         try decode(ModelsResponse.self, from: await get("api/models")).models
     }
 
-    static func usage() async throws -> [UsageDay] {
-        try decode(UsageResponse.self, from: await get("api/usage", authorized: true)).days
+    static func usage() async throws -> UsageResponse {
+        try decode(UsageResponse.self, from: await get("api/usage", authorized: true))
     }
 
     static func me() async throws -> Me {
