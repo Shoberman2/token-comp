@@ -69,3 +69,7 @@ It sends, for each day: total tokens per tool, the top models with their tokens 
 - `npx aitokenmaxxing logout` disconnects this computer
 
 The connection is saved in `~/.config/aitokenmaxxing/config.json`, readable only by you.
+
+## License
+
+MIT, copyright SparkTech Studios, Inc. See `LICENSE` and `THIRD_PARTY_NOTICES.md`. aitokenmaxxing is not affiliated with or endorsed by the makers of the tools it reads. By syncing, you agree to the [Terms](https://www.aitokenmaxxing.co/terms) and [Privacy Policy](https://www.aitokenmaxxing.co/privacy).
