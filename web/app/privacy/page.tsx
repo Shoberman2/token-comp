@@ -1,11 +1,12 @@
 import { PolicyPage } from "@/components/PolicyPage";
-import { SUPPORT_EMAIL } from "@/lib/site";
+import { COMPANY_LEGAL, SUPPORT_EMAIL } from "@/lib/site";
 
 export const metadata = { title: "Privacy Policy" };
 
 export default function PrivacyPage() {
   return (
     <PolicyPage title="Privacy Policy">
+      <p>aitokenmaxxing is made and run by {COMPANY_LEGAL} (&ldquo;we&rdquo;), which is responsible for the data described here.</p>
       <section>
         <h2>What We Store</h2>
         <p>aitokenmaxxing stores your account email, handle, display name, and any company, bio, website, or avatar you add. Your email is private. Your profile and posted screenshots, token counts, models, and captions are public. We also store follows, friends, nudges, organization memberships, blocks, and reports to run the service.</p>
