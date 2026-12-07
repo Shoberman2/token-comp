@@ -1,7 +1,7 @@
 import { FriendClaim } from "@/components/FriendClaim";
 
 export const metadata = {
-  title: "Join Burnt",
+  title: "Join aitokenmaxxing",
 };
 
 export default async function JoinPage({

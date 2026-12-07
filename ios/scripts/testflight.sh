@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Archives a Release build of Burnt (App Store name: AI Token Maxxing) and uploads it to
+# Archives a Release build of Burnt (App Store name: aitokenmaxxing) and uploads it to
 # App Store Connect (TestFlight).
 #
 #   ios/scripts/testflight.sh

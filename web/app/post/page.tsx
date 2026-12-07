@@ -2,7 +2,7 @@ import { PostForm } from "@/components/PostForm";
 import { PageHeader } from "@/components/PageHeader";
 
 export const metadata = {
-  title: "Post your burn — Burnt",
+  title: "Post your burn — aitokenmaxxing",
 };
 
 export default function PostPage() {

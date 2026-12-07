@@ -1,7 +1,7 @@
 import { PolicyPage } from "@/components/PolicyPage";
 import { SUPPORT_EMAIL } from "@/lib/site";
 
-export const metadata = { title: "Support | Burnt" };
+export const metadata = { title: "Support | aitokenmaxxing" };
 
 const faq = [
   { question: "How do I post my AI usage?", answer: "Open Post, attach a screenshot of your usage, enter your token count, and choose the model you used." },

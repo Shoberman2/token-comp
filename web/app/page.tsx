@@ -20,7 +20,7 @@ export default function Home() {
   return (
     <div className="flex flex-col gap-10 pb-4">
       <HomeHero />
-      <section className="grid gap-3 md:grid-cols-3" aria-label="Burnt features">
+      <section className="grid gap-3 md:grid-cols-3" aria-label="aitokenmaxxing features">
         {features.map((feature) => (
           <div key={feature.title} className="glass rounded-card p-5">
             <h2 className="font-display text-base font-bold">{feature.title}</h2>

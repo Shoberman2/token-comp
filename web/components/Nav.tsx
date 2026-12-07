@@ -37,7 +37,7 @@ export function Nav() {
     <>
       <header className="sticky top-0 z-40 border-b border-line bg-ink/95 backdrop-blur">
         <div className="relative mx-auto flex h-14 w-full max-w-2xl items-center justify-between px-5">
-          <Link href="/" aria-label="Burnt home">
+          <Link href="/" aria-label="aitokenmaxxing home">
             <Logo size={22} />
           </Link>
 

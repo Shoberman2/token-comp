@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - Logo
 
-/// The Burnt "AI token" mark: a minted coin with rim ticks and a four-point spark.
+/// The aitokenmaxxing "AI token" mark: a minted coin with rim ticks and a four-point spark.
 struct TokenMark: View {
     var size: CGFloat = 24
     var body: some View {
@@ -28,7 +28,7 @@ struct TokenLogo: View {
     var body: some View {
         HStack(spacing: 6) {
             TokenMark(size: size * 1.1)
-            Text("Burnt")
+            Text("aitokenmaxxing")
                 .font(.display(size, .bold))
                 .foregroundStyle(Palette.bone)
         }

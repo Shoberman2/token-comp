@@ -173,7 +173,7 @@ private struct AuthView: View {
                 error = nil
                 model.authNotice = nil
             } label: {
-                Text(signingUp ? "Already have an account? Sign in" : "New to Burnt? Create an account")
+                Text(signingUp ? "Already have an account? Sign in" : "New to aitokenmaxxing? Create an account")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Palette.bone)
                     .underline()

@@ -29,19 +29,19 @@ export async function generateMetadata(): Promise<Metadata> {
     "Track your daily AI coding tokens from Claude Code, Codex, Gemini CLI and 13 more tools. Share what you shipped, keep your streak, and climb the leaderboard.";
 
   return {
-    title: "Burnt — daily AI token tracking",
+    title: "aitokenmaxxing — daily AI token tracking",
     description,
-    applicationName: "Burnt",
+    applicationName: "aitokenmaxxing",
     metadataBase: new URL(origin),
     openGraph: {
-      title: "Burnt",
+      title: "aitokenmaxxing",
       description,
       type: "website",
-      images: [{ url: `${origin}/og.png`, width: 1200, height: 630, alt: "Burnt — your daily AI tokens, shared" }],
+      images: [{ url: `${origin}/og.png`, width: 1200, height: 630, alt: "aitokenmaxxing — your daily AI tokens, shared" }],
     },
     twitter: {
       card: "summary_large_image",
-      title: "Burnt",
+      title: "aitokenmaxxing",
       description,
       images: [`${origin}/og.png`],
     },
@@ -76,7 +76,7 @@ export default function RootLayout({
         <footer className="mx-auto w-full max-w-2xl px-5 pb-[max(104px,env(safe-area-inset-bottom))] pt-16 md:pb-10">
           <div className="flex items-center justify-between border-t border-line pt-5 text-xs text-dim">
             <span className="inline-flex items-center gap-2 font-semibold text-fog">
-              <TokenMark size={16} /> Burnt
+              <TokenMark size={16} /> aitokenmaxxing
             </span>
             <span>Daily AI token tracking</span>
           </div>

@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { getBurn } from "@/lib/store";
 
 export const runtime = "nodejs";
-export const alt = "A daily AI usage post shared on Burnt";
+export const alt = "A daily AI usage post shared on aitokenmaxxing";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -60,7 +60,7 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ id:
             >
               B
             </span>
-            Burnt
+            aitokenmaxxing
           </div>
           <div style={{ color: "#8d8d94", fontSize: 22, letterSpacing: 3 }}>DAILY AI USAGE</div>
         </div>

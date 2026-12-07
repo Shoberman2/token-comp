@@ -1,4 +1,4 @@
-# Burnt Web
+# aitokenmaxxing web
 
 Next.js app and API for verified AI token usage posts. It powers both the web experience and the native iOS app, including account sessions, profiles, posting, follows, and personalized feeds.
 
