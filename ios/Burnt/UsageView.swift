@@ -138,7 +138,7 @@ struct UsageView: View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Usage").font(.display(26, .bold)).foregroundStyle(Palette.bone)
-                Text("Every AI coding tool, every computer").font(.subheadline).foregroundStyle(Palette.fog)
+                Text("Every AI coding tool, every computer").font(.geist(.subheadline)).foregroundStyle(Palette.fog)
             }
             Spacer()
         }
@@ -153,7 +153,7 @@ struct UsageView: View {
                     withAnimation(.snappy) { range = r }
                 } label: {
                     Text(r.label)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.geist(14, .semibold))
                         .foregroundStyle(active ? Palette.ink : Palette.fog)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 9)
@@ -172,10 +172,10 @@ struct UsageView: View {
             CountUp(value: s.tokens, font: .display(60, .heavy))
                 .silverFill()
             Text("tokens")
-                .font(.system(size: 16, weight: .medium))
+                .font(.geist(16, .medium))
                 .foregroundStyle(Palette.fog)
             Text(costLine(s))
-                .font(.system(size: 16))
+                .font(.geist(16))
                 .foregroundStyle(Palette.fog)
                 .multilineTextAlignment(.center)
         }
@@ -221,7 +221,7 @@ struct UsageView: View {
                 AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
                     AxisValueLabel {
                         if let v = value.as(Double.self) {
-                            Text(compact(v)).font(.system(size: 12)).foregroundStyle(Palette.dim)
+                            Text(compact(v)).font(.geist(12)).foregroundStyle(Palette.dim)
                         }
                     }
                 }
@@ -233,7 +233,7 @@ struct UsageView: View {
                     AxisValueLabel {
                         if let d = value.as(Date.self) {
                             Text(d.formatted(.dateTime.month(.abbreviated).day()))
-                                .font(.system(size: 12)).foregroundStyle(Palette.dim)
+                                .font(.geist(12)).foregroundStyle(Palette.dim)
                         }
                     }
                 }
@@ -253,11 +253,11 @@ struct UsageView: View {
             ForEach(s.tools, id: \.name) { tool in
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text(tool.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.bone)
+                        Text(tool.name).font(.geist(16, .semibold)).foregroundStyle(Palette.bone)
                         Spacer()
-                        Text(compact(tool.tokens)).font(.system(size: 16, weight: .semibold)).monospacedDigit()
+                        Text(compact(tool.tokens)).font(.geist(16, .semibold)).monospacedDigit()
                             .foregroundStyle(Palette.bone)
-                        Text(share(tool.tokens, of: s.tokens)).font(.system(size: 14)).monospacedDigit()
+                        Text(share(tool.tokens, of: s.tokens)).font(.geist(14)).monospacedDigit()
                             .foregroundStyle(Palette.dim)
                             .frame(width: 44, alignment: .trailing)
                     }
@@ -282,12 +282,12 @@ struct UsageView: View {
             Text("By Model").font(.display(17, .bold)).foregroundStyle(Palette.bone)
             ForEach(s.models.prefix(6), id: \.name) { m in
                 HStack {
-                    Text(m.name).font(.system(size: 16)).foregroundStyle(Palette.bone).lineLimit(1)
+                    Text(m.name).font(.geist(16)).foregroundStyle(Palette.bone).lineLimit(1)
                     Spacer()
-                    Text(compact(m.tokens)).font(.system(size: 16, weight: .semibold)).monospacedDigit()
+                    Text(compact(m.tokens)).font(.geist(16, .semibold)).monospacedDigit()
                         .foregroundStyle(Palette.bone)
                     Text((m.cost ?? 0) > 0 ? usd(m.cost ?? 0) : "")
-                        .font(.system(size: 14)).monospacedDigit().foregroundStyle(Palette.dim)
+                        .font(.geist(14)).monospacedDigit().foregroundStyle(Palette.dim)
                         .frame(width: 70, alignment: .trailing)
                 }
             }
@@ -307,8 +307,8 @@ struct UsageView: View {
         return VStack(alignment: .leading, spacing: 18) {
             ForEach(rows, id: \.0) { label, value in
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(label).font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.dim)
-                    Text(value).font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.bone)
+                    Text(label).font(.geist(13, .medium)).foregroundStyle(Palette.dim)
+                    Text(value).font(.geist(17, .semibold)).foregroundStyle(Palette.bone)
                 }
             }
         }
@@ -333,10 +333,10 @@ struct UsageView: View {
         return VStack(spacing: 10) {
             if let last, !timeAgo(last).isEmpty {
                 Text("Last activity \(timeAgo(last)) ago")
-                    .font(.system(size: 14)).foregroundStyle(Palette.dim)
+                    .font(.geist(14)).foregroundStyle(Palette.dim)
             }
-            Text("Run \(Text(kSyncCommand).font(.system(size: 15, design: .monospaced)).foregroundStyle(Palette.bone)) on your computer to update.")
-                .font(.system(size: 15)).foregroundStyle(Palette.fog)
+            Text("Run \(Text(kSyncCommand).font(.geistMono(15)).foregroundStyle(Palette.bone)) on your computer to update.")
+                .font(.geist(15)).foregroundStyle(Palette.fog)
                 .multilineTextAlignment(.center)
             copyButton(primary: false)
         }
@@ -352,11 +352,11 @@ struct UsageView: View {
             VStack(spacing: 8) {
                 Text("Track Your Tokens").font(.display(26, .bold)).foregroundStyle(Palette.bone)
                 Text("Run this once on your computer. It reads Claude Code, Codex, Gemini CLI, OpenCode, Copilot and 11 more AI coding tools, and your daily usage shows up here.")
-                    .font(.system(size: 16)).foregroundStyle(Palette.fog)
+                    .font(.geist(16)).foregroundStyle(Palette.fog)
                     .multilineTextAlignment(.center)
             }
             Text(kSyncCommand)
-                .font(.system(size: 17, weight: .medium, design: .monospaced))
+                .font(.geistMono(17, .medium))
                 .foregroundStyle(Palette.bone)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
@@ -365,12 +365,12 @@ struct UsageView: View {
             copyButton(primary: true)
             ShareLink(item: kSyncCommand) {
                 Text("Send to my computer")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.geist(16, .semibold))
                     .foregroundStyle(Palette.bone)
                     .frame(minHeight: 44)
             }
             Text("Already ran it? Pull down to refresh.")
-                .font(.system(size: 14)).foregroundStyle(Palette.dim)
+                .font(.geist(14)).foregroundStyle(Palette.dim)
         }
         .padding(.vertical, 32)
         .padding(.horizontal, 22)
@@ -384,7 +384,7 @@ struct UsageView: View {
             VStack(spacing: 8) {
                 Text("Track Your Tokens").font(.display(26, .bold)).foregroundStyle(Palette.bone)
                 Text("Sign in to see your AI token usage from every tool and computer you use.")
-                    .font(.system(size: 16)).foregroundStyle(Palette.fog)
+                    .font(.geist(16)).foregroundStyle(Palette.fog)
                     .multilineTextAlignment(.center)
             }
             Button("Sign in", action: onSignIn).primaryButton()
@@ -408,7 +408,7 @@ struct UsageView: View {
                 Text(copied ? "Copied" : "Copy command").primaryButton()
             } else {
                 Text(copied ? "Copied" : "Copy command")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.geist(16, .semibold))
                     .foregroundStyle(Palette.bone)
                     .frame(minHeight: 44)
             }

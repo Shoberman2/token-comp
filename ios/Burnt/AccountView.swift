@@ -17,7 +17,7 @@ struct AccountView: View {
                         Text("Couldn’t load your account")
                             .font(.display(24, .bold)).foregroundStyle(Palette.bone)
                         Text(model.loadError ?? "Check your connection and try again.")
-                            .font(.subheadline).foregroundStyle(Palette.fog)
+                            .font(.geist(.subheadline)).foregroundStyle(Palette.fog)
                         Button { Task { await model.loadAccount() } } label: {
                             Text("Try again").primaryButton()
                         }
@@ -79,7 +79,7 @@ private struct AuthView: View {
                 Text(signingUp ? "Create your account" : "Welcome back")
                     .font(.display(28, .bold)).foregroundStyle(Palette.bone)
                 Text("One account keeps your profile, streak, and burns in sync with the web.")
-                    .font(.subheadline).foregroundStyle(Palette.fog)
+                    .font(.geist(.subheadline)).foregroundStyle(Palette.fog)
             }
 
             VStack(spacing: 10) {
@@ -99,7 +99,7 @@ private struct AuthView: View {
                         Image(systemName: "chevron.left.forwardslash.chevron.right")
                         Text("Continue with GitHub")
                     }
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.geist(16, .semibold))
                     .foregroundStyle(Palette.bone)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .background(Palette.ink.opacity(0.7), in: RoundedRectangle(cornerRadius: 12))
@@ -108,7 +108,7 @@ private struct AuthView: View {
                 .disabled(model.authBusy)
 
                 Text("or use email")
-                    .font(.caption).foregroundStyle(Palette.dim)
+                    .font(.geist(.caption)).foregroundStyle(Palette.dim)
                     .padding(.top, 4)
             }
 
@@ -174,21 +174,21 @@ private struct AuthView: View {
                 model.authNotice = nil
             } label: {
                 Text(signingUp ? "Already have an account? Sign in" : "New to aitokenmaxxing? Create an account")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.geist(14, .semibold))
                     .foregroundStyle(Palette.bone)
                     .underline()
             }
 
             Link("Forgot your password? Reset it on the web", destination: AppConfig.baseURL.appending(path: "login"))
-                .font(.system(size: 13)).foregroundStyle(Palette.fog).underline()
+                .font(.geist(13)).foregroundStyle(Palette.fog).underline()
         }
     }
 
     private func field<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label.uppercased()).font(.caption).tracking(1).foregroundStyle(Palette.dim)
+            Text(label.uppercased()).font(.geist(.caption)).tracking(1).foregroundStyle(Palette.dim)
             content()
-                .font(.system(size: 15))
+                .font(.geist(15))
                 .foregroundStyle(Palette.bone)
                 .padding(.horizontal, 13).padding(.vertical, 12)
                 .background(Palette.ink.opacity(0.7), in: RoundedRectangle(cornerRadius: 12))
@@ -198,7 +198,7 @@ private struct AuthView: View {
 
     private func message(_ text: String) -> some View {
         Text(text)
-            .font(.subheadline).foregroundStyle(Palette.bone)
+            .font(.geist(.subheadline)).foregroundStyle(Palette.bone)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12).background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
     }
@@ -297,10 +297,10 @@ private struct AccountEditor: View {
                     Text(displayName.isEmpty ? profile.displayName : displayName)
                         .font(.display(24, .bold)).foregroundStyle(Palette.bone)
                     Text("@\(handle.isEmpty ? profile.handle : handle)")
-                        .font(.subheadline).foregroundStyle(Palette.fog)
+                        .font(.geist(.subheadline)).foregroundStyle(Palette.fog)
                     if let rank = profile.rank {
                         Label("#\(rank) all-time", systemImage: "trophy.fill")
-                            .font(.caption).foregroundStyle(Palette.fog).padding(.top, 3)
+                            .font(.geist(.caption)).foregroundStyle(Palette.fog).padding(.top, 3)
                     }
                 }
                 Spacer()
@@ -341,7 +341,7 @@ private struct AccountEditor: View {
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("DEFAULT MODEL").font(.caption).tracking(1).foregroundStyle(Palette.dim)
+                    Text("DEFAULT MODEL").font(.geist(.caption)).tracking(1).foregroundStyle(Palette.dim)
                     Picker("Default model", selection: $defaultModel) {
                         ForEach(model.models, id: \.self) { Text($0).tag($0) }
                     }
@@ -352,7 +352,7 @@ private struct AccountEditor: View {
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("APPEARANCE").font(.caption).tracking(1).foregroundStyle(Palette.dim)
+                    Text("APPEARANCE").font(.geist(.caption)).tracking(1).foregroundStyle(Palette.dim)
                     Picker("Appearance", selection: $appearance) {
                         Text("System").tag("system")
                         Text("Dark").tag("dark")
@@ -379,7 +379,7 @@ private struct AccountEditor: View {
             HStack(spacing: 12) {
                 ShareLink(item: publicURL) {
                     Label("Share profile", systemImage: "square.and.arrow.up")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.geist(14, .semibold))
                         .foregroundStyle(Palette.bone)
                         .frame(maxWidth: .infinity).padding(.vertical, 12)
                         .background(Palette.panel, in: RoundedRectangle(cornerRadius: 12))
@@ -387,7 +387,7 @@ private struct AccountEditor: View {
                 }
                 Button { model.signOut() } label: {
                     Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.geist(14, .semibold))
                         .foregroundStyle(Palette.fog)
                         .frame(maxWidth: .infinity).padding(.vertical, 12)
                         .background(Palette.panel, in: RoundedRectangle(cornerRadius: 12))
@@ -401,7 +401,7 @@ private struct AccountEditor: View {
 
             if !profile.burns.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("YOUR BURNS").font(.caption).tracking(1).foregroundStyle(Palette.dim)
+                    Text("YOUR BURNS").font(.geist(.caption)).tracking(1).foregroundStyle(Palette.dim)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                         ForEach(profile.burns) { burn in
                             ZStack(alignment: .bottomLeading) {
@@ -429,15 +429,15 @@ private struct AccountEditor: View {
     private func stat(_ label: String, _ value: Int) -> some View {
         VStack(spacing: 2) {
             Text(compact(value)).font(.display(18, .bold)).foregroundStyle(LinearGradient.silver)
-            Text(label).font(.system(size: 9)).foregroundStyle(Palette.dim)
+            Text(label).font(.geist(9)).foregroundStyle(Palette.dim)
         }.frame(maxWidth: .infinity)
     }
 
     private func editField<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label.uppercased()).font(.caption).tracking(1).foregroundStyle(Palette.dim)
+            Text(label.uppercased()).font(.geist(.caption)).tracking(1).foregroundStyle(Palette.dim)
             content()
-                .font(.system(size: 15)).foregroundStyle(Palette.bone)
+                .font(.geist(15)).foregroundStyle(Palette.bone)
                 .padding(.horizontal, 13).padding(.vertical, 12)
                 .background(Palette.ink.opacity(0.7), in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.line))
@@ -445,7 +445,7 @@ private struct AccountEditor: View {
     }
 
     private func banner(_ text: String) -> some View {
-        Text(text).font(.subheadline).foregroundStyle(Palette.bone)
+        Text(text).font(.geist(.subheadline)).foregroundStyle(Palette.bone)
             .frame(maxWidth: .infinity, alignment: .leading).padding(12)
             .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
     }

@@ -111,7 +111,7 @@ struct RootView: View {
         } label: {
             VStack(spacing: 3) {
                 Image(systemName: system).font(.system(size: 20)).frame(height: 24)
-                Text(label).font(.system(size: 10, weight: .medium))
+                Text(label).font(.geist(10, .medium))
             }
             .foregroundStyle(tab == target ? Palette.bone : Palette.dim)
             .frame(width: 56)

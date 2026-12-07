@@ -77,7 +77,7 @@ struct PostView: View {
                  + Text("burn").foregroundStyle(Palette.fog))
                     .font(.display(22, .bold))
                 Text("Screenshot your usage. Claim your rank.")
-                    .font(.footnote).foregroundStyle(Palette.fog)
+                    .font(.geist(.footnote)).foregroundStyle(Palette.fog)
             }
             Spacer()
             Button { dismiss() } label: {
@@ -112,7 +112,7 @@ struct PostView: View {
                             .frame(width: 64, height: 64).background(Palette.bone, in: Circle())
                         Text("Snap your usage").font(.display(18, .bold)).foregroundStyle(Palette.bone)
                         Label("Take a photo or upload a screenshot", systemImage: "photo.on.rectangle")
-                            .font(.footnote).foregroundStyle(Palette.fog)
+                            .font(.geist(.footnote)).foregroundStyle(Palette.fog)
                     }
                     .frame(maxWidth: .infinity).frame(height: 220)
                     .glass()
@@ -144,7 +144,7 @@ struct PostView: View {
             Text(tokens > 0
                  ? "That's \(compact(tokens)) tokens · ~\(usd(estimateCost(tokens))) spent"
                  : "Use the number from your AI usage screen.")
-                .font(.caption).foregroundStyle(Palette.fog)
+                .font(.geist(.caption)).foregroundStyle(Palette.fog)
         }
     }
 
@@ -152,7 +152,7 @@ struct PostView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 fieldLabel("Model")
-                Text("· tracked, not ranked").font(.system(size: 10)).foregroundStyle(Palette.dim)
+                Text("· tracked, not ranked").font(.geist(10)).foregroundStyle(Palette.dim)
             }
             FlowChips(items: Array(appModel.models.prefix(16)), selected: selectedModel) {
                 selectedModel = $0
@@ -165,7 +165,7 @@ struct PostView: View {
             fieldLabel("Caption")
             TextField("", text: $caption, prompt: Text("what were you shipping?").foregroundStyle(Palette.smoke), axis: .vertical)
                 .lineLimit(2...4)
-                .font(.system(size: 14)).foregroundStyle(Palette.bone)
+                .font(.geist(14)).foregroundStyle(Palette.bone)
                 .padding(.horizontal, 16).padding(.vertical, 12)
                 .glass(radius: 16)
         }
@@ -192,12 +192,12 @@ struct PostView: View {
             Image(systemName: "flame.fill").font(.system(size: 12))
             Text("One burn a day keeps your streak alive.")
         }
-        .font(.caption).foregroundStyle(Palette.dim)
+        .font(.geist(.caption)).foregroundStyle(Palette.dim)
     }
 
     private func errorBanner(_ msg: String) -> some View {
         Text(msg)
-            .font(.subheadline).foregroundStyle(Palette.bone)
+            .font(.geist(.subheadline)).foregroundStyle(Palette.bone)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16).padding(.vertical, 12)
             .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
@@ -205,7 +205,7 @@ struct PostView: View {
 
     private func fieldLabel(_ text: String, required: Bool = false) -> some View {
         HStack(spacing: 2) {
-            Text(text.uppercased()).font(.caption).tracking(1).foregroundStyle(Palette.dim)
+            Text(text.uppercased()).font(.geist(.caption)).tracking(1).foregroundStyle(Palette.dim)
             if required { Text("*").foregroundStyle(Palette.bone) }
         }
     }
@@ -248,7 +248,7 @@ struct FlowChips: View {
         FlexWrap(items, spacing: 8) { item in
             Button { onTap(item) } label: {
                 Text(item)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.geist(12, .medium))
                     .foregroundStyle(item == selected ? Palette.ink : Palette.fog)
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .background {
