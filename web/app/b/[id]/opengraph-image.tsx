@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { geistFonts } from "@/lib/og-fonts";
 import { getBurn } from "@/lib/store";
 
 export const runtime = "nodejs";
@@ -27,7 +28,7 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ id:
         overflow: "hidden",
         color: "#f4f1e8",
         background: "#09090b",
-        fontFamily: "sans-serif",
+        fontFamily: "Geist",
         padding: 58,
       }}
     >
@@ -76,7 +77,7 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ id:
                   fontSize: 116,
                   fontWeight: 900,
                   lineHeight: 0.9,
-                  letterSpacing: -7,
+                  letterSpacing: -3,
                   background: "linear-gradient(110deg, #ffffff, #85858b)",
                   backgroundClip: "text",
                   color: "transparent",
@@ -110,6 +111,6 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ id:
         )}
       </div>
     </div>,
-    size
+    { ...size, fonts: await geistFonts() }
   );
 }
