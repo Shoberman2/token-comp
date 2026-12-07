@@ -31,6 +31,8 @@ struct TokenLogo: View {
             Text("aitokenmaxxing")
                 .font(.display(size, .bold))
                 .foregroundStyle(Palette.bone)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
         }
     }
 }

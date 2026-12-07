@@ -24,10 +24,12 @@ struct RootView: View {
 
             VStack(spacing: 0) {
                 // Top brand bar
-                HStack {
+                HStack(spacing: 8) {
                     TokenLogo(size: 24)
-                    Spacer()
+                    Spacer(minLength: 0)
                     StreakChip(me: model.me)
+                        .fixedSize()
+                        .layoutPriority(1)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 10)
