@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ToolLogo } from "@/components/ToolLogo";
 import { notFound } from "next/navigation";
 import { CopyCommand } from "@/components/CopyCommand";
 import { JsonLd } from "@/components/JsonLd";
@@ -58,11 +59,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
       />
 
       <header className="rise flex flex-col gap-5 pt-4">
-        {tool.icon ? (
-          <svg viewBox="0 0 24 24" width={44} height={44} aria-hidden className="fill-bone">
-            <path d={tool.icon} />
-          </svg>
-        ) : null}
+        <ToolLogo tool={tool} size={44} className="text-bone" />
         <h1 className="font-display text-[40px] font-bold leading-[1.02] tracking-[-0.035em] md:text-[56px]">
           Track Your {tool.name} Token Usage
         </h1>
