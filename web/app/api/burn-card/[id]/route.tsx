@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { geistFonts } from "@/lib/og-fonts";
 import { createPublicSupabaseClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -68,7 +69,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
         flexDirection: "column",
         background: "#09090b",
         color: "#f4f1e8",
-        fontFamily: "sans-serif",
+        fontFamily: "Geist",
         padding: "190px 160px 0",
       }}
     >
@@ -110,6 +111,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     {
       width: SIZE,
       height: SIZE,
+      fonts: await geistFonts(),
       // The URL changes whenever the numbers do; keep shared copies short so a deleted post's
       // picture goes away soon.
       headers: { "Cache-Control": "public, max-age=300, s-maxage=3600" },
