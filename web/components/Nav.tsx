@@ -36,15 +36,15 @@ export function Nav() {
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-line bg-ink/95 backdrop-blur">
-        <div className="relative mx-auto flex h-14 w-full max-w-2xl items-center justify-between px-5">
-          <Link href="/" aria-label="aitokenmaxxing home">
+        {/* On a computer the bar is wider than the page column and split into three columns
+            (logo | links | actions), so the links stay centered without ever running into the
+            name on the left or the streak badge and Account button on the right. */}
+        <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-4 px-5 md:grid md:grid-cols-[1fr_auto_1fr]">
+          <Link href="/" aria-label="aitokenmaxxing home" className="justify-self-start">
             <Logo size={22} />
           </Link>
 
-          <nav
-            className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-1 md:flex"
-            aria-label="Primary navigation"
-          >
+          <nav className="hidden items-center gap-1 md:flex" aria-label="Primary navigation">
             {links.map((link) => (
               <DesktopLink key={link.href} href={link.href} active={isActive(pathname, link.href)}>
                 {link.label}
@@ -52,7 +52,7 @@ export function Nav() {
             ))}
           </nav>
 
-          <div className="hidden items-center gap-2.5 md:flex">
+          <div className="hidden items-center gap-2.5 justify-self-end md:flex">
             <ThemeToggle />
             <StreakChip />
             {profile ? (
