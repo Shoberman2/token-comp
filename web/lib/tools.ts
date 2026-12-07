@@ -95,3 +95,9 @@ export const TOOLS: Tool[] = [
 export function toolBySlug(slug: string): Tool | undefined {
   return TOOLS.find((t) => t.slug === slug);
 }
+
+/** The tool a synced day names ("Claude Code"), matched without regard to case. */
+export function toolByName(name: string): Tool | undefined {
+  const key = name.trim().toLowerCase();
+  return TOOLS.find((t) => t.name.toLowerCase() === key);
+}

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ModelLogo } from "./ModelLogo";
+import { ToolTile } from "./ToolLogo";
 import { compact, usd, withCommas } from "@/lib/format";
 import type { Insights, Share } from "@/lib/insights";
 
@@ -139,27 +141,30 @@ export function UsageInsights({
       </dl>
 
       <div className="grid gap-6 sm:grid-cols-2">
-        <ShareBars title={`Models · ${i.modelCount} used`} rows={i.topModels} />
-        <ShareBars title="Tools" rows={i.topTools} />
+        <ShareBars title={`Models · ${i.modelCount} used`} rows={i.topModels} kind="model" />
+        <ShareBars title="Tools" rows={i.topTools} kind="tool" />
       </div>
     </section>
   );
 }
 
-function ShareBars({ title, rows }: { title: string; rows: Share[] }) {
+function ShareBars({ title, rows, kind }: { title: string; rows: Share[]; kind: "model" | "tool" }) {
   if (rows.length === 0) return null;
   return (
     <div className="flex flex-col gap-3">
       <h3 className="text-sm font-semibold text-bone">{title}</h3>
       <ul className="flex flex-col gap-3">
         {rows.map((r) => (
-          <li key={r.name} className="flex flex-col gap-1.5" title={`${r.name}: ${withCommas(r.tokens)} tokens`}>
-            <div className="flex items-baseline justify-between gap-3 text-[15px]">
-              <span className="truncate text-bone">{r.name}</span>
-              <span className="shrink-0 text-sm text-fog tabular">{pct(r.share)}</span>
-            </div>
-            <div className="h-2 rounded-full bg-panel-2" aria-hidden>
-              <div className="h-2 rounded-full bg-bone" style={{ width: `${Math.max(2, r.share * 100)}%` }} />
+          <li key={r.name} className="flex items-center gap-3" title={`${r.name}: ${withCommas(r.tokens)} tokens`}>
+            {kind === "model" ? <ModelLogo name={r.name} size={30} /> : <ToolTile name={r.name} size={30} />}
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <div className="flex items-baseline justify-between gap-3 text-[15px]">
+                <span className="truncate text-bone">{r.name}</span>
+                <span className="shrink-0 text-sm text-fog tabular">{pct(r.share)}</span>
+              </div>
+              <div className="h-2 rounded-full bg-panel-2" aria-hidden>
+                <div className="h-2 rounded-full bg-bone" style={{ width: `${Math.max(2, r.share * 100)}%` }} />
+              </div>
             </div>
           </li>
         ))}

@@ -226,3 +226,8 @@ body {
   width: min(1080px, calc(100vw - 40px));
   transform: translateX(-50%);
 }
+
+/* An image with a light and a dark version: show the one that matches the theme. */
+.theme-dark-only { display: none !important; }
+:root[data-theme="dark"] .theme-dark-only { display: block !important; }
+:root[data-theme="dark"] .theme-light-only { display: none !important; }
