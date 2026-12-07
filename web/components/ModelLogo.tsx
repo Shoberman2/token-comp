@@ -1,13 +1,14 @@
+import { makerLogoApproved } from "@/lib/logo-permission";
 import { MAKERS, modelMaker } from "@/lib/model-logos";
 
 /**
- * The maker's mark for a model ("Claude Opus 5.5" shows Anthropic's), in a small rounded tile.
- * Models we have no mark for show their first letter. Decorative: the model's name is always
- * shown next to it.
+ * A small rounded tile beside a model name. Shows the maker's mark only once the maker has
+ * approved it (lib/logo-permission.ts); otherwise the model name's first letter. Decorative:
+ * the model's name is always shown next to it.
  */
 export function ModelLogo({ name, size = 28, className = "" }: { name: string; size?: number; className?: string }) {
   const maker = modelMaker(name);
-  const mark = maker ? MAKERS[maker] : null;
+  const mark = maker && makerLogoApproved(maker) ? MAKERS[maker] : null;
   return (
     <span
       aria-hidden

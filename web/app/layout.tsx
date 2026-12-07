@@ -6,7 +6,7 @@ import { Nav } from "@/components/Nav";
 import { TokenMark } from "@/components/Logo";
 import { Analytics } from "@vercel/analytics/next";
 import { JsonLd } from "@/components/JsonLd";
-import { SITE_URL } from "@/lib/site";
+import { COMPANY_LEGAL, COMPANY_URL, SITE_URL } from "@/lib/site";
 import { TOOLS } from "@/lib/tools";
 
 // One font everywhere: Geist for headlines and text, Geist Mono for commands and numbers in code.
@@ -30,6 +30,8 @@ export const metadata: Metadata = {
   },
   description,
   applicationName: "aitokenmaxxing",
+  authors: [{ name: COMPANY_LEGAL, url: COMPANY_URL }],
+  publisher: COMPANY_LEGAL,
   metadataBase: new URL(SITE_URL),
   keywords: [
     "AI token tracker",
@@ -91,6 +93,7 @@ const FOOTER: { title: string; links: { label: string; href: string }[] }[] = [
     links: [
       { label: "Privacy", href: "/privacy" },
       { label: "Terms", href: "/terms" },
+      { label: "Licenses", href: "/licenses" },
     ],
   },
 ];
@@ -150,7 +153,7 @@ export default function RootLayout({
             ))}
           </nav>
           <div className="mt-14 flex items-center justify-center gap-2 text-[15px] text-fog">
-            <TokenMark size={18} /> © {new Date().getFullYear()} aitokenmaxxing
+            <TokenMark size={18} /> © {new Date().getFullYear()} {COMPANY_LEGAL}
           </div>
         </footer>
         <Analytics />
