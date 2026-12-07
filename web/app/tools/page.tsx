@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ToolLogo } from "@/components/ToolLogo";
+import { ToolTile } from "@/components/ToolLogo";
 import { TOOLS } from "@/lib/tools";
 
 export const metadata = {
@@ -28,9 +28,7 @@ export default function ToolsPage() {
               href={`/tools/${t.slug}`}
               className="flex min-h-16 items-center gap-4 rounded-card px-4 py-3 transition hover:bg-panel-2"
             >
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-panel-2 text-bone">
-                <ToolLogo tool={t} size={22} />
-              </span>
+              <ToolTile name={t.name} size={40} />
               <span className="min-w-0 flex-1">
                 <span className="block text-[17px] font-semibold text-bone">{t.name}</span>
                 <span className="block truncate text-[15px] text-fog">by {t.maker} · reads {t.where}</span>
@@ -45,8 +43,8 @@ export default function ToolsPage() {
         with no dates, and chat apps like ChatGPT, claude.ai and Gemini don&apos;t store token counts on your computer.
       </p>
       <p className="text-[16px] leading-relaxed text-dim">
-        aitokenmaxxing isn&apos;t affiliated with or endorsed by these tools or their makers. Their names and logos belong
-        to their owners. <Link href="/licenses" className="underline underline-offset-4">Licenses</Link>
+        aitokenmaxxing isn&apos;t affiliated with or endorsed by these tools or their makers. Their names are
+        trademarks of their owners. <Link href="/licenses" className="underline underline-offset-4">Licenses</Link>
       </p>
     </div>
   );
