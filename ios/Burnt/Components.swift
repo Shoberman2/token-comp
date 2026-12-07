@@ -53,7 +53,7 @@ struct AvatarView: View {
                     }
                 }
             } else if let source, !source.isEmpty {
-                Text(source).font(.system(size: size * 0.48))
+                Text(source).font(.geist(size * 0.48))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Palette.ash)
             } else {
@@ -97,7 +97,7 @@ struct StreakChip: View {
                     .font(.system(size: 12))
                     .foregroundStyle(me.postedToday ? Palette.bone : Palette.fog)
                 Text("\(me.streak) day\(me.streak == 1 ? "" : "s")")
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.geist(12, .bold))
                     .foregroundStyle(Palette.bone)
             }
             .padding(.horizontal, 12).padding(.vertical, 6)
@@ -113,7 +113,7 @@ struct StreakBadge: View {
         if n > 0 {
             HStack(spacing: 3) {
                 Image(systemName: "flame.fill").font(.system(size: 11))
-                Text("\(n)").font(.system(size: 12, weight: .semibold)).monospacedDigit()
+                Text("\(n)").font(.geist(12, .semibold)).monospacedDigit()
             }
             .foregroundStyle(Palette.fog)
         }
@@ -204,15 +204,15 @@ struct UsageCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     Circle().fill(Palette.bone).frame(width: 10, height: 10)
-                    Text(burn.model ?? "Claude").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.bone)
+                    Text(burn.model ?? "Claude").font(.geist(15, .semibold)).foregroundStyle(Palette.bone)
                 }
-                Text("TOKEN USAGE · TODAY").font(.caption2).tracking(2).foregroundStyle(Palette.dim)
+                Text("TOKEN USAGE · TODAY").font(.geist(.caption2)).tracking(2).foregroundStyle(Palette.dim)
                 Spacer()
                 Text(compact(burn.tokens))
-                    .font(.system(size: 64, weight: .heavy, design: .rounded))
+                    .font(.geist(64, .heavy))
                     .foregroundStyle(LinearGradient.silver)
                 Text(usd(burn.cost ?? estimateCost(burn.tokens)))
-                    .font(.subheadline).foregroundStyle(Palette.fog)
+                    .font(.geist(.subheadline)).foregroundStyle(Palette.fog)
                 Spacer()
             }
             .frame(maxWidth: .infinity, alignment: .leading)

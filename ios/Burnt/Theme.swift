@@ -98,8 +98,64 @@ extension View {
     }
 }
 
+/// Geist, the same font as the website. The files are bundled in Fonts/ and listed under
+/// UIAppFonts in Info.plist (SIL Open Font License, Fonts/OFL.txt).
+enum Geist {
+    static func name(_ weight: Font.Weight) -> String {
+        switch weight {
+        case .black, .heavy: return "Geist-Black"
+        case .bold: return "Geist-Bold"
+        case .semibold: return "Geist-SemiBold"
+        case .medium: return "Geist-Medium"
+        default: return "Geist-Regular"
+        }
+    }
+
+    static func monoName(_ weight: Font.Weight) -> String {
+        weight == .regular ? "GeistMono-Regular" : "GeistMono-Medium"
+    }
+
+    /// Point sizes of the system text styles at the default text size, so a style keeps its size
+    /// and still grows with Dynamic Type.
+    static func size(_ style: Font.TextStyle) -> CGFloat {
+        switch style {
+        case .largeTitle: return 34
+        case .title: return 28
+        case .title2: return 22
+        case .title3: return 20
+        case .headline, .body: return 17
+        case .callout: return 16
+        case .subheadline: return 15
+        case .footnote: return 13
+        case .caption: return 12
+        case .caption2: return 11
+        default: return 17
+        }
+    }
+
+    static func uiFont(_ size: CGFloat, _ weight: Font.Weight) -> UIFont {
+        UIFont(name: name(weight), size: size) ?? .systemFont(ofSize: size)
+    }
+}
+
 extension Font {
+    /// Headlines and big numbers.
     static func display(_ size: CGFloat, _ weight: Font.Weight = .bold) -> Font {
-        .system(size: size, weight: weight, design: .rounded)
+        geist(size, weight)
+    }
+
+    /// Fixed size, like `.system(size:weight:)`.
+    static func geist(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        .custom(Geist.name(weight), fixedSize: size)
+    }
+
+    /// A text style (`.subheadline`, `.caption`…) that follows Dynamic Type, like `.subheadline`.
+    static func geist(_ style: Font.TextStyle, _ weight: Font.Weight = .regular) -> Font {
+        .custom(Geist.name(weight), size: Geist.size(style), relativeTo: style)
+    }
+
+    /// Commands and code.
+    static func geistMono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        .custom(Geist.monoName(weight), fixedSize: size)
     }
 }

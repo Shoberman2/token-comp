@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct BurntApp: App {
@@ -14,12 +15,19 @@ struct BurntApp: App {
             try? SessionStore.save(session)
         }
         #endif
+
+        // Navigation bar titles in Geist too (font only; colors stay the system default).
+        let bar = UINavigationBar.appearance()
+        bar.titleTextAttributes = [.font: Geist.uiFont(17, .semibold)]
+        bar.largeTitleTextAttributes = [.font: Geist.uiFont(34, .bold)]
     }
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(model)
+                // Any text without its own font uses Geist at the body size.
+                .font(.geist(.body))
                 .preferredColorScheme(
                     appearance == "dark" ? .dark : appearance == "light" ? .light : nil
                 )

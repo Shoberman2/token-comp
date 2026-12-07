@@ -10,7 +10,7 @@ struct FeedView: View {
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Feed").font(.display(26, .bold)).foregroundStyle(Palette.bone)
-                        Text("Burns from people you follow").font(.subheadline).foregroundStyle(Palette.fog)
+                        Text("Burns from people you follow").font(.geist(.subheadline)).foregroundStyle(Palette.fog)
                     }
                     Spacer()
                 }
@@ -29,7 +29,7 @@ struct FeedView: View {
                         VStack(spacing: 3) {
                             Text("No burns yet").font(.display(17, .bold)).foregroundStyle(Palette.bone)
                             Text("Be the first to post today's usage.")
-                                .font(.subheadline).foregroundStyle(Palette.fog)
+                                .font(.geist(.subheadline)).foregroundStyle(Palette.fog)
                         }
                     }
                     .padding(.vertical, 48).padding(.horizontal, 24)
@@ -68,7 +68,7 @@ struct BurnCardView: View {
                     author
                 }
                 Spacer()
-                Text(timeAgo(burn.createdAt)).font(.system(size: 12)).foregroundStyle(Palette.fog)
+                Text(timeAgo(burn.createdAt)).font(.geist(12)).foregroundStyle(Palette.fog)
                 if let id = burn.userId, id != model.profile?.id {
                     SafetyMenu(burnId: burn.id, userId: id, handle: burn.handle, onBlock: onBlock, onReport: onReport)
                 }
@@ -89,14 +89,14 @@ struct BurnCardView: View {
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(compact(burn.tokens))
-                            .font(.system(size: 34, weight: .heavy, design: .rounded))
+                            .font(.geist(34, .heavy))
                             .foregroundStyle(LinearGradient.silver)
                         Text("tokens · \(usd(burn.cost ?? estimateCost(burn.tokens)))")
-                            .font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+                            .font(.geist(12)).foregroundStyle(.white.opacity(0.6))
                     }
                     Spacer()
                     if let m = burn.model {
-                        Text(m).font(.system(size: 11, weight: .medium)).foregroundStyle(Palette.bone)
+                        Text(m).font(.geist(11, .medium)).foregroundStyle(Palette.bone)
                             .padding(.horizontal, 10).padding(.vertical, 5)
                             .glass(radius: 999)
                     }
@@ -108,8 +108,8 @@ struct BurnCardView: View {
 
             if let caption = burn.caption, !caption.isEmpty {
                 HStack(alignment: .top, spacing: 4) {
-                    Text("@\(burn.handle)").font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.bone)
-                    Text(caption).font(.system(size: 14)).foregroundStyle(Palette.bone.opacity(0.85))
+                    Text("@\(burn.handle)").font(.geist(14, .semibold)).foregroundStyle(Palette.bone)
+                    Text(caption).font(.geist(14)).foregroundStyle(Palette.bone.opacity(0.85))
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 16).padding(.vertical, 12)
@@ -119,7 +119,7 @@ struct BurnCardView: View {
 
             HStack {
                 Label("Daily burn", systemImage: "sun.max.fill")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.geist(12, .semibold))
                     .foregroundStyle(Palette.fog)
                 Spacer()
                 ShareLink(
@@ -128,7 +128,7 @@ struct BurnCardView: View {
                     message: Text("@\(burn.handle) burned \(compact(burn.tokens)) AI tokens today.")
                 ) {
                     Label("Share", systemImage: "square.and.arrow.up")
-                        .font(.system(size: 12, weight: .bold))
+                        .font(.geist(12, .bold))
                         .foregroundStyle(Palette.bone)
                         .padding(.horizontal, 12).padding(.vertical, 8)
                         .background(Palette.panel, in: Capsule())
@@ -144,8 +144,8 @@ struct BurnCardView: View {
         HStack(spacing: 12) {
             AvatarView(name: burn.displayName, source: burn.avatarUrl ?? burn.avatar, size: 40)
             VStack(alignment: .leading, spacing: 1) {
-                Text(burn.displayName).font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.bone)
-                Text("@\(burn.handle)").font(.system(size: 12)).foregroundStyle(Palette.fog)
+                Text(burn.displayName).font(.geist(14, .semibold)).foregroundStyle(Palette.bone)
+                Text("@\(burn.handle)").font(.geist(12)).foregroundStyle(Palette.fog)
             }
             .lineLimit(1)
         }
@@ -184,7 +184,7 @@ struct SharePreviewSheet: View {
                         Text("Your daily burn is live")
                             .font(.display(27, .bold)).foregroundStyle(Palette.bone)
                         Text("Share what you shipped. Pull your friends in.")
-                            .font(.subheadline).foregroundStyle(Palette.fog)
+                            .font(.geist(.subheadline)).foregroundStyle(Palette.fog)
                     }
                     .multilineTextAlignment(.center)
 
@@ -192,8 +192,8 @@ struct SharePreviewSheet: View {
                         HStack(spacing: 10) {
                             AvatarView(name: burn.displayName, source: burn.avatarUrl ?? burn.avatar, size: 38)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(burn.displayName).font(.system(size: 14, weight: .semibold))
-                                Text("@\(burn.handle) · today").font(.caption).foregroundStyle(Palette.fog)
+                                Text(burn.displayName).font(.geist(14, .semibold))
+                                Text("@\(burn.handle) · today").font(.geist(.caption)).foregroundStyle(Palette.fog)
                             }
                             Spacer()
                         }
@@ -211,7 +211,7 @@ struct SharePreviewSheet: View {
                             )
                             .frame(height: 160).frame(maxHeight: .infinity, alignment: .bottom)
                             Text("\(compact(burn.tokens)) tokens")
-                                .font(.system(size: 34, weight: .heavy, design: .rounded))
+                                .font(.geist(34, .heavy))
                                 .foregroundStyle(LinearGradient.silver)
                                 .padding(16)
                         }
@@ -229,7 +229,7 @@ struct SharePreviewSheet: View {
 
                     Link(destination: publicURL) {
                         Label("Open public post", systemImage: "safari")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.geist(14, .semibold))
                             .foregroundStyle(Palette.fog)
                     }
                 }

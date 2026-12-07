@@ -49,7 +49,7 @@ struct LeaderboardView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Leaderboard").font(.display(26, .bold)).foregroundStyle(Palette.bone)
                 Text("Ranked by verified token usage posts")
-                    .font(.subheadline).foregroundStyle(Palette.fog)
+                    .font(.geist(.subheadline)).foregroundStyle(Palette.fog)
             }
             Spacer()
         }
@@ -72,7 +72,7 @@ struct LeaderboardView: View {
         VStack(spacing: 2) {
             CountUp(value: value, font: .display(20, .bold))
                 .foregroundStyle(LinearGradient.silver)
-            Text(label).font(.system(size: 10)).foregroundStyle(Palette.dim)
+            Text(label).font(.geist(10)).foregroundStyle(Palette.dim)
         }
         .frame(maxWidth: .infinity)
     }
@@ -91,7 +91,7 @@ struct LeaderboardView: View {
                     Task { await model.loadBoard() }
                 } label: {
                     Text(tf.label)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.geist(13, .semibold))
                         .foregroundStyle(active ? Palette.ink : Palette.fog)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 9)
@@ -107,7 +107,7 @@ struct LeaderboardView: View {
         VStack(spacing: 10) {
             Text("🫥").font(.system(size: 40))
             Text("Nobody's posted a burn in this window yet.")
-                .font(.subheadline).foregroundStyle(Palette.fog)
+                .font(.geist(.subheadline)).foregroundStyle(Palette.fog)
                 .multilineTextAlignment(.center)
         }
         .padding(40).frame(maxWidth: .infinity).glass()
@@ -133,10 +133,10 @@ private struct Podium: View {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 5) {
                                 AvatarView(name: e.displayName, source: e.avatar, size: 18)
-                                Text(e.displayName).font(.system(size: 13, weight: .semibold))
+                                Text(e.displayName).font(.geist(13, .semibold))
                                     .foregroundStyle(Palette.bone).lineLimit(1)
                             }
-                            Text("@\(e.handle)").font(.system(size: 11)).foregroundStyle(Palette.fog).lineLimit(1)
+                            Text("@\(e.handle)").font(.geist(11)).foregroundStyle(Palette.fog).lineLimit(1)
                             CountUp(value: e.totalTokens, font: .display(19, .bold))
                                 .foregroundStyle(LinearGradient.silver)
                             StreakBadge(n: e.streak)
@@ -195,10 +195,10 @@ private struct RankRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
                     AvatarView(name: entry.displayName, source: entry.avatar, size: 18)
-                    Text(entry.displayName).font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.bone)
+                    Text(entry.displayName).font(.geist(14, .semibold)).foregroundStyle(Palette.bone)
                 }
                 HStack(spacing: 8) {
-                    Text("@\(entry.handle)").font(.system(size: 12)).foregroundStyle(Palette.fog).lineLimit(1)
+                    Text("@\(entry.handle)").font(.geist(12)).foregroundStyle(Palette.fog).lineLimit(1)
                     StreakBadge(n: entry.streak)
                 }
             }
@@ -206,7 +206,7 @@ private struct RankRow: View {
             VStack(alignment: .trailing, spacing: 1) {
                 CountUp(value: entry.totalTokens, font: .display(16, .bold))
                     .foregroundStyle(LinearGradient.silver)
-                Text(timeAgo(entry.lastBurnAt)).font(.system(size: 10)).foregroundStyle(Palette.dim)
+                Text(timeAgo(entry.lastBurnAt)).font(.geist(10)).foregroundStyle(Palette.dim)
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
