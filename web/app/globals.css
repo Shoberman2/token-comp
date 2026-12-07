@@ -207,8 +207,12 @@ body {
   display: flex;
   width: max-content;
   animation: marquee 45s linear infinite;
+  will-change: transform; /* its own GPU layer, so Safari doesn't repaint the row every frame */
 }
-.marquee:hover .marquee-track { animation-play-state: paused; }
+/* Pause on hover only with a real mouse: on phones a tap counts as hover and would freeze it. */
+@media (hover: hover) and (pointer: fine) {
+  .marquee:hover .marquee-track { animation-play-state: paused; }
+}
 @media (prefers-reduced-motion: reduce) {
   .marquee { -webkit-mask-image: none; mask-image: none; }
   .marquee-track { animation: none !important; width: 100%; justify-content: center; }
