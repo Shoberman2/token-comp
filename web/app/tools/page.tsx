@@ -44,6 +44,10 @@ export default function ToolsPage() {
         Not counted yet: Cursor keeps accurate usage only on its servers, Factory Droid stores one total per session
         with no dates, and chat apps like ChatGPT, claude.ai and Gemini don&apos;t store token counts on your computer.
       </p>
+      <p className="text-[16px] leading-relaxed text-dim">
+        aitokenmaxxing isn&apos;t affiliated with or endorsed by these tools or their makers. Their names and logos belong
+        to their owners. <Link href="/licenses" className="underline underline-offset-4">Licenses</Link>
+      </p>
     </div>
   );
 }
