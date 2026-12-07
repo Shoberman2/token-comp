@@ -47,7 +47,17 @@ export type WeekSnapshot = {
   models: Share[];
   tools: Share[];
   /** The biggest synced day of the week, shown as an example burn. */
-  showcase: { id: string; imageUrl: string; handle: string; displayName: string; tokens: number; day: string } | null;
+  showcase: {
+    id: string;
+    imageUrl: string;
+    handle: string;
+    displayName: string;
+    avatarUrl: string | null;
+    tokens: number;
+    day: string;
+    tools: Share[];
+    models: Share[];
+  } | null;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -308,6 +318,10 @@ export const weekSnapshot = unstable_cache(
       for (const r of rows ?? []) profiles.set(r.id, r);
     }
 
+    const bigDay = biggest ? toSyncDay(biggest) : null;
+    const split = (rows: { name: string; tokens: number }[]) =>
+      shares(new Map(rows.map((r) => [r.name, r.tokens])), 3);
+
     return {
       totalTokens,
       people: people.size,
@@ -327,18 +341,21 @@ export const weekSnapshot = unstable_cache(
       models: shares(models, 5),
       tools: shares(tools, 5),
       showcase:
-        biggest && biggest.usage_day && profiles.has(biggest.user_id)
+        biggest && bigDay && profiles.has(biggest.user_id)
           ? {
               id: biggest.id,
               imageUrl: biggest.image_url,
               handle: profiles.get(biggest.user_id)!.handle,
               displayName: profiles.get(biggest.user_id)!.display_name || profiles.get(biggest.user_id)!.handle,
-              tokens: num(biggest.tokens),
-              day: biggest.usage_day,
+              avatarUrl: profiles.get(biggest.user_id)!.avatar_url,
+              tokens: bigDay.tokens,
+              day: bigDay.day,
+              tools: split(bigDay.tools),
+              models: split(bigDay.models),
             }
           : null,
     };
   },
-  ["week-snapshot"],
+  ["week-snapshot-v2"],
   { revalidate: 300 },
 );

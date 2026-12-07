@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { CopyCommand } from "@/components/CopyCommand";
 import { Faq } from "@/components/Faq";
@@ -20,9 +21,24 @@ const h2 = "font-display text-[34px] font-bold leading-[1.05] tracking-[-0.03em]
 const lead = "mx-auto mt-4 max-w-[36rem] text-[17px] leading-relaxed text-fog";
 
 const friends = [
-  { title: "A feed of your friends", body: "Follow people and their daily burn shows up in your feed, with the tools and models behind it." },
-  { title: "Nudges and streaks", body: "Sync every day to keep your streak. Nudge a friend who hasn't synced yet today." },
-  { title: "Invite links and teams", body: "Your invite link makes you friends the moment someone joins. Make a team page to rank your whole company." },
+  {
+    title: "A feed of your friends",
+    body: "Follow people and their daily burn shows up in your feed, with the tools and models behind it.",
+    shot: "feed",
+    alt: "The feed, showing a friend's daily burn with its token total",
+  },
+  {
+    title: "Nudges and streaks",
+    body: "Sync every day to keep your streak. Nudge a friend who hasn't synced yet today.",
+    shot: "streak",
+    alt: "A friend's nudge to sync today, above a profile with its day streak",
+  },
+  {
+    title: "Invite links and teams",
+    body: "Your invite link makes you friends the moment someone joins. Make a team page to rank your whole company.",
+    shot: "invite",
+    alt: "Your invite link and team section in profile settings",
+  },
 ];
 
 export default async function Home() {
@@ -47,9 +63,15 @@ export default async function Home() {
         ]}
       />
 
-      <div className="flex flex-col items-center gap-10">
+      <div className="flex flex-col items-center gap-8">
         <HomeHero />
         <ProductHuntBadge />
+        <div className="bleed flex flex-col items-center gap-3">
+          <ToolMarquee />
+          <Link href="/tools" className="text-[15px] font-semibold text-fog underline underline-offset-4 transition hover:text-bone">
+            See every supported tool
+          </Link>
+        </div>
       </div>
 
       {snapshot && snapshot.totalTokens > 0 ? (
@@ -67,53 +89,48 @@ export default async function Home() {
         </section>
       ) : null}
 
-      <section aria-labelledby="tools-title" className="flex flex-col items-center gap-10 text-center">
+      <section aria-labelledby="friends-title" className="flex flex-col items-center gap-10 text-center">
         <div>
-          <p className="font-display text-[72px] font-bold leading-none tracking-[-0.05em] md:text-[104px]" aria-hidden>
-            {TOOLS.length}
-          </p>
-          <h2 id="tools-title" className={`${h2} mt-2`}>
-            Track Every Tool
-          </h2>
-          <p className={lead}>
-            {TOOLS.length} AI coding tools and every model they run, read from the logs they already keep on your
-            computer.
-          </p>
-        </div>
-        <div className="bleed">
-          <ToolMarquee />
-        </div>
-        <Link href="/tools" className="text-[15px] font-semibold text-bone underline underline-offset-4">
-          See every supported tool
-        </Link>
-      </section>
-
-      <section aria-labelledby="friends-title" className="bleed grid items-start gap-10 md:grid-cols-[1.1fr_1fr] md:gap-16">
-        <div className="text-center md:text-left">
           <h2 id="friends-title" className={h2}>
             Burn Together
           </h2>
-          <p className="mt-4 max-w-[30rem] text-[17px] leading-relaxed text-fog max-md:mx-auto">
+          <p className={lead}>
             Tokens are more fun with people to beat. Follow friends, see what they&apos;re building with, and keep each
             other going.
           </p>
-          <div className="mt-7 flex justify-center md:justify-start">
-            <Link
-              href="/feed"
-              className="rounded-(--radius-control) border border-line px-6 py-3 text-[15px] font-semibold text-fog transition hover:-translate-y-px hover:border-smoke hover:text-bone"
-            >
-              Browse the feed
-            </Link>
-          </div>
         </div>
-        <dl className="flex flex-col gap-7">
+        <ul className="bleed hide-scroll flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 text-left md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:pb-0">
           {friends.map((f) => (
-            <div key={f.title} className="flex flex-col gap-1.5">
-              <dt className="font-display text-xl font-bold tracking-tight">{f.title}</dt>
-              <dd className="text-[16px] leading-relaxed text-fog">{f.body}</dd>
-            </div>
+            <li key={f.title} className="w-[80%] max-w-[340px] shrink-0 snap-center md:w-auto md:max-w-none">
+              <figure className="flex flex-col gap-4">
+                <div className="lit overflow-hidden rounded-[22px] bg-panel">
+                  {(["light", "dark"] as const).map((mode) => (
+                    <Image
+                      key={mode}
+                      src={`/shots/${f.shot}-${mode}.png`}
+                      alt={mode === "light" ? f.alt : ""}
+                      aria-hidden={mode === "dark" || undefined}
+                      width={800}
+                      height={1120}
+                      sizes="(min-width: 768px) 340px, 80vw"
+                      className={`block h-auto w-full ${mode === "light" ? "theme-light-only" : "theme-dark-only"}`}
+                    />
+                  ))}
+                </div>
+                <figcaption className="flex flex-col gap-1.5 px-1">
+                  <h3 className="font-display text-xl font-bold tracking-tight">{f.title}</h3>
+                  <p className="text-[16px] leading-relaxed text-fog">{f.body}</p>
+                </figcaption>
+              </figure>
+            </li>
           ))}
-        </dl>
+        </ul>
+        <Link
+          href="/feed"
+          className="rounded-(--radius-control) border border-line px-6 py-3 text-[15px] font-semibold text-fog transition hover:-translate-y-px hover:border-smoke hover:text-bone"
+        >
+          Browse the feed
+        </Link>
       </section>
 
       <section aria-labelledby="faq-title" className="mx-auto flex w-full max-w-2xl flex-col items-center gap-10">
