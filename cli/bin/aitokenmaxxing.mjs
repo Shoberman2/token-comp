@@ -13,7 +13,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { SOURCES } from "../lib/sources/index.mjs";
 
-const VERSION = "0.1.0";
+const VERSION = "0.1.1";
 const CLIENT = `aitokenmaxxing/${VERSION}`;
 const SITE = (process.env.AITOKENMAXXING_URL || "https://www.aitokenmaxxing.co").replace(/\/+$/, "");
 const PRICES_URL = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json";
