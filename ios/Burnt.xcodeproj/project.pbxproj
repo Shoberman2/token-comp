@@ -33,12 +33,14 @@
 		D429DF8BA8E9C628FBC2C2EB /* Geist-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B0340169A0798E5DF49F5FB1 /* Geist-Medium.ttf */; };
 		D8DC6CD73DA82DA6FF3BE497 /* Geist-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = CF4E355838D27F15FB247EA7 /* Geist-Regular.ttf */; };
 		DAE710C424EE7D58DD32B559 /* BurntApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E5B04906036B63E8084D26F /* BurntApp.swift */; };
+		DB456E68772528A218D1754C /* Logos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1823AA18C9C67EA2A6889E22 /* Logos.swift */; };
 		EF8B9BF9889FF37553482213 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 370FF716A488207FC161E34F /* RootView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		0050648D14F9875C2D7C989B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		134D823361270A08A593FE4F /* Burnt.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Burnt.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		1823AA18C9C67EA2A6889E22 /* Logos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logos.swift; sourceTree = "<group>"; };
 		18BBCEC8566D5EB0B516FDC5 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		210CD7264B44568509FC3AED /* PostView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostView.swift; sourceTree = "<group>"; };
 		24BBE59CCBF68E0E8235023D /* Geist-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Geist-Bold.ttf"; sourceTree = "<group>"; };
@@ -98,6 +100,7 @@
 				2ECCEDF2FAE63105B129B5F8 /* FeedView.swift */,
 				0050648D14F9875C2D7C989B /* Info.plist */,
 				E0AB2C3C4FF6C126513ABE6E /* LeaderboardView.swift */,
+				1823AA18C9C67EA2A6889E22 /* Logos.swift */,
 				6BBD28E25078BA3D0FAF3E3B /* Models.swift */,
 				210CD7264B44568509FC3AED /* PostView.swift */,
 				900D7109600BC8245D21AB09 /* PrivacyInfo.xcprivacy */,
@@ -217,6 +220,7 @@
 				09CB0404668E7B550A0FD199 /* Components.swift in Sources */,
 				AF37E191DC4DA20C30DD7C61 /* FeedView.swift in Sources */,
 				5EEC45143134CF465CD2B73D /* LeaderboardView.swift in Sources */,
+				DB456E68772528A218D1754C /* Logos.swift in Sources */,
 				8FC35AD40C47D13AB33492CA /* Models.swift in Sources */,
 				182D05827ED170D05266CA04 /* PostView.swift in Sources */,
 				EF8B9BF9889FF37553482213 /* RootView.swift in Sources */,
