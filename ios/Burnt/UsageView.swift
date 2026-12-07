@@ -114,7 +114,7 @@ struct UsageView: View {
                         rangePicker
                         totals
                         if !summary.tools.isEmpty { toolsCard }
-                        if !summary.models.isEmpty { modelsCard }
+                        if !summary.models.isEmpty { modelsCard.id("models") }
                         DailyTrendCard(trends: trends, highlightFrom: range.span.map { DayKey.back($0 - 1) })
                             .id("daily")
                         if trends.weekly.count >= 2 { WeeklyTrendCard(weeks: trends.weekly).id("weekly") }
@@ -129,7 +129,7 @@ struct UsageView: View {
             }
             .refreshable { await model.loadUsage() }
             #if DEBUG
-            // Screenshots: BURNT_SCROLL=daily|weekly|activity|insights scrolls to that section.
+            // Screenshots: BURNT_SCROLL=models|daily|weekly|activity|insights scrolls to that section.
             .task(id: model.usageLoaded) {
                 guard let target = ProcessInfo.processInfo.environment["BURNT_SCROLL"], model.usageLoaded else { return }
                 try? await Task.sleep(nanoseconds: 600_000_000)
@@ -230,24 +230,27 @@ struct UsageView: View {
         return VStack(alignment: .leading, spacing: 16) {
             Text("By Tool").font(.display(17, .bold)).foregroundStyle(Palette.bone)
             ForEach(s.tools, id: \.name) { tool in
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text(tool.name).font(.geist(16, .semibold)).foregroundStyle(Palette.bone)
-                        Spacer()
-                        Text(compact(tool.tokens)).font(.geist(16, .semibold)).monospacedDigit()
-                            .foregroundStyle(Palette.bone)
-                        Text(share(tool.tokens, of: s.tokens)).font(.geist(14)).monospacedDigit()
-                            .foregroundStyle(Palette.dim)
-                            .frame(width: 44, alignment: .trailing)
-                    }
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Palette.panel2)
-                            Capsule().fill(Palette.bone)
-                                .frame(width: max(6, geo.size.width * CGFloat(tool.tokens) / CGFloat(top)))
+                HStack(spacing: 12) {
+                    LogoTile(asset: Logos.tool(tool.name), name: tool.name, size: 34)
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(tool.name).font(.geist(16, .semibold)).foregroundStyle(Palette.bone)
+                            Spacer()
+                            Text(compact(tool.tokens)).font(.geist(16, .semibold)).monospacedDigit()
+                                .foregroundStyle(Palette.bone)
+                            Text(share(tool.tokens, of: s.tokens)).font(.geist(14)).monospacedDigit()
+                                .foregroundStyle(Palette.dim)
+                                .frame(width: 44, alignment: .trailing)
                         }
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Palette.panel2)
+                                Capsule().fill(Palette.bone)
+                                    .frame(width: max(6, geo.size.width * CGFloat(tool.tokens) / CGFloat(top)))
+                            }
+                        }
+                        .frame(height: 8)
                     }
-                    .frame(height: 8)
                 }
             }
         }
@@ -260,14 +263,17 @@ struct UsageView: View {
         return VStack(alignment: .leading, spacing: 14) {
             Text("By Model").font(.display(17, .bold)).foregroundStyle(Palette.bone)
             ForEach(s.models.prefix(6), id: \.name) { m in
-                HStack {
-                    Text(m.name).font(.geist(16)).foregroundStyle(Palette.bone).lineLimit(1)
-                    Spacer()
+                HStack(spacing: 12) {
+                    LogoTile(asset: Logos.model(m.name), name: m.name, size: 34)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(m.name).font(.geist(16)).foregroundStyle(Palette.bone).lineLimit(1)
+                        if let cost = m.cost, cost > 0 {
+                            Text(usd(cost)).font(.geist(14)).monospacedDigit().foregroundStyle(Palette.dim)
+                        }
+                    }
+                    Spacer(minLength: 8)
                     Text(compact(m.tokens)).font(.geist(16, .semibold)).monospacedDigit()
                         .foregroundStyle(Palette.bone)
-                    Text((m.cost ?? 0) > 0 ? usd(m.cost ?? 0) : "")
-                        .font(.geist(14)).monospacedDigit().foregroundStyle(Palette.dim)
-                        .frame(width: 70, alignment: .trailing)
                 }
             }
         }
@@ -298,7 +304,7 @@ struct UsageView: View {
             TokenMark(size: 64)
             VStack(spacing: 8) {
                 Text("Track Your Tokens").font(.display(26, .bold)).foregroundStyle(Palette.bone)
-                Text("Run this once on your computer. It reads Claude Code, Codex, Gemini CLI, OpenCode, Copilot and 11 more AI coding tools, and your daily usage shows up here.")
+                Text("Run this once on your computer. It reads Claude Code, Codex, Gemini CLI, OpenCode, Copilot and 20 more AI coding tools, and your daily usage shows up here.")
                     .font(.geist(16)).foregroundStyle(Palette.fog)
                     .multilineTextAlignment(.center)
             }
