@@ -10,7 +10,7 @@ import { ToolMarquee } from "@/components/ToolMarquee";
 import { faqJsonLd } from "@/lib/faq";
 import { compact } from "@/lib/format";
 import { weekSnapshot } from "@/lib/insights";
-import { SITE_URL } from "@/lib/site";
+import { COMPANY, COMPANY_LEGAL, COMPANY_URL, SITE_URL } from "@/lib/site";
 import { TOOLS } from "@/lib/tools";
 
 export const metadata = {
@@ -59,6 +59,7 @@ export default async function Home() {
             description: `Track and compare AI coding token usage from ${TOOLS.length} tools, including Claude Code, Codex and Gemini CLI.`,
             offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
             installUrl: "https://www.npmjs.com/package/aitokenmaxxing",
+            publisher: { "@type": "Organization", name: COMPANY_LEGAL, url: COMPANY_URL },
           },
         ]}
       />
@@ -66,6 +67,14 @@ export default async function Home() {
       <div className="flex flex-col items-center gap-8">
         <HomeHero />
         <ProductHuntBadge />
+        <a
+          href={COMPANY_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="-mt-3 text-[15px] text-fog transition hover:text-bone"
+        >
+          Built by <span className="font-semibold text-bone">{COMPANY}</span>
+        </a>
         <div className="bleed flex flex-col items-center gap-3">
           <ToolMarquee />
           <Link href="/tools" className="text-[15px] font-semibold text-fog underline underline-offset-4 transition hover:text-bone">
