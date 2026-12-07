@@ -1,6 +1,6 @@
 # aitokenmaxxing
 
-See how many tokens you burn across your AI coding tools, with stats only your logs know. Post your real daily totals to [AI Token Maxxing](https://www.aitokenmaxxing.co) if you want to.
+See how many tokens you burn across your AI coding tools, with stats only your logs know. Post your real daily totals to [aitokenmaxxing](https://www.aitokenmaxxing.co) if you want to.
 
 ```sh
 npx aitokenmaxxing          # your usage and stats; nothing leaves your computer
@@ -51,7 +51,7 @@ Claude Code deletes logs older than 30 days unless `cleanupPeriodDays` is raised
 
 ## Sync
 
-`npx aitokenmaxxing sync` connects this computer to your AI Token Maxxing account the first time: it opens a browser page where you approve it. Each synced day becomes one post on your profile, updated every time you sync.
+`npx aitokenmaxxing sync` connects this computer to your aitokenmaxxing account the first time: it opens a browser page where you approve it. Each synced day becomes one post on your profile, updated every time you sync.
 
 It sends, for each day: total tokens per tool, the top models with their tokens and estimated cost, the cache share, the number of sessions and the time of the last activity. It never sends prompts, code, file names or project names.
 

@@ -42,7 +42,7 @@ export function Logo({ size = 24 }: { size?: number }) {
         className="font-display font-bold tracking-tight text-bone"
         style={{ fontSize: size * 0.92 }}
       >
-        Burnt
+        aitokenmaxxing
       </span>
     </span>
   );

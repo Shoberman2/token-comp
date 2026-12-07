@@ -10,7 +10,7 @@ export function HomeHero() {
       </h1>
       <p className="max-w-md text-[15px] leading-relaxed text-fog">
         Run <code className="font-mono text-bone">npx aitokenmaxxing sync</code> and your daily usage from Claude
-        Code, Codex, Gemini CLI and 13 more tools shows up in Burnt. Keep your streak, follow friends, and see who
+        Code, Codex, Gemini CLI and 13 more tools shows up on aitokenmaxxing. Keep your streak, follow friends, and see who
         burns the most.
       </p>
       <div className="flex items-center gap-3">

@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Burnt — AI Token Tracker",
-    short_name: "Burnt",
+    name: "aitokenmaxxing — AI Token Tracker",
+    short_name: "aitokenmaxxing",
     description: "Post AI token usage, keep a streak, and climb the leaderboard.",
     start_url: "/",
     display: "standalone",

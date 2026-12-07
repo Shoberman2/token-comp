@@ -3,7 +3,7 @@ import { StatsStrip } from "@/components/StatsStrip";
 import { PageHeader } from "@/components/PageHeader";
 
 export const metadata = {
-  title: "Leaderboard — Burnt",
+  title: "Leaderboard — aitokenmaxxing",
 };
 
 export default function LeaderboardPage() {

@@ -223,7 +223,7 @@ final class AppModel {
     private func friendly(_ error: Error) -> String {
         if (error as? URLError)?.code == .cannotConnectToHost
             || (error as? URLError)?.code == .cannotFindHost {
-            return "Can’t reach Burnt right now. Check your connection and try again."
+            return "Can’t reach aitokenmaxxing right now. Check your connection and try again."
         }
         return error.localizedDescription
     }

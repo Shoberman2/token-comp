@@ -391,7 +391,7 @@ function printReport({ stats: s, limits, prices, read }) {
   const costCell = (t) => (prices ? (t.unpriced && !t.cost ? "n/a" : usd(t.cost)) : "n/a");
 
   out();
-  out(`${fire(bold("AI Token Maxxing"))}  ${dim(`your usage on this computer · ${read.reduce((a, r) => a + r.files, 0).toLocaleString("en-US")} logs from ${read.length} tool${read.length === 1 ? "" : "s"}`)}`);
+  out(`${fire(bold("aitokenmaxxing"))}  ${dim(`your usage on this computer · ${read.reduce((a, r) => a + r.files, 0).toLocaleString("en-US")} logs from ${read.length} tool${read.length === 1 ? "" : "s"}`)}`);
   out();
   const rows = [
     ["Today", s.today.totals],
@@ -579,7 +579,7 @@ async function login({ code = false } = {}) {
       server.listen(0, "127.0.0.1", () => {
         const { port } = server.address();
         const url = `${SITE}/connect?port=${port}&state=${state}&challenge=${challenge}&name=${encodeURIComponent(name)}`;
-        err(`Opening your browser to connect this computer to AI Token Maxxing.`);
+        err(`Opening your browser to connect this computer to aitokenmaxxing.`);
         err(dim(`If it doesn't open, visit:\n  ${url}`));
         err(dim(`On a server without a browser? Run: npx aitokenmaxxing login --code`));
         openBrowser(url);
@@ -612,7 +612,7 @@ async function logout({ force = false } = {}) {
   const res = await api("DELETE", "/api/sync", config.token).catch((e) => ({ ok: false, status: 0, data: { error: e.message } }));
   if (!res.ok && !force) {
     throw new Error(
-      `Could not reach AI Token Maxxing to disconnect (${res.data?.error || `HTTP ${res.status}`}). This computer is still connected. ` +
+      `Could not reach aitokenmaxxing to disconnect (${res.data?.error || `HTTP ${res.status}`}). This computer is still connected. ` +
         "Try again, or run `npx aitokenmaxxing logout --force` to forget it here only."
     );
   }

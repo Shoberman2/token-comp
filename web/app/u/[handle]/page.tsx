@@ -9,11 +9,11 @@ export async function generateMetadata({
   const { handle } = await params;
   try {
     const data = await profile(handle);
-    const title = `${data.displayName} (@${data.handle}) — Burnt`;
+    const title = `${data.displayName} (@${data.handle}) — aitokenmaxxing`;
     const description = data.bio || `${data.displayName} has burned ${data.totalTokens.toLocaleString()} AI tokens.`;
     return { title, description, openGraph: { title, description, type: "profile" } };
   } catch {
-    return { title: `@${handle} — Burnt` };
+    return { title: `@${handle} — aitokenmaxxing` };
   }
 }
 

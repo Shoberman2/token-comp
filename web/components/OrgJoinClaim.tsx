@@ -45,7 +45,7 @@ export function OrgJoinClaim({ code }: { code: string }) {
       <div>
         <h1 className="font-display text-xl font-bold">Join an organization</h1>
         <p className="mt-1 text-sm text-fog">
-          You&apos;ve been invited to an organization on Burnt.
+          You&apos;ve been invited to an organization on aitokenmaxxing.
         </p>
       </div>
 

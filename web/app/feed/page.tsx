@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { ProductHuntBadge } from "@/components/ProductHuntBadge";
 
 export const metadata = {
-  title: "Feed — Burnt",
+  title: "Feed — aitokenmaxxing",
   description: "See daily AI token usage from the people you follow.",
 };
 

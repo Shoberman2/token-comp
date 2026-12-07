@@ -1,7 +1,7 @@
 import { ProfileEditor } from "@/components/ProfileEditor";
 
 export const metadata = {
-  title: "Profile — Burnt",
+  title: "Profile — aitokenmaxxing",
 };
 
 export default function ProfilePage() {

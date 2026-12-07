@@ -1,4 +1,4 @@
-# Burnt App Store screenshots
+# aitokenmaxxing App Store screenshots
 
 The `screenshots/6.9-inch` set is captured from the shipping SwiftUI interface on an iPhone 16 Pro Max simulator at the native 1320×2868 App Store size.
 

@@ -15,9 +15,9 @@ type BurnPageProps = {
 export async function generateMetadata({ params }: BurnPageProps): Promise<Metadata> {
   const { id } = await params;
   const burn = await getBurn(id);
-  if (!burn) return { title: "Burn not found — Burnt" };
+  if (!burn) return { title: "Burn not found — aitokenmaxxing" };
 
-  const title = `${burn.displayName}'s daily burn — Burnt`;
+  const title = `${burn.displayName}'s daily burn — aitokenmaxxing`;
   const description = `@${burn.handle} burned ${compact(burn.tokens)} AI tokens today${burn.model ? ` with ${burn.model}` : ""}.`;
   return {
     title,
