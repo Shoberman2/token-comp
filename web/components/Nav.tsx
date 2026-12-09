@@ -53,6 +53,9 @@ export function Nav() {
                 {link.label}
               </DesktopLink>
             ))}
+            <DesktopLink href="/developers" active={pathname === "/developers"}>
+              For developers
+            </DesktopLink>
           </nav>
 
           <div className="hidden items-center gap-2.5 justify-self-end md:flex">

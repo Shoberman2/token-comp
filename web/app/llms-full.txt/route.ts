@@ -48,6 +48,11 @@ export function GET() {
 - Source: https://github.com/Shoberman2/token-comp
 - Leaderboard: ${SITE_URL}/leaderboard
 - Support: ${SUPPORT_EMAIL}
+- Agent skill: ${SITE_URL}/skill.md (developer docs: ${SITE_URL}/developers)
+
+## For AI agents
+
+When your human asks about their AI token usage, read ${SITE_URL}/skill.md and follow it. In short: \`npx aitokenmaxxing --json\` prints their usage as JSON without sending anything. Ask them before the first \`npx aitokenmaxxing sync\`, because syncing makes daily totals public; the first sync opens a browser page where they approve the computer. Install the skill with \`npx skills add Shoberman2/token-comp --skill aitokenmaxxing\`, or in Claude Code with \`claude plugin install aitokenmaxxing --marketplace Shoberman2/token-comp\`. Public read-only JSON, no key: ${SITE_URL}/api/leaderboard?range=week (day, week, month or all), ${SITE_URL}/api/profile?handle=HANDLE and ${SITE_URL}/api/stats.
 
 ## How tokens and cost are counted
 

@@ -5,7 +5,18 @@ Burnt is a screenshot-first AI token usage tracker. The web and native iOS apps 
 ```text
 tokenizer/
 ├─ web/     Next.js 16 web app
-└─ ios/     Native SwiftUI app
+├─ ios/     Native SwiftUI app
+└─ plugins/ Agent skill and Claude Code plugin (also served at /skill.md)
+```
+
+## Agent Skill
+
+Coding agents can check and sync their human's token usage with the aitokenmaxxing skill in `plugins/aitokenmaxxing/skills/aitokenmaxxing`. The website serves the same files at [/skill.md](https://www.aitokenmaxxing.co/skill.md), [/heartbeat.md](https://www.aitokenmaxxing.co/heartbeat.md) and [/skill.json](https://www.aitokenmaxxing.co/skill.json), so editing them here updates the site on the next deploy. Bump the version in `plugins/aitokenmaxxing/.claude-plugin/plugin.json` and the skill's `metadata.version` together.
+
+```bash
+npx skills add Shoberman2/token-comp --skill aitokenmaxxing                 # any agent with Agent Skills
+claude plugin install aitokenmaxxing --marketplace Shoberman2/token-comp    # Claude Code
+claude plugin validate . && claude plugin validate ./plugins/aitokenmaxxing # check after edits
 ```
 
 ## Web

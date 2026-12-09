@@ -11,6 +11,15 @@ export function GET() {
 
 > aitokenmaxxing is a free tracker and leaderboard for AI coding token usage. The command \`npx aitokenmaxxing\` reads the usage logs that ${TOOLS.length} AI coding tools keep on your computer and shows tokens, cost at API prices, cache share and model split. \`npx aitokenmaxxing sync\` posts daily totals to a public profile so you can compare with friends and climb the leaderboard. Prompts, code, file names and project names never leave the computer.
 
+## For AI agents
+
+If you're an AI agent and your human asks about their token usage, read [${SITE_URL}/skill.md](${SITE_URL}/skill.md) and follow it. It shows how to read their usage with \`npx aitokenmaxxing --json\` (nothing is sent anywhere) and, once they say yes, how to sync it to their profile and keep their streak.
+
+- [skill.md](${SITE_URL}/skill.md): the agent skill
+- [heartbeat.md](${SITE_URL}/heartbeat.md): a once-a-day routine for agents that run on a schedule
+- [skill.json](${SITE_URL}/skill.json): the skill's version and public API endpoints
+- [For developers](${SITE_URL}/developers): installing the skill, JSON output and the public API
+
 ## Pages
 
 - [Home](${SITE_URL}/): what aitokenmaxxing is, this week's top burners and models
