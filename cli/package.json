@@ -1,6 +1,6 @@
 {
   "name": "aitokenmaxxing",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "See how many tokens you burn across your AI coding tools (Claude Code, Codex, Gemini CLI, Grok Build, OpenCode and more), with stats only your logs know. Optionally sync your daily totals to aitokenmaxxing.co.",
   "type": "module",
   "bin": {
@@ -32,5 +32,6 @@
     "token-usage"
   ],
   "homepage": "https://www.aitokenmaxxing.co",
+  "mcpName": "io.github.Shoberman2/aitokenmaxxing",
   "license": "MIT"
 }

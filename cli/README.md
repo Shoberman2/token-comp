@@ -7,6 +7,21 @@ npx aitokenmaxxing          # your usage and stats; nothing leaves your computer
 npx aitokenmaxxing sync     # post your last 7 days to your profile
 ```
 
+## For AI Agents
+
+Coding agents can read [aitokenmaxxing.co/skill.md](https://www.aitokenmaxxing.co/skill.md) and follow it. Everything has a form an agent can drive:
+
+- `npx aitokenmaxxing --json` prints your usage as JSON. Nothing is sent.
+- `npx aitokenmaxxing login --start` prints a link and exits. You approve it in your browser, and the page shows a code. The agent finishes with `npx aitokenmaxxing login --finish <code>`, so nothing waits in between.
+- `npx aitokenmaxxing sync --json` says what was posted.
+- `npx aitokenmaxxing mcp` runs it as an MCP server with five tools: `get_token_usage`, `get_leaderboard`, `connect_start`, `connect_finish` and `sync_token_usage`.
+
+```sh
+claude mcp add aitokenmaxxing -- npx -y aitokenmaxxing mcp
+```
+
+Any other MCP client: `{"command": "npx", "args": ["-y", "aitokenmaxxing", "mcp"]}`.
+
 ## What it shows
 
 - Tokens and cost at standard API prices for today, the last 7 and 30 days, and all time
