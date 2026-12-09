@@ -49,7 +49,7 @@ export function ProfileView({ handle, insights }: { handle?: string; insights?: 
   if (!target) {
     return (
       <div className="glass rounded-card p-5">
-        <Link href="/login?next=/profile" className="font-semibold text-bone underline underline-offset-4">
+        <Link href="/login?mode=sign-in&next=/profile" className="font-semibold text-bone underline underline-offset-4">
           Sign in to view your profile
         </Link>
       </div>
