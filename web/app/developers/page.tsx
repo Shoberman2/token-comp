@@ -93,7 +93,7 @@ export default function DevelopersPage() {
       <section className="flex flex-col gap-4">
         <h2 className={h2}>Tell Your Agent</h2>
         <p className={body}>Paste this into Claude Code, Codex, OpenClaw or any agent that can run commands:</p>
-        <CopyCommand command={PROMPT} wrap />
+        <CopyCommand command={PROMPT} prompt />
       </section>
 
       <section className="flex flex-col gap-4">
@@ -102,9 +102,9 @@ export default function DevelopersPage() {
           Install it once and your agent knows what to do whenever you ask about your tokens. It works with any agent
           that supports Agent Skills:
         </p>
-        <CopyCommand command="npx skills add Shoberman2/token-comp --skill aitokenmaxxing" />
+        <CopyCommand command="npx skills add Shoberman2/token-comp --skill aitokenmaxxing" wrap />
         <p className={body}>Or add it to Claude Code as a plugin:</p>
-        <CopyCommand command="claude plugin install aitokenmaxxing --marketplace Shoberman2/token-comp" />
+        <CopyCommand command="claude plugin install aitokenmaxxing --marketplace Shoberman2/token-comp" wrap />
       </section>
 
       <section className="flex flex-col gap-4">

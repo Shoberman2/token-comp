@@ -7,12 +7,16 @@ export function CopyCommand({
   command = "npx aitokenmaxxing sync",
   onPanel = false,
   wrap = false,
+  prompt = false,
 }: {
   command?: string;
   onPanel?: boolean;
-  /** For a sentence to paste into an agent: shown in full across lines, with no "$" prompt. */
+  /** Show a long command in full, across lines, instead of cutting it off. */
   wrap?: boolean;
+  /** A sentence to paste into an agent rather than a command: shown in full, with no "$". */
+  prompt?: boolean;
 }) {
+  const full = wrap || prompt;
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -28,15 +32,15 @@ export function CopyCommand({
   return (
     <div
       className={`flex w-full items-center gap-2 rounded-(--radius-control) py-1.5 pl-4 pr-1.5 ${
-        wrap ? "max-w-xl" : "max-w-md"
+        full ? "max-w-xl" : "max-w-md"
       } ${onPanel ? "lit bg-panel" : "bg-panel-2"}`}
     >
       <code
         className={`min-w-0 flex-1 select-all text-left font-mono text-[14px] text-bone sm:text-[15px] ${
-          wrap ? "whitespace-normal break-words py-1.5" : "truncate"
+          full ? "whitespace-normal break-words py-1.5" : "truncate"
         }`}
       >
-        {wrap ? null : <span className="select-none text-dim max-sm:hidden">$ </span>}
+        {prompt ? null : <span className="select-none text-dim max-sm:hidden">$ </span>}
         {command}
       </code>
       <button
