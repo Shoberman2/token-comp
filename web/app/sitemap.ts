@@ -23,6 +23,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "monthly" as const,
       priority: 0.8,
     })),
+    { url: `${SITE_URL}/developers`, lastModified: CONTENT_UPDATED, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/tools`, lastModified: CONTENT_UPDATED, changeFrequency: "monthly", priority: 0.8 },
     ...TOOLS.map((t) => ({
       url: `${SITE_URL}/tools/${t.slug}`,
