@@ -27,7 +27,7 @@ export function skillManifest() {
     },
     install: {
       skills: "npx skills add Shoberman2/token-comp --skill aitokenmaxxing",
-      claudeCode: "/plugin install aitokenmaxxing --marketplace Shoberman2/token-comp",
+      claudeCode: "claude plugin install aitokenmaxxing --marketplace Shoberman2/token-comp",
     },
     api: {
       leaderboard: `${SITE_URL}/api/leaderboard?range=week`,

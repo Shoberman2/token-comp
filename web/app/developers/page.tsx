@@ -8,7 +8,7 @@ import { TOOLS } from "@/lib/tools";
 
 export const metadata = pageMeta({
   title: "For Developers: Agent Skill, JSON And Public API",
-  socialTitle: "For Developers",
+  socialTitle: "Let Your Agent Count Your Tokens · aitokenmaxxing",
   description:
     "Let Claude Code, Codex or any coding agent track your AI token usage: one line to paste, an Agent Skill to install, JSON output and a public leaderboard API.",
   path: "/developers",
