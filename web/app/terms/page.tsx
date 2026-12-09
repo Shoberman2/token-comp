@@ -2,7 +2,12 @@ import Link from "next/link";
 import { PolicyPage } from "@/components/PolicyPage";
 import { COMPANY_LEGAL, SUPPORT_EMAIL } from "@/lib/site";
 
-export const metadata = { title: "Terms of Use" };
+import { pageMeta } from "@/lib/seo";
+export const metadata = pageMeta({
+  title: "Terms of Use",
+  description: "The terms for using aitokenmaxxing on the web and on iPhone.",
+  path: "/terms",
+});
 
 export default function TermsPage() {
   return (

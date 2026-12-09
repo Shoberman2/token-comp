@@ -1,4 +1,5 @@
 import { FAQ } from "@/lib/faq";
+import { GUIDES } from "@/lib/guides";
 import { SITE_URL } from "@/lib/site";
 import { TOOLS } from "@/lib/tools";
 
@@ -17,8 +18,14 @@ export function GET() {
 - [Supported tools](${SITE_URL}/tools): every AI coding tool the command reads
 - [Leaderboard](${SITE_URL}/leaderboard): who burned the most tokens today, this week, this month and all time
 - [Feed](${SITE_URL}/feed): daily burns from people you follow
+- [Guides](${SITE_URL}/guides): answers about AI coding token usage
+- [Full text](${SITE_URL}/llms-full.txt): every guide, tool page and answer on this site in one file
 - [npm package](https://www.npmjs.com/package/aitokenmaxxing): the command line tool
 - [Source code](https://github.com/Shoberman2/token-comp): web app, iPhone app and CLI
+
+## Guides
+
+${GUIDES.map((g) => `- [${g.title}](${SITE_URL}/guides/${g.slug}): ${g.description}`).join("\n")}
 
 ## Supported tools
 

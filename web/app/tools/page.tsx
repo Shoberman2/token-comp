@@ -1,16 +1,36 @@
 import Link from "next/link";
 import { ToolTile } from "@/components/ToolLogo";
+import { JsonLd } from "@/components/JsonLd";
+import { breadcrumbJsonLd, pageMeta } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site";
 import { TOOLS } from "@/lib/tools";
 
-export const metadata = {
+export const metadata = pageMeta({
   title: "Supported AI Coding Tools",
   description: `aitokenmaxxing tracks token usage from ${TOOLS.length} AI coding tools: ${TOOLS.map((t) => t.name).join(", ")}.`,
-  alternates: { canonical: "/tools" },
-};
+  path: "/tools",
+});
 
 export default function ToolsPage() {
   return (
     <div className="flex flex-col gap-12">
+      <JsonLd
+        data={[
+          {
+            "@context": "https://schema.org",
+            "@type": "ItemList",
+            name: "AI coding tools aitokenmaxxing tracks",
+            numberOfItems: TOOLS.length,
+            itemListElement: TOOLS.map((t, i) => ({
+              "@type": "ListItem",
+              position: i + 1,
+              name: t.name,
+              url: `${SITE_URL}/tools/${t.slug}`,
+            })),
+          },
+          breadcrumbJsonLd([{ name: "Supported tools", path: "/tools" }]),
+        ]}
+      />
       <header className="rise flex flex-col gap-4 pt-4">
         <h1 className="font-display text-[40px] font-bold leading-[1.02] tracking-[-0.035em] md:text-[56px]">
           {TOOLS.length} AI Coding Tools, One Command
