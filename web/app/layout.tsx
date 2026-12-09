@@ -7,6 +7,7 @@ import { TokenMark } from "@/components/Logo";
 import { Analytics } from "@vercel/analytics/next";
 import { JsonLd } from "@/components/JsonLd";
 import { COMPANY_LEGAL, COMPANY_URL, SITE_URL } from "@/lib/site";
+import { siteJsonLd } from "@/lib/seo";
 import { TOOLS } from "@/lib/tools";
 
 // One font everywhere: Geist for headlines and text, Geist Mono for commands and numbers in code.
@@ -40,6 +41,7 @@ export const metadata: Metadata = {
     "Gemini CLI usage",
     "AI coding leaderboard",
     "token usage stats",
+    "tokenmaxxing",
   ],
   openGraph: {
     title: "aitokenmaxxing",
@@ -83,6 +85,8 @@ const FOOTER: { title: string; links: { label: string; href: string }[] }[] = [
   {
     title: "Resources",
     links: [
+      { label: "Guides", href: "/guides" },
+      { label: "What is tokenmaxxing?", href: "/guides/what-is-tokenmaxxing" },
       { label: "Support", href: "/support" },
       { label: "npm package", href: "https://www.npmjs.com/package/aitokenmaxxing" },
       { label: "Product Hunt", href: "https://www.producthunt.com/products/burnt-2" },
@@ -110,25 +114,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeInit }} />
       </head>
       <body className="flex min-h-dvh flex-col">
-        <JsonLd
-          data={[
-            {
-              "@context": "https://schema.org",
-              "@type": "Organization",
-              name: "aitokenmaxxing",
-              url: SITE_URL,
-              logo: `${SITE_URL}/apple-icon.png`,
-              sameAs: ["https://www.npmjs.com/package/aitokenmaxxing", "https://github.com/Shoberman2/token-comp"],
-            },
-            {
-              "@context": "https://schema.org",
-              "@type": "WebSite",
-              name: "aitokenmaxxing",
-              url: SITE_URL,
-              description,
-            },
-          ]}
-        />
+        <JsonLd data={siteJsonLd(description)} />
         <div className="aurora" />
         <div className="grain" />
         <Nav />

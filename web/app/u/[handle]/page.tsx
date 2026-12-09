@@ -1,9 +1,12 @@
+import { JsonLd } from "@/components/JsonLd";
 import { ProfileView } from "@/components/ProfileView";
 import { UsageInsights } from "@/components/UsageInsights";
 import { compact } from "@/lib/format";
 import { userInsights } from "@/lib/insights";
 import { getCurrentSupabaseUser } from "@/lib/supabase/server";
 import { profile } from "@/lib/store";
+import { pageMeta } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site";
 
 export async function generateMetadata({
   params,
@@ -13,18 +16,13 @@ export async function generateMetadata({
   const { handle } = await params;
   try {
     const data = await profile(handle);
-    const title = `${data.displayName} (@${data.handle}) AI token usage · aitokenmaxxing`;
+    const title = `${data.displayName} (@${data.handle}) AI token usage`;
     const description =
       data.bio ||
       `${data.displayName} has burned ${compact(data.totalTokens)} AI tokens on aitokenmaxxing. See their streak, favorite models and tools.`;
-    return {
-      title,
-      description,
-      alternates: { canonical: `/u/${data.handle}` },
-      openGraph: { title, description, type: "profile" },
-    };
+    return pageMeta({ title, description, path: `/u/${data.handle}`, type: "profile" });
   } catch {
-    return { title: `@${handle} · aitokenmaxxing` };
+    return { title: `@${handle}` };
   }
 }
 
@@ -40,14 +38,38 @@ export default async function UserProfilePage({
   ]);
   const insights = data?.id ? await userInsights(data.id) : null;
 
+  const url = data?.id ? `${SITE_URL}/u/${data.handle}` : null;
+
   return (
-    <ProfileView
-      handle={handle}
-      insights={
-        data ? (
-          <UsageInsights insights={insights} name={data.displayName} isSelf={Boolean(viewer && viewer.id === data.id)} />
-        ) : null
-      }
-    />
+    <>
+      {data && url ? (
+        <JsonLd
+          data={{
+            "@context": "https://schema.org",
+            "@type": "ProfilePage",
+            url,
+            mainEntity: {
+              "@type": "Person",
+              "@id": `${url}#person`,
+              name: data.displayName,
+              alternateName: `@${data.handle}`,
+              identifier: data.handle,
+              url,
+              ...(data.avatarUrl ? { image: data.avatarUrl } : {}),
+              ...(data.bio ? { description: data.bio } : {}),
+              ...(data.website?.startsWith("https://") ? { sameAs: [data.website] } : {}),
+            },
+          }}
+        />
+      ) : null}
+      <ProfileView
+        handle={handle}
+        insights={
+          data ? (
+            <UsageInsights insights={insights} name={data.displayName} isSelf={Boolean(viewer && viewer.id === data.id)} />
+          ) : null
+        }
+      />
+    </>
   );
 }

@@ -1,7 +1,12 @@
 import { PolicyPage } from "@/components/PolicyPage";
 import { COMPANY_LEGAL, SUPPORT_EMAIL } from "@/lib/site";
 
-export const metadata = { title: "Privacy Policy" };
+import { pageMeta } from "@/lib/seo";
+export const metadata = pageMeta({
+  title: "Privacy Policy",
+  description: "What aitokenmaxxing stores, what is public, what sync sends and how to delete your account.",
+  path: "/privacy",
+});
 
 export default function PrivacyPage() {
   return (

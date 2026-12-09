@@ -4,7 +4,7 @@ import { userInsights } from "@/lib/insights";
 import { getCurrentSupabaseUser } from "@/lib/supabase/server";
 
 export const metadata = {
-  title: "Your profile · aitokenmaxxing",
+  title: "Your profile",
   robots: { index: false },
 };
 

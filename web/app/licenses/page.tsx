@@ -2,11 +2,12 @@ import Link from "next/link";
 import { PolicyPage } from "@/components/PolicyPage";
 import { COMPANY_LEGAL, SUPPORT_EMAIL } from "@/lib/site";
 
-export const metadata = {
+import { pageMeta } from "@/lib/seo";
+export const metadata = pageMeta({
   title: "Licenses",
   description: "Trademark notice and the open source software aitokenmaxxing uses.",
-  alternates: { canonical: "/licenses" },
-};
+  path: "/licenses",
+});
 
 const MIT = `Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
