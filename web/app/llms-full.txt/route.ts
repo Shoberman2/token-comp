@@ -1,6 +1,6 @@
 import { FAQ } from "@/lib/faq";
 import { GUIDES, markdownText } from "@/lib/guides";
-import { COMPANY_LEGAL, SITE_URL, SUPPORT_EMAIL } from "@/lib/site";
+import { COMPANY, SITE_URL, SUPPORT_EMAIL } from "@/lib/site";
 import { TOOL_DETAILS } from "@/lib/tool-details";
 import { TOOLS } from "@/lib/tools";
 
@@ -36,7 +36,7 @@ export function GET() {
 
   const body = `# aitokenmaxxing
 
-> aitokenmaxxing is a free tracker and leaderboard for AI coding token usage, made by ${COMPANY_LEGAL}. The command \`npx aitokenmaxxing\` reads the usage logs that ${TOOLS.length} AI coding tools keep on your computer and shows tokens, cost at API prices, cache share and model split, without sending anything. \`npx aitokenmaxxing sync\` posts daily totals to a public profile at ${SITE_URL} so you can compare with friends, keep a streak and climb the leaderboard. Prompts, code, file names and project names never leave the computer.
+> aitokenmaxxing is a free tracker and leaderboard for AI coding token usage, made by ${COMPANY}. The command \`npx aitokenmaxxing\` reads the usage logs that ${TOOLS.length} AI coding tools keep on your computer and shows tokens, cost at API prices, cache share and model split, without sending anything. \`npx aitokenmaxxing sync\` posts daily totals to a public profile at ${SITE_URL} so you can compare with friends, keep a streak and climb the leaderboard. Prompts, code, file names and project names never leave the computer.
 
 ## Quick facts
 

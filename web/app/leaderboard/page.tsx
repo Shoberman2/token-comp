@@ -19,7 +19,8 @@ export default async function LeaderboardPage() {
   // The board itself loads in the browser. This week's summary is rendered on the server so
   // search engines and AI assistants, which mostly don't run scripts, can read who leads.
   const week = await weekSnapshot().catch(() => null);
-  const leaders = week?.leaders.slice(0, 10) ?? [];
+  // Name leaders only once a few people sync, as the home page does.
+  const leaders = week && week.people >= 3 ? week.leaders.slice(0, 10) : [];
   const top = leaders[0];
 
   return (
@@ -50,15 +51,21 @@ export default async function LeaderboardPage() {
       <p className="text-[16px] leading-relaxed text-fog">
         People ranked by the AI coding tokens they sync from Claude Code, Codex, Gemini CLI and {TOOLS.length - 3} more
         tools with <code className="font-mono text-bone">npx aitokenmaxxing sync</code>.
-        {week && top && week.totalTokens > 0 ? (
+        {week && week.totalTokens > 0 ? (
           <>
             {" "}
             In the last 7 days, {compact(week.totalTokens)} tokens were synced
-            {week.people >= 10 ? ` by ${week.people} people` : ""}, and{" "}
-            <Link href={`/u/${top.handle}`} className="text-bone underline underline-offset-4">
-              @{top.handle}
-            </Link>{" "}
-            leads with {compact(top.tokens)}.
+            {week.people >= 10 ? ` by ${week.people} people` : ""}
+            {top ? (
+              <>
+                , and{" "}
+                <Link href={`/u/${top.handle}`} className="text-bone underline underline-offset-4">
+                  @{top.handle}
+                </Link>{" "}
+                leads with {compact(top.tokens)}
+              </>
+            ) : null}
+            .
           </>
         ) : null}
       </p>
