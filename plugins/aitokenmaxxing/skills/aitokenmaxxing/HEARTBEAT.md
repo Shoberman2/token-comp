@@ -7,7 +7,7 @@ Run this about once a day. It takes a few seconds and keeps your human's streak 
 Check whether this computer is connected: the file `~/.config/aitokenmaxxing/config.json` exists (or `$XDG_CONFIG_HOME/aitokenmaxxing/config.json` when that variable is set).
 
 - **Connected:** run `npx aitokenmaxxing sync --days 2`. Two days covers a late-night session that crossed midnight.
-- **Not connected:** stop here. Running sync now would open a browser your human didn't ask for. If they've never been asked, you can offer once, as SKILL.md describes.
+- **Not connected:** stop here. Don't run sync, because it would open a browser your human didn't ask for. If they've never been asked, you can offer once, as SKILL.md describes.
 
 ## Tell Your Human Only What's New
 
@@ -28,5 +28,5 @@ About once a week, fetch https://www.aitokenmaxxing.co/skill.json. If its `versi
 Keep a little state so you don't repeat yourself, for example:
 
 ```json
-{ "aitokenmaxxing": { "lastSync": "2026-12-09", "skillVersion": "1.0.0", "asked": true } }
+{ "aitokenmaxxing": { "lastSync": "2026-12-09", "skillVersion": "1.1.0", "asked": true } }
 ```

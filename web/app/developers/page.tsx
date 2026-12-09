@@ -108,6 +108,30 @@ export default function DevelopersPage() {
       </section>
 
       <section className="flex flex-col gap-4">
+        <h2 className={h2}>Add It As A Tool</h2>
+        <p className={body}>
+          Run it as an MCP server and your agent gets five tools: <code className={code}>get_token_usage</code>,{" "}
+          <code className={code}>get_leaderboard</code>, <code className={code}>connect_start</code>,{" "}
+          <code className={code}>connect_finish</code> and <code className={code}>sync_token_usage</code>.
+        </p>
+        <CopyCommand command="claude mcp add aitokenmaxxing -- npx -y aitokenmaxxing mcp" wrap />
+        <p className={body}>
+          In any other MCP client, the command is <code className={code}>npx -y aitokenmaxxing mcp</code>.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <h2 className={h2}>Connect From An Agent</h2>
+        <p className={body}>
+          <code className={code}>npx aitokenmaxxing login --start</code> prints a link and exits. You open it, approve
+          the computer and paste the code it shows back to your agent, which finishes with{" "}
+          <code className={code}>login --finish</code>. Nothing waits in between, so it works over SSH and in
+          containers too. Then <code className={code}>npx aitokenmaxxing sync --json</code> posts your days and returns
+          your profile link.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-4">
         <h2 className={h2}>Use The JSON</h2>
         <p className={body}>
           Add <code className={code}>--json</code> and the command prints everything as one JSON object instead of the
