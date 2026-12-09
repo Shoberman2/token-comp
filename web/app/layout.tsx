@@ -72,7 +72,7 @@ const FOOTER: { title: string; links: { label: string; href: string }[] }[] = [
       { label: "Feed", href: "/feed" },
       { label: "Leaderboard", href: "/leaderboard" },
       { label: "Get started", href: "/start" },
-      { label: "Sign in", href: "/login" },
+      { label: "Sign in", href: "/login?mode=sign-in" },
     ],
   },
   {

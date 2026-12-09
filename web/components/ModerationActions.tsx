@@ -83,7 +83,7 @@ export function ModerationActions({
               <p className="text-fog">Need help? Email <a href={`mailto:${SUPPORT_EMAIL}`} className="text-bone underline">{SUPPORT_EMAIL}</a>.</p>
             </>
           ) : <p className="text-fog">You’ll stop seeing their profile and posts. You can unblock them in your profile settings.</p>}
-          {error && <p role="alert" className="text-fog">{error} {needsAuth && <Link href="/login" className="text-bone underline">Sign in</Link>}</p>}
+          {error && <p role="alert" className="text-fog">{error} {needsAuth && <Link href="/login?mode=sign-in" className="text-bone underline">Sign in</Link>}</p>}
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" disabled={busy} onClick={() => dialog.current?.close()} className="min-h-11 px-4 text-fog">Cancel</button>
             <button type="submit" disabled={busy || (action === "report" && !reason.trim())} className="min-h-11 rounded-(--radius-control) bg-bone px-4 font-semibold text-ink disabled:opacity-50">

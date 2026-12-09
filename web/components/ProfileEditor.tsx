@@ -157,7 +157,7 @@ export function ProfileEditor({ insights }: { insights?: React.ReactNode }) {
   async function signOut() {
     const supabase = createClient();
     await supabase.auth.signOut();
-    window.location.href = "/login";
+    window.location.href = "/login?mode=sign-in";
   }
 
   if (!configured) {

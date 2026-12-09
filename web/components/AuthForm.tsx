@@ -3,41 +3,66 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
+import { TokenMark } from "./Logo";
 import { createClient, isBrowserSupabaseConfigured } from "@/lib/supabase/client";
+
+export type AuthMode = "sign-up" | "sign-in" | "forgot";
 
 function cleanHandle(value: string) {
   return value.replace(/^@+/, "").replace(/[^a-zA-Z0-9_]/g, "").toLowerCase().slice(0, 24);
 }
 
+const COPY: Record<AuthMode, { title: string; sub: string; connectSub: string; submit: string }> = {
+  "sign-up": {
+    title: "Create Your Account",
+    sub: "Free. Sync your tokens and see where you rank.",
+    connectSub: "Then approve this computer to sync your tokens.",
+    submit: "Create account",
+  },
+  "sign-in": {
+    title: "Welcome Back",
+    sub: "Your feed, streak and friends are waiting.",
+    connectSub: "Then approve this computer to sync your tokens.",
+    submit: "Sign in",
+  },
+  forgot: {
+    title: "Reset Your Password",
+    sub: "We'll email you a link to choose a new one.",
+    connectSub: "We'll email you a link to choose a new one.",
+    submit: "Email reset link",
+  },
+};
+
+const field =
+  "h-[52px] w-full rounded-[16px] bg-panel-2 px-4 text-[16px] text-bone outline-none transition placeholder:text-dim focus-visible:ring-2 focus-visible:ring-[color:var(--ring)]";
+
+/**
+ * Sign up, sign in and password reset on one screen. GitHub comes first because almost everyone
+ * here has an account; email asks only for what a profile needs. Display name, company and the
+ * rest are set later in profile settings.
+ */
 export function AuthForm({
   joinCode,
   next = "/profile",
+  initialMode = "sign-up",
   initialError,
 }: {
   joinCode?: string;
   next?: string;
+  initialMode?: AuthMode;
   initialError?: string;
 }) {
-  const [mode, setMode] = useState<"sign-up" | "sign-in" | "forgot">("sign-up");
+  const [mode, setMode] = useState<AuthMode>(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [handle, setHandle] = useState("");
-  const [displayName, setDisplayName] = useState("");
-  const [company, setCompany] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"github" | "email" | null>(null);
   const [error, setError] = useState<string | null>(initialError ?? null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const configured = isBrowserSupabaseConfigured();
   const isSignUp = mode === "sign-up";
   const isForgot = mode === "forgot";
-  const canSubmit =
-    configured &&
-    email.trim() &&
-    (isForgot || password.length >= 6) &&
-    (!isSignUp || handle.length >= 3) &&
-    !busy;
-  const title = isSignUp ? "Create your account" : isForgot ? "Reset your password" : "Sign in";
   // Only same-site paths. Parse rather than pattern-match: "/\t/host" resolves to another site.
   const cleanedNext = useMemo(() => {
     try {
@@ -48,10 +73,24 @@ export function AuthForm({
       return "/profile";
     }
   }, [next]);
+  const connecting = cleanedNext.startsWith("/connect");
+  const copy = COPY[mode];
+
+  function switchMode(to: AuthMode) {
+    setMode(to);
+    setError(null);
+    setNotice(null);
+    // Keep the address in step so a refresh or a shared link opens the same form.
+    const url = new URL(window.location.href);
+    if (to === "sign-up") url.searchParams.delete("mode");
+    else url.searchParams.set("mode", to);
+    url.searchParams.delete("error");
+    window.history.replaceState(null, "", url);
+  }
 
   async function continueWithGitHub() {
     if (!configured || busy) return;
-    setBusy(true);
+    setBusy("github");
     setError(null);
     setNotice(null);
     try {
@@ -67,13 +106,28 @@ export function AuthForm({
       // The browser is now on its way to GitHub.
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not reach GitHub.");
-      setBusy(false);
+      setBusy(null);
     }
   }
 
-  async function submit() {
-    if (!canSubmit) return;
-    setBusy(true);
+  /** What's missing, in words, instead of a button that silently won't press. */
+  function problem(): string | null {
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return "Enter your email address.";
+    if (!isForgot && !password) return "Enter your password.";
+    if (isSignUp && password.length < 6) return "Use at least 6 characters for your password.";
+    if (isSignUp && handle.length < 3) return "Pick a handle with at least 3 letters or numbers.";
+    return null;
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!configured || busy) return;
+    const missing = problem();
+    if (missing) {
+      setError(missing);
+      return;
+    }
+    setBusy("email");
     setError(null);
     setNotice(null);
 
@@ -96,8 +150,7 @@ export function AuthForm({
             emailRedirectTo: `${origin}/auth/confirm?next=${encodeURIComponent(cleanedNext)}`,
             data: {
               handle,
-              display_name: displayName.trim() || handle,
-              company: company.trim() || undefined,
+              display_name: handle,
               join_code: joinCode || undefined,
             },
           },
@@ -110,7 +163,7 @@ export function AuthForm({
           return;
         }
 
-        setNotice("Check your email to finish creating the account.");
+        setNotice(`We sent a link to ${email.trim()}. Open it on this device to finish creating your account.`);
       } else {
         const { error: signInError } = await supabase.auth.signInWithPassword({
           email: email.trim(),
@@ -123,9 +176,15 @@ export function AuthForm({
       }
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : "Could not continue.";
-      setError(message.includes("Database error") ? "Could not create the profile. The handle may already be taken." : message);
+      setError(
+        message.includes("Database error")
+          ? "Could not create the profile. The handle may already be taken."
+          : /invalid login credentials/i.test(message)
+            ? "That email and password don't match. Try again or reset your password."
+            : message,
+      );
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
@@ -140,164 +199,158 @@ export function AuthForm({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-5">
-      <div>
-        <h1 className="font-display text-2xl font-bold">{title}</h1>
-        <p className="mt-1 text-sm text-fog">
-          {isSignUp
-            ? "Your profile, streak, and best-token day stay tied to you everywhere."
-            : isForgot
-              ? "We’ll email you a secure link to choose a new password."
-              : "Welcome back."}
-        </p>
-      </div>
-
-      {joinCode ? (
-        <div className="glass rounded-card px-4 py-3 text-sm text-fog">
-          You are joining from invite code <span className="font-mono text-bone">{joinCode}</span>.
-        </div>
-      ) : null}
-
-      <div className="glass flex flex-col gap-3 rounded-card p-5">
-        <Field label="Email">
-          <input
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            autoComplete="email"
-            className="lit w-full rounded-(--radius-control) bg-ink/70 px-3 py-3 text-sm outline-none"
-          />
-        </Field>
-
-        {!isForgot ? (
-          <Field label="Password">
-            <input
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete={isSignUp ? "new-password" : "current-password"}
-              className="lit w-full rounded-(--radius-control) bg-ink/70 px-3 py-3 text-sm outline-none"
-            />
-          </Field>
-        ) : null}
-
-        {isSignUp ? (
-          <>
-            <Field label="Handle">
-              <div className="lit flex items-center rounded-(--radius-control) bg-ink/70 px-3 py-3">
-                <span className="text-fog">@</span>
-                <input
-                  value={handle}
-                  onChange={(event) => setHandle(cleanHandle(event.target.value))}
-                  autoComplete="username"
-                  className="w-full bg-transparent text-sm outline-none placeholder:text-smoke"
-                  placeholder="your_handle"
-                />
-              </div>
-            </Field>
-
-            <Field label="Display name">
-              <input
-                value={displayName}
-                onChange={(event) => setDisplayName(event.target.value)}
-                autoComplete="name"
-                className="lit w-full rounded-(--radius-control) bg-ink/70 px-3 py-3 text-sm outline-none"
-              />
-            </Field>
-
-            <Field label="Company">
-              <input
-                value={company}
-                onChange={(event) => setCompany(event.target.value)}
-                autoComplete="organization"
-                className="lit w-full rounded-(--radius-control) bg-ink/70 px-3 py-3 text-sm outline-none"
-              />
-            </Field>
-          </>
-        ) : null}
-
-        {error ? <p className="rounded-(--radius-control) bg-bone/10 px-3 py-2 text-sm text-bone">{error}</p> : null}
-        {notice ? <p className="rounded-(--radius-control) bg-bone/10 px-3 py-2 text-sm text-bone">{notice}</p> : null}
-        {isSignUp ? <p className="text-sm text-fog">By creating an account you agree to the <Link href="/terms" className="text-bone underline underline-offset-4">Terms</Link> and <Link href="/privacy" className="text-bone underline underline-offset-4">Privacy Policy</Link></p> : null}
-
-        <button
-          type="button"
-          disabled={!canSubmit}
-          onClick={submit}
-          className="inline-flex items-center justify-center gap-2 rounded-(--radius-control) bg-bone px-4 py-3 text-sm font-bold text-ink transition active:scale-[0.99] disabled:opacity-40"
-        >
-          {busy ? <Loader2 size={16} className="animate-spin" /> : null}
-          {isSignUp ? "Create account" : isForgot ? "Email reset link" : "Sign in"}
-        </button>
-      </div>
-
+    <div className="mx-auto flex w-full max-w-[380px] flex-col items-center gap-7 pb-10 pt-6 text-center md:pt-12">
+      <TokenMark size={48} />
       <div className="flex flex-col gap-2">
-        <button
-          type="button"
-          disabled={!configured || busy}
-          onClick={continueWithGitHub}
-          className="lit inline-flex items-center justify-center gap-2 rounded-(--radius-control) bg-ink/70 px-4 py-3 text-sm font-bold text-bone transition active:scale-[0.99] disabled:opacity-40"
-        >
-          <GitHubMark />
-          Continue with GitHub
-        </button>
-        {isForgot ? (
-          <p className="text-xs text-fog">
-            If your GitHub account uses the same email, Continue with GitHub signs you in to this account without a
-            password.
+        <h1 className="font-display text-[34px] font-bold leading-[1.05] tracking-[-0.03em]">{copy.title}</h1>
+        <p className="text-[16px] leading-relaxed text-fog">{connecting ? copy.connectSub : copy.sub}</p>
+        {joinCode ? (
+          <p className="text-[16px] leading-relaxed text-fog">
+            You&apos;re joining from invite <span className="font-mono text-bone">{joinCode}</span>, so you&apos;ll be
+            friends right away.
           </p>
         ) : null}
       </div>
 
-      <button
-        type="button"
-        onClick={() => {
-          setMode(isSignUp ? "sign-in" : isForgot ? "sign-in" : "sign-up");
-          setError(null);
-          setNotice(null);
-        }}
-        className="text-left text-sm font-semibold text-bone underline underline-offset-4"
-      >
-        {isSignUp
-          ? "Already have an account? Sign in"
-          : isForgot
-            ? "Back to sign in"
-            : "Need an account? Create one"}
-      </button>
+      <div className="flex w-full flex-col items-center gap-4">
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={continueWithGitHub}
+            className="inline-flex h-[52px] w-full items-center justify-center gap-2.5 rounded-(--radius-control) bg-panel-2 text-[16px] font-semibold text-bone transition hover:-translate-y-px hover:bg-ash active:scale-[0.99] disabled:opacity-60"
+          >
+            {busy === "github" ? <Loader2 size={18} className="animate-spin" /> : <GitHubMark />}
+            Continue with GitHub
+          </button>
+          {isForgot ? (
+            <p className="text-[16px] leading-relaxed text-dim">
+              If your GitHub account uses the same email, this signs you in without a password. Or reset it by email.
+            </p>
+          ) : (
+            <p className="text-[16px] text-dim">or with email</p>
+          )}
+        </div>
 
-      {mode === "sign-in" ? (
+      <form onSubmit={submit} noValidate className="flex w-full flex-col gap-4 text-left">
+        <Field label="Email" htmlFor="auth-email">
+          <input
+            id="auth-email"
+            type="email"
+            inputMode="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            autoComplete="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            className={field}
+          />
+        </Field>
+
+        {isForgot ? null : (
+          <Field label="Password" htmlFor="auth-password" hint={isSignUp ? "At least 6 characters" : undefined}>
+            <input
+              id="auth-password"
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete={isSignUp ? "new-password" : "current-password"}
+              className={field}
+            />
+          </Field>
+        )}
+
+        {isSignUp ? (
+          <Field label="Handle" htmlFor="auth-handle" hint={`Your profile: aitokenmaxxing.co/u/${handle || "handle"}`}>
+            <div className="flex h-[52px] items-center rounded-[16px] bg-panel-2 px-4 transition focus-within:ring-2 focus-within:ring-[color:var(--ring)]">
+              <span className="text-[16px] text-fog">@</span>
+              <input
+                id="auth-handle"
+                value={handle}
+                onChange={(event) => setHandle(cleanHandle(event.target.value))}
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                className="h-full w-full bg-transparent text-[16px] text-bone outline-none placeholder:text-dim"
+                placeholder="your_handle"
+              />
+            </div>
+          </Field>
+        ) : null}
+
+        {error ? (
+          <p role="alert" className="text-[16px] leading-relaxed text-bone">
+            {error}
+          </p>
+        ) : null}
+        {notice ? (
+          <p role="status" className="text-[16px] leading-relaxed text-bone">
+            {notice}
+          </p>
+        ) : null}
+
         <button
-          type="button"
-          onClick={() => {
-            setMode("forgot");
-            setError(null);
-            setNotice(null);
-          }}
-          className="text-left text-sm text-fog underline underline-offset-4"
+          type="submit"
+          disabled={busy !== null}
+          className="mt-1 inline-flex h-[52px] items-center justify-center gap-2 rounded-(--radius-control) bg-bone text-[16px] font-bold text-ink transition hover:-translate-y-px hover:opacity-90 active:scale-[0.99] disabled:opacity-60"
         >
-          Forgot your password?
+          {busy === "email" ? <Loader2 size={18} className="animate-spin" /> : null}
+          {copy.submit}
         </button>
-      ) : null}
 
-      <Link href="/feed" className="text-sm text-fog underline underline-offset-4">
-        Back to feed
-      </Link>
+        {isSignUp ? (
+          <p className="text-center text-[16px] leading-relaxed text-fog">
+            By continuing you agree to the{" "}
+            <Link href="/terms" className="text-bone underline underline-offset-4">
+              Terms
+            </Link>{" "}
+            and{" "}
+            <Link href="/privacy" className="text-bone underline underline-offset-4">
+              Privacy Policy
+            </Link>
+            .
+          </p>
+        ) : null}
+      </form>
+
+      <div className="flex flex-col items-center gap-1 text-[16px]">
+        {mode === "sign-in" ? (
+          <button type="button" onClick={() => switchMode("forgot")} className="min-h-11 text-fog underline-offset-4 hover:text-bone hover:underline">
+            Forgot password?
+          </button>
+        ) : null}
+        {isSignUp ? (
+          <button type="button" onClick={() => switchMode("sign-in")} className="min-h-11 text-fog">
+            Have an account? <span className="font-semibold text-bone underline underline-offset-4">Sign in</span>
+          </button>
+        ) : isForgot ? (
+          <button type="button" onClick={() => switchMode("sign-in")} className="min-h-11 font-semibold text-bone underline underline-offset-4">
+            Back to sign in
+          </button>
+        ) : (
+          <button type="button" onClick={() => switchMode("sign-up")} className="min-h-11 text-fog">
+            New here? <span className="font-semibold text-bone underline underline-offset-4">Create an account</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, htmlFor, hint, children }: { label: string; htmlFor: string; hint?: string; children: React.ReactNode }) {
   return (
-    <label className="flex flex-col gap-1.5">
-      <span className="text-xs font-semibold uppercase tracking-wide text-dim">{label}</span>
+    <div className="flex flex-col gap-2">
+      <label htmlFor={htmlFor} className="text-[16px] font-semibold text-bone">
+        {label}
+      </label>
       {children}
-    </label>
+      {hint ? <p className="text-[16px] text-dim">{hint}</p> : null}
+    </div>
   );
 }
 
 function GitHubMark() {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">
+    <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">
       <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
     </svg>
   );
