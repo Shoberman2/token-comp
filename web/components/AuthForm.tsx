@@ -217,7 +217,7 @@ export function AuthForm({
             type="button"
             disabled={busy !== null}
             onClick={continueWithGitHub}
-            className="inline-flex h-[52px] w-full items-center justify-center gap-2.5 rounded-(--radius-control) bg-panel-2 text-[16px] font-semibold text-bone transition hover:-translate-y-px hover:bg-ash active:scale-[0.99] disabled:opacity-60"
+            className="btn btn-soft btn-lg w-full gap-2.5"
           >
             {busy === "github" ? <Loader2 size={18} className="animate-spin" /> : <GitHubMark />}
             Continue with GitHub
@@ -291,7 +291,7 @@ export function AuthForm({
         <button
           type="submit"
           disabled={busy !== null}
-          className="mt-1 inline-flex h-[52px] items-center justify-center gap-2 rounded-(--radius-control) bg-bone text-[16px] font-bold text-ink transition hover:-translate-y-px hover:opacity-90 active:scale-[0.99] disabled:opacity-60"
+          className="btn btn-primary btn-lg mt-1"
         >
           {busy === "email" ? <Loader2 size={18} className="animate-spin" /> : null}
           {copy.submit}

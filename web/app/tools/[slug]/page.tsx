@@ -53,7 +53,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
   ];
 
   return (
-    <div className="flex flex-col gap-14">
+    <div className="reading flex flex-col gap-14">
       <JsonLd
         data={[
           faqPageJsonLd(faq, `/tools/${tool.slug}`),
@@ -143,7 +143,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
         </p>
         <Link
           href="/login"
-          className="rounded-(--radius-control) bg-bone px-6 py-3 text-[15px] font-bold text-ink transition hover:-translate-y-px hover:opacity-90"
+          className="btn btn-primary btn-lg"
         >
           Start burning
         </Link>

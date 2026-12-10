@@ -119,8 +119,8 @@ export default function RootLayout({
         <div className="aurora" />
         <div className="grain" />
         <Nav />
-        <main className="mx-auto w-full max-w-2xl flex-1 px-5 pt-7 md:pt-9">{children}</main>
-        <footer className="mx-auto w-full max-w-5xl px-5 pb-[max(104px,env(safe-area-inset-bottom))] pt-24 md:pb-12">
+        <main className="page flex-1 pt-7 md:pt-12">{children}</main>
+        <footer className="page pb-[max(104px,env(safe-area-inset-bottom))] pt-24 md:pb-14 md:pt-36">
           <nav aria-label="Site" className="mx-auto grid max-w-3xl grid-cols-2 gap-x-8 gap-y-10 text-[16px] md:grid-cols-4">
             {FOOTER.map((col) => (
               <div key={col.title} className="flex flex-col gap-1">

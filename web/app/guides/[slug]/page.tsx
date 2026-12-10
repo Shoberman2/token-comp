@@ -39,7 +39,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
   const others = GUIDES.filter((g) => g.slug !== guide.slug);
 
   return (
-    <article className="flex flex-col gap-14">
+    <article className="reading flex flex-col gap-14">
       <JsonLd
         data={[
           {
@@ -153,7 +153,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
         </p>
         <Link
           href="/login"
-          className="rounded-(--radius-control) bg-bone px-6 py-3 text-[15px] font-bold text-ink transition hover:-translate-y-px hover:opacity-90"
+          className="btn btn-primary btn-lg"
         >
           Start burning
         </Link>

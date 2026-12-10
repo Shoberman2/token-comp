@@ -95,13 +95,13 @@ export function DeleteAccount() {
       <button type="button" onClick={() => { setError(""); dialog.current?.showModal(); }} className="min-h-11 font-semibold text-bone underline underline-offset-4">
         Delete account
       </button>
-      <dialog ref={dialog} aria-label="Delete account" onCancel={(event) => { if (busy) event.preventDefault(); }} className="fixed inset-0 m-auto w-[calc(100%-2.5rem)] max-w-md space-y-4 rounded-card border border-line bg-ink p-5 text-bone backdrop:bg-black/60">
+      <dialog ref={dialog} aria-label="Delete account" onCancel={(event) => { if (busy) event.preventDefault(); }} className="fixed inset-0 m-auto w-[calc(100%-2.5rem)] max-w-md space-y-4 rounded-[24px] bg-ink p-6 text-bone shadow-[0_24px_80px_-24px_rgba(0,0,0,0.35)] backdrop:bg-black/40">
         <h2 className="font-display text-xl font-bold">Delete Your Account?</h2>
         <p className="text-fog">This permanently deletes your profile, posts, and uploads. You can’t undo it.</p>
         {error && <p role="alert" className="text-fog">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" disabled={busy} onClick={() => dialog.current?.close()} className="min-h-11 px-4 text-fog">Cancel</button>
-          <button type="button" disabled={busy} onClick={() => void remove()} className="min-h-11 rounded-(--radius-control) bg-bone px-4 font-semibold text-ink disabled:opacity-50">
+          <button type="button" disabled={busy} onClick={() => dialog.current?.close()} className="btn btn-quiet btn-md">Cancel</button>
+          <button type="button" disabled={busy} onClick={() => void remove()} className="btn btn-primary btn-md">
             {busy ? "Deleting account…" : "Delete permanently"}
           </button>
         </div>

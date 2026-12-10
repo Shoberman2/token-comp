@@ -42,8 +42,8 @@ const ROWS: Row[] = [
     tokentracker: "npx tokentracker-cli",
   },
   {
-    label: "Public leaderboard",
-    ours: "Yes, by day, week, month and all time",
+    label: "Leaderboard",
+    ours: "Yes, for signed-in members, by day, week, month and all time",
     ccusage: "Not listed",
     tokscale: "Yes, with a GitHub sign-in",
     tokentracker: "Optional, with a sign-in",
@@ -108,7 +108,7 @@ const td = "px-3 py-3 align-top text-[16px] leading-relaxed text-fog md:px-4";
 
 export default function ComparePage() {
   return (
-    <div className="flex flex-col gap-16">
+    <div className="reading flex flex-col gap-16">
       <JsonLd
         data={[
           {

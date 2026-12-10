@@ -6,20 +6,21 @@ import { HomeHero } from "@/components/HomeHero";
 import { JsonLd } from "@/components/JsonLd";
 import { LiveBoard } from "@/components/LiveBoard";
 import { ProductHuntBadge } from "@/components/ProductHuntBadge";
+import { SpendBoard } from "@/components/SpendBoard";
 import { ToolMarquee } from "@/components/ToolMarquee";
 import { faqJsonLd } from "@/lib/faq";
 import { compact } from "@/lib/format";
 import { weekSnapshot } from "@/lib/insights";
 import { APP_ID, ORG_ID } from "@/lib/seo";
-import { COMPANY, COMPANY_URL, SITE_URL } from "@/lib/site";
+import { SITE_URL } from "@/lib/site";
 import { TOOLS } from "@/lib/tools";
 
 export const metadata = {
   alternates: { canonical: "/" },
 };
 
-const h2 = "font-display text-[34px] font-bold leading-[1.05] tracking-[-0.03em] md:text-[52px]";
-const lead = "mx-auto mt-4 max-w-[36rem] text-[17px] leading-relaxed text-fog";
+const h2 = "font-display text-[36px] font-bold leading-[1.02] tracking-[-0.04em] md:text-[56px] lg:text-[64px]";
+const lead = "mx-auto mt-5 max-w-[36rem] text-[17px] leading-relaxed text-fog md:text-[19px]";
 
 const friends = [
   {
@@ -46,7 +47,7 @@ export default async function Home() {
   const snapshot = await weekSnapshot().catch(() => null);
 
   return (
-    <div className="flex flex-col gap-28 pb-8 md:gap-36">
+    <div className="flex flex-col gap-28 pb-8 md:gap-40">
       <JsonLd
         data={[
           faqJsonLd(),
@@ -81,17 +82,9 @@ export default async function Home() {
       <div className="flex flex-col items-center gap-8">
         <HomeHero />
         <ProductHuntBadge />
-        <a
-          href={COMPANY_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="-mt-3 text-[15px] text-fog transition hover:text-bone"
-        >
-          Built by <span className="font-semibold text-bone">{COMPANY}</span>
-        </a>
         <div className="bleed flex flex-col items-center gap-3">
           <ToolMarquee />
-          <Link href="/tools" className="text-[15px] font-semibold text-fog underline underline-offset-4 transition hover:text-bone">
+          <Link href="/tools" className="text-[16px] font-semibold text-fog underline underline-offset-4 transition hover:text-bone">
             See every supported tool
           </Link>
         </div>
@@ -112,14 +105,26 @@ export default async function Home() {
         </section>
       ) : null}
 
+      <section aria-labelledby="spend-title" className="flex flex-col items-center gap-10 text-center">
+        <div>
+          <h2 id="spend-title" className={h2}>
+            See Your Spend On Every Model
+          </h2>
+          <p className={lead}>Tokens and estimated cost for each model you use, at API prices.</p>
+        </div>
+        {snapshot && snapshot.spend.length >= 2 ? <SpendBoard snapshot={snapshot} /> : null}
+        <Link href="/start" className="btn btn-soft btn-lg">
+          Check your spend
+        </Link>
+      </section>
+
       <section aria-labelledby="friends-title" className="flex flex-col items-center gap-10 text-center">
         <div>
           <h2 id="friends-title" className={h2}>
             Burn Together
           </h2>
           <p className={lead}>
-            Tokens are more fun with people to beat. Follow friends, see what they&apos;re building with, and keep each
-            other going.
+            Follow your friends and keep each other going.
           </p>
         </div>
         <ul className="bleed hide-scroll flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 text-left md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:pb-0">
@@ -148,15 +153,12 @@ export default async function Home() {
             </li>
           ))}
         </ul>
-        <Link
-          href="/feed"
-          className="rounded-(--radius-control) border border-line px-6 py-3 text-[15px] font-semibold text-fog transition hover:-translate-y-px hover:border-smoke hover:text-bone"
-        >
+        <Link href="/feed" className="btn btn-soft btn-lg">
           Browse the feed
         </Link>
       </section>
 
-      <section aria-labelledby="faq-title" className="mx-auto flex w-full max-w-2xl flex-col items-center gap-10">
+      <section aria-labelledby="faq-title" className="mx-auto flex w-full max-w-3xl flex-col items-center gap-10">
         <h2 id="faq-title" className={`${h2} text-center`}>
           Questions
         </h2>
@@ -165,7 +167,7 @@ export default async function Home() {
 
       <section
         aria-labelledby="track-title"
-        className="bleed flex flex-col items-center gap-7 rounded-[28px] bg-panel-2 px-5 py-16 text-center md:py-24"
+        className="bleed flex flex-col items-center gap-7 rounded-[36px] bg-panel-2 px-5 py-20 text-center md:py-32"
       >
         <h2 id="track-title" className={`${h2} max-w-[16ch]`}>
           Track Every AI Token You Burn
@@ -175,10 +177,7 @@ export default async function Home() {
           names.
         </p>
         <CopyCommand onPanel />
-        <Link
-          href="/login"
-          className="rounded-(--radius-control) bg-bone px-6 py-3 text-[15px] font-bold text-ink transition hover:-translate-y-px hover:opacity-90 active:scale-[0.98]"
-        >
+        <Link href="/login" className="btn btn-primary btn-lg">
           Start burning
         </Link>
       </section>

@@ -32,8 +32,8 @@ export function NudgeBanner() {
       : `${first} and ${nudges.length - 1} other${nudges.length > 2 ? "s" : ""} nudged you to sync today.`;
 
   return (
-    <div className="glass rise flex items-center justify-between gap-3 rounded-card px-4 py-3">
-      <div className="flex min-w-0 items-center gap-2.5 text-sm">
+    <div className="rise flex items-center justify-between gap-3 rounded-[20px] bg-panel-2 py-3 pl-5 pr-3 lg:max-w-[640px] xl:max-w-[640px]">
+      <div className="flex min-w-0 items-center gap-2.5 text-[15px]">
         <Flame size={16} className="shrink-0 text-fog" />
         <span className="truncate text-fog">
           <span className="font-semibold text-bone">{label}</span>
@@ -41,7 +41,7 @@ export function NudgeBanner() {
       </div>
       <Link
         href="/start"
-        className="shrink-0 rounded-(--radius-control) bg-bone px-3.5 py-1.5 text-sm font-bold text-ink transition hover:opacity-90"
+        className="btn btn-primary btn-sm shrink-0"
       >
         Sync now
       </Link>

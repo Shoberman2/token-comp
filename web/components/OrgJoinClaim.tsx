@@ -56,20 +56,20 @@ export function OrgJoinClaim({ code }: { code: string }) {
           type="button"
           disabled={busy}
           onClick={join}
-          className="inline-flex items-center gap-2 rounded-(--radius-control) bg-bone px-5 py-2.5 text-sm font-bold text-ink transition hover:opacity-90 disabled:opacity-40"
+          className="inline-flex items-center gap-2 btn btn-primary btn-md"
         >
           {busy ? <Loader2 size={14} className="animate-spin" /> : null} Accept invite
         </button>
       ) : (
         <Link
           href={`/login?next=${encodeURIComponent(`/orgs/join/${code}`)}`}
-          className="rounded-(--radius-control) bg-bone px-5 py-2.5 text-sm font-bold text-ink transition hover:opacity-90"
+          className="btn btn-primary btn-md"
         >
           Sign in to join
         </Link>
       )}
 
-      {error ? <p className="rounded-(--radius-control) bg-bone/10 px-3 py-2 text-sm text-bone">{error}</p> : null}
+      {error ? <p role="alert" className="rounded-2xl bg-panel-2 px-4 py-3 text-[15px] text-bone">{error}</p> : null}
     </div>
   );
 }

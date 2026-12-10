@@ -19,7 +19,7 @@ export async function generateMetadata({
     const title = `${data.displayName} (@${data.handle}) AI token usage`;
     const description =
       data.bio ||
-      `${data.displayName} has burned ${compact(data.totalTokens)} AI tokens on aitokenmaxxing. See their streak, favorite models and tools.`;
+      `${data.displayName} has burned ${compact(data.totalTokens)} AI tokens on aitokenmaxxing. See their streak and how many tokens they burn.`;
     return pageMeta({ title, description, path: `/u/${data.handle}`, type: "profile" });
   } catch {
     return { title: `@${handle}` };

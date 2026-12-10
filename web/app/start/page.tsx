@@ -27,7 +27,7 @@ const sections = [
 
 export default function StartPage() {
   return (
-    <div className="flex flex-col gap-16">
+    <div className="reading flex flex-col gap-16">
       <JsonLd
         data={{
           "@context": "https://schema.org",
@@ -95,7 +95,7 @@ export default function StartPage() {
         </p>
         <Link
           href="/login"
-          className="rounded-(--radius-control) bg-bone px-6 py-3 text-[15px] font-bold text-ink transition hover:-translate-y-px hover:opacity-90"
+          className="btn btn-primary btn-lg"
         >
           Start burning
         </Link>

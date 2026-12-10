@@ -3,27 +3,20 @@ import { TokenMark } from "./Logo";
 
 export function HomeHero() {
   return (
-    <section className="rise flex flex-col items-center gap-6 pb-2 pt-8 text-center md:pt-16">
-      <TokenMark size={56} />
-      <h1 className="max-w-[14ch] font-display text-[46px] font-bold leading-[0.98] tracking-[-0.045em] sm:text-[60px] md:text-[84px]">
+    <section className="rise flex flex-col items-center gap-7 pb-2 pt-8 text-center md:gap-8 md:pt-20">
+      <TokenMark size={60} />
+      <h1 className="max-w-[14ch] font-display text-[46px] font-bold leading-[0.95] tracking-[-0.05em] sm:text-[64px] md:text-[92px] lg:text-[112px]">
         Who Burned The Most Tokens Today?
       </h1>
-      <p className="max-w-[32rem] text-[17px] leading-relaxed text-fog md:text-[19px]">
-        One command pulls your usage from Claude Code, Codex, Gemini CLI and more, then ranks your day against your
-        friends.
+      <p className="max-w-[30rem] text-[18px] leading-relaxed text-fog md:text-[21px]">
+        Track your AI token spend and see how you stack up against your friends.
       </p>
       <div className="flex flex-wrap items-center justify-center gap-3">
-        <Link
-          href="/login"
-          className="rounded-(--radius-control) bg-bone px-6 py-3 text-[15px] font-bold text-ink transition hover:-translate-y-px hover:opacity-90 active:scale-[0.98]"
-        >
+        <Link href="/login" className="btn btn-primary btn-lg">
           Start burning
         </Link>
-        <Link
-          href="/leaderboard"
-          className="rounded-(--radius-control) border border-line px-6 py-3 text-[15px] font-semibold text-fog transition hover:-translate-y-px hover:border-smoke hover:text-bone"
-        >
-          See the leaderboard
+        <Link href="/start" className="btn btn-soft btn-lg">
+          How it works
         </Link>
       </div>
     </section>

@@ -13,7 +13,7 @@ export const metadata = pageMeta({
 
 export default function GuidesPage() {
   return (
-    <div className="flex flex-col gap-12">
+    <div className="reading flex flex-col gap-12">
       <JsonLd
         data={[
           {
@@ -54,7 +54,7 @@ export default function GuidesPage() {
         </p>
         <Link
           href="/login"
-          className="rounded-(--radius-control) bg-bone px-6 py-3 text-[15px] font-bold text-ink transition hover:-translate-y-px hover:opacity-90"
+          className="btn btn-primary btn-lg"
         >
           Start burning
         </Link>

@@ -79,7 +79,7 @@ export default async function BurnPage({ params, searchParams }: BurnPageProps) 
         <p className="max-w-sm text-sm leading-6 text-fog">
           Sync today&apos;s AI usage with one command, compare it with your friends, and keep your streak alive.
         </p>
-        <Link href="/start" className="rounded-(--radius-control) bg-bone px-5 py-2.5 text-sm font-bold text-ink">
+        <Link href="/start" className="btn btn-primary btn-md">
           Sync your tokens
         </Link>
       </section>

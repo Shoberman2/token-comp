@@ -22,13 +22,13 @@ export function StatsStrip() {
   ];
 
   return (
-    <div className="glass grid grid-cols-3 divide-x divide-line rounded-card py-4">
+    <div className="grid grid-cols-3 gap-4 rounded-[24px] bg-panel-2 px-4 py-6 sm:px-8">
       {items.map(([label, value]) => (
-        <div key={label} className="flex flex-col items-center gap-1 px-1">
-          <div className="font-display text-[22px] font-bold leading-none tabular">
-            <Counter className="silver" value={value} />
+        <div key={label} className="flex flex-col items-center gap-1.5 text-center">
+          <div className="font-display text-[26px] font-bold leading-none tracking-tight tabular md:text-[34px]">
+            <Counter value={value} />
           </div>
-          <div className="text-[10px] uppercase tracking-[0.14em] text-dim">{label}</div>
+          <div className="text-[14px] text-fog md:text-[15px]">{label}</div>
         </div>
       ))}
     </div>
