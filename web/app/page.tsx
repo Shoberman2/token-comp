@@ -10,7 +10,8 @@ import { ToolMarquee } from "@/components/ToolMarquee";
 import { faqJsonLd } from "@/lib/faq";
 import { compact } from "@/lib/format";
 import { weekSnapshot } from "@/lib/insights";
-import { COMPANY, COMPANY_LEGAL, COMPANY_URL, SITE_URL } from "@/lib/site";
+import { APP_ID, ORG_ID } from "@/lib/seo";
+import { COMPANY, COMPANY_URL, SITE_URL } from "@/lib/site";
 import { TOOLS } from "@/lib/tools";
 
 export const metadata = {
@@ -52,14 +53,27 @@ export default async function Home() {
           {
             "@context": "https://schema.org",
             "@type": "SoftwareApplication",
+            "@id": APP_ID,
             name: "aitokenmaxxing",
             url: SITE_URL,
             applicationCategory: "DeveloperApplication",
             operatingSystem: "macOS, Linux, Windows",
             description: `Track and compare AI coding token usage from ${TOOLS.length} tools, including Claude Code, Codex and Gemini CLI.`,
             offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+            isAccessibleForFree: true,
             installUrl: "https://www.npmjs.com/package/aitokenmaxxing",
-            publisher: { "@type": "Organization", name: COMPANY_LEGAL, url: COMPANY_URL },
+            downloadUrl: "https://www.npmjs.com/package/aitokenmaxxing",
+            softwareRequirements: "Node.js 18 or newer",
+            softwareHelp: { "@type": "CreativeWork", url: `${SITE_URL}/start` },
+            featureList: [
+              `Reads local usage logs from ${TOOLS.length} AI coding tools: ${TOOLS.map((t) => t.name).join(", ")}`,
+              "Tokens and cost at API prices for today, the last 7 and 30 days and all time",
+              "Split by tool and model, cache share and thinking share",
+              "Daily sync to a public profile, friends feed, streaks and leaderboard",
+              "Never sends prompts, code, file names or project names",
+            ],
+            screenshot: ["feed", "streak", "invite"].map((shot) => `${SITE_URL}/shots/${shot}-light.png`),
+            publisher: { "@id": ORG_ID },
           },
         ]}
       />

@@ -77,7 +77,7 @@ export function ConnectComputer({
         </p>
       ) : status === "show-code" ? (
         <div className="flex flex-col gap-3">
-          <p className="text-sm text-fog">Paste this code into the terminal that asked for it. It works once, within 10 minutes.</p>
+          <p className="text-sm text-fog">Paste this code into the terminal or AI agent that asked for it. It works once, within 10 minutes.</p>
           <code className="break-all rounded-(--radius-control) bg-ash px-4 py-3 font-mono text-sm text-bone">
             {code}
           </code>

@@ -1,10 +1,15 @@
 import { PolicyPage } from "@/components/PolicyPage";
 import { SUPPORT_EMAIL } from "@/lib/site";
 
-export const metadata = { title: "Support" };
+import { pageMeta } from "@/lib/seo";
+export const metadata = pageMeta({
+  title: "Support",
+  description: "Get help with aitokenmaxxing: syncing your tokens, reporting abuse and deleting your account.",
+  path: "/support",
+});
 
 const faq = [
-  { question: "How do I post my AI usage?", answer: "Open Post, attach a screenshot of your usage, enter your token count, and choose the model you used." },
+  { question: "How do I post my AI usage?", answer: "Run npx aitokenmaxxing sync in a terminal. The first time, a browser page opens so you can approve your computer. Then your daily totals post to your profile, one burn per day, and update each time you sync." },
   { question: "How do I report abuse?", answer: "Open the more menu on a post or profile, choose Report, and tell us what happened. You can also block the account from the same menu." },
   { question: "How do I delete my account?", answer: "Open your profile and choose Delete account. Confirm to permanently delete your account, posts, and uploads." },
 ];

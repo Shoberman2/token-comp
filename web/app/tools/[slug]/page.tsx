@@ -3,9 +3,12 @@ import { ToolLogo } from "@/components/ToolLogo";
 import { notFound } from "next/navigation";
 import { CopyCommand } from "@/components/CopyCommand";
 import { JsonLd } from "@/components/JsonLd";
+import { RichText } from "@/components/RichText";
 import { compact } from "@/lib/format";
+import { guideForTool } from "@/lib/guides";
 import { weekSnapshot } from "@/lib/insights";
-import { SITE_URL } from "@/lib/site";
+import { breadcrumbJsonLd, faqPageJsonLd, pageMeta } from "@/lib/seo";
+import { TOOL_DETAILS } from "@/lib/tool-details";
 import { TOOLS, toolBySlug } from "@/lib/tools";
 
 export function generateStaticParams() {
@@ -16,11 +19,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const tool = toolBySlug(slug);
   if (!tool) return { title: "Tool not found" };
-  return {
+  return pageMeta({
     title: `Track Your ${tool.name} Token Usage`,
     description: `See how many tokens you burn in ${tool.name}, what it would cost at API prices, and which models you use. Compare your ${tool.name} usage with friends on aitokenmaxxing.`,
-    alternates: { canonical: `/tools/${tool.slug}` },
-  };
+    path: `/tools/${tool.slug}`,
+  });
 }
 
 export default async function ToolPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -31,6 +34,8 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
   const snapshot = await weekSnapshot().catch(() => null);
   const week = snapshot?.tools.find((t) => t.name === tool.name);
   const others = TOOLS.filter((t) => t.slug !== tool.slug).slice(0, 6);
+  const detail = TOOL_DETAILS[tool.slug];
+  const guide = guideForTool(tool.slug);
 
   const faq = [
     {
@@ -50,12 +55,13 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
   return (
     <div className="flex flex-col gap-14">
       <JsonLd
-        data={{
-          "@context": "https://schema.org",
-          "@type": "FAQPage",
-          url: `${SITE_URL}/tools/${tool.slug}`,
-          mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
-        }}
+        data={[
+          faqPageJsonLd(faq, `/tools/${tool.slug}`),
+          breadcrumbJsonLd([
+            { name: "Supported tools", path: "/tools" },
+            { name: tool.name, path: `/tools/${tool.slug}` },
+          ]),
+        ]}
       />
 
       <header className="rise flex flex-col gap-5 pt-4">
@@ -85,6 +91,29 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
             <p className="text-[16px] leading-relaxed text-fog">{f.a}</p>
           </div>
         ))}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="font-display text-2xl font-bold tracking-tight">What It Reads</h2>
+        <p className="text-[16px] leading-relaxed text-fog">
+          <RichText
+            text={`The command reads ${detail?.reads ?? tool.where}${
+              detail?.env ? `, or wherever \`${detail.env}\` points` : ""
+            }. It only reads, so nothing ${tool.name} keeps is changed.`}
+          />
+        </p>
+        {detail?.note ? (
+          <p className="text-[16px] leading-relaxed text-fog">
+            <RichText text={detail.note} />
+          </p>
+        ) : null}
+        {guide ? (
+          <p className="text-[16px] leading-relaxed text-fog">
+            <Link href={`/guides/${guide.slug}`} className="text-bone underline underline-offset-4">
+              {guide.title}
+            </Link>
+          </p>
+        ) : null}
       </section>
 
       <section className="flex flex-col gap-3">

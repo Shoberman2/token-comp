@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { CopyCommand } from "@/components/CopyCommand";
 import { JsonLd } from "@/components/JsonLd";
+import { pageMeta } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 import { TOOLS } from "@/lib/tools";
 
-export const metadata = {
+export const metadata = pageMeta({
   title: "Sync Your AI Token Usage",
   description:
-    "Track Claude Code, Codex, Gemini CLI and 13 more AI coding tools with one command: npx aitokenmaxxing sync. See what's sent and how to keep your streak.",
-  alternates: { canonical: "/start" },
-};
+    `Track Claude Code, Codex, Gemini CLI and ${TOOLS.length - 3} more AI coding tools with one command: npx aitokenmaxxing sync. See what's sent and how to keep your streak.`,
+  path: "/start",
+});
 
 const sections = [
   {

@@ -19,6 +19,8 @@ export function Nav() {
   const pathname = usePathname();
   // The home page is marketing: no streak badge and no app tab bar covering its buttons.
   const isHome = pathname === "/";
+  // The sign-in page is a single task: no app tab bar over its buttons.
+  const isAuth = pathname === "/login";
   const [profile, setProfile] = useState<Profile | null>(null);
 
   useEffect(() => {
@@ -51,6 +53,9 @@ export function Nav() {
                 {link.label}
               </DesktopLink>
             ))}
+            <DesktopLink href="/developers" active={pathname === "/developers"}>
+              For developers
+            </DesktopLink>
           </nav>
 
           <div className="hidden items-center gap-2.5 justify-self-end md:flex">
@@ -64,21 +69,31 @@ export function Nav() {
                 Account
               </Link>
             ) : (
-              <Link
-                href="/login"
-                className="rounded-(--radius-control) bg-bone px-3.5 py-1.5 text-sm font-bold text-ink transition hover:opacity-90"
-              >
-                Sign in
-              </Link>
+              <>
+                <Link
+                  href="/login?mode=sign-in"
+                  className="rounded-(--radius-control) px-2.5 py-1.5 text-sm font-semibold text-fog transition hover:text-bone"
+                >
+                  Sign in
+                </Link>
+                <Link
+                  href="/login"
+                  className="rounded-(--radius-control) bg-bone px-3.5 py-1.5 text-sm font-bold text-ink transition hover:opacity-90"
+                >
+                  Sign up
+                </Link>
+              </>
             )}
           </div>
 
           <div className="flex items-center gap-2 md:hidden">
             <ThemeToggle />
             {isHome ? (
+              // The hero's "Start burning" button is the way in for new people, so on a phone the
+              // bar's one button serves people who already have an account.
               <Link
-                href={profile ? "/feed" : "/login"}
-                className="rounded-(--radius-control) bg-bone px-3.5 py-1.5 text-sm font-bold text-ink transition hover:opacity-90"
+                href={profile ? "/feed" : "/login?mode=sign-in"}
+                className="whitespace-nowrap rounded-(--radius-control) bg-bone px-3.5 py-1.5 text-sm font-bold text-ink transition hover:opacity-90"
               >
                 {profile ? "Open feed" : "Sign in"}
               </Link>
@@ -89,7 +104,7 @@ export function Nav() {
         </div>
       </header>
 
-      <nav className={`fixed inset-x-0 bottom-0 z-50 md:hidden ${isHome ? "hidden" : ""}`} aria-label="Mobile navigation">
+      <nav className={`fixed inset-x-0 bottom-0 z-50 md:hidden ${isHome || isAuth ? "hidden" : ""}`} aria-label="Mobile navigation">
         <div className="mx-auto max-w-2xl px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-2">
           <div className="glass-blur grid grid-cols-3 rounded-card p-1 shadow-[0_10px_32px_-18px_rgba(0,0,0,0.9)]">
             {links.map((link) => (

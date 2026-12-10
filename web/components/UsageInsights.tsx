@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CopyCommand } from "./CopyCommand";
 import { ModelLogo } from "./ModelLogo";
 import { ToolTile } from "./ToolLogo";
 import { compact, usd, withCommas } from "@/lib/format";
@@ -40,9 +41,15 @@ export function UsageInsights({
               : `${name} hasn't synced any token usage yet.`}
           </p>
           {isSelf ? (
-            <Link href="/start" className="rounded-(--radius-control) bg-bone px-4 py-2.5 text-sm font-bold text-ink">
-              Sync your tokens
-            </Link>
+            <>
+              <CopyCommand command="npx aitokenmaxxing sync" />
+              <p className="text-[15px] leading-relaxed text-fog">
+                Run it in a terminal. A browser page opens to approve this computer, then your last 7 days post here.{" "}
+                <Link href="/start" className="font-semibold text-bone underline underline-offset-4">
+                  How syncing works
+                </Link>
+              </p>
+            </>
           ) : null}
         </div>
       </section>

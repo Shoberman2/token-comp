@@ -13,7 +13,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { SOURCES } from "../lib/sources/index.mjs";
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.1";
 const CLIENT = `aitokenmaxxing/${VERSION}`;
 const SITE = (process.env.AITOKENMAXXING_URL || "https://www.aitokenmaxxing.co").replace(/\/+$/, "");
 const PRICES_URL = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json";
@@ -21,6 +21,9 @@ const HOME = os.homedir();
 const CONFIG_DIR = path.join(process.env.XDG_CONFIG_HOME || path.join(HOME, ".config"), "aitokenmaxxing");
 const CONFIG_FILE = path.join(CONFIG_DIR, "config.json");
 const DEVICE_FILE = path.join(CONFIG_DIR, "device.json");
+// A connection started with `login --start` and not finished yet.
+const LOGIN_FILE = path.join(CONFIG_DIR, "login.json");
+const LOGIN_TTL_MS = 60 * 60_000;
 const CACHE_DIR = path.join(process.env.XDG_CACHE_HOME || path.join(HOME, ".cache"), "aitokenmaxxing");
 const PRICES_FILE = path.join(CACHE_DIR, "prices-v2.json");
 const DAY_MS = 86_400_000;
@@ -544,12 +547,37 @@ const DONE_PAGE = `<!doctype html><meta charset="utf-8"><title>Connected</title>
 <div style="text-align:center"><h1 style="font-size:28px">Connected</h1><p style="color:#a7a7ad">Go back to your terminal. You can close this tab.</p></div>
 <script>history.replaceState(null, "", "/connected")</script>`;
 
-async function login({ code = false } = {}) {
-  const name = os.hostname().replace(/\.(local|lan|home)$/i, "").slice(0, 40);
-  // The page hands back a one-time code; only this process knows the verifier that turns it
-  // into a token, so a code caught on the way is useless.
+function computerName() {
+  return os.hostname().replace(/\.(local|lan|home)$/i, "").slice(0, 40);
+}
+
+// The page hands back a one-time code; only this computer knows the verifier that turns it
+// into a token, so a code caught on the way is useless.
+function pkce() {
   const verifier = crypto.randomBytes(32).toString("base64url");
   const challenge = crypto.createHash("sha256").update(verifier).digest("base64url");
+  return { verifier, challenge };
+}
+
+async function exchange(oneTimeCode, verifier, retry = "Run `npx aitokenmaxxing login` again.") {
+  const code = String(oneTimeCode ?? "").trim();
+  if (!/^btc_[0-9a-f]{32}$/.test(code)) throw new Error(`That code doesn't look right. ${retry}`);
+  const res = await fetch(`${SITE}/api/sync/exchange`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "User-Agent": CLIENT },
+    body: JSON.stringify({ code, verifier }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || typeof data.token !== "string") throw new Error(data.error || `Could not connect (HTTP ${res.status}).`);
+  const config = { site: SITE, token: data.token, handle: data.handle || null, connectedAt: new Date().toISOString() };
+  writeConfig(config);
+  return config;
+}
+
+async function login({ code = false } = {}) {
+  const name = computerName();
+  const { verifier, challenge } = pkce();
   let oneTimeCode = "";
 
   if (code) {
@@ -582,24 +610,45 @@ async function login({ code = false } = {}) {
         err(`Opening your browser to connect this computer to aitokenmaxxing.`);
         err(dim(`If it doesn't open, visit:\n  ${url}`));
         err(dim(`On a server without a browser? Run: npx aitokenmaxxing login --code`));
+        if (!process.stdin.isTTY) err(dim(`Running from an AI agent? Run: npx aitokenmaxxing login --start`));
         openBrowser(url);
       });
     });
   }
 
-  oneTimeCode = oneTimeCode.trim();
-  if (!/^btc_[0-9a-f]{32}$/.test(oneTimeCode)) throw new Error("That code doesn't look right. Run `npx aitokenmaxxing login` again.");
-  const res = await fetch(`${SITE}/api/sync/exchange`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "User-Agent": CLIENT },
-    body: JSON.stringify({ code: oneTimeCode, verifier }),
-    signal: AbortSignal.timeout(30_000),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || typeof data.token !== "string") throw new Error(data.error || `Could not connect (HTTP ${res.status}).`);
-  const config = { site: SITE, token: data.token, handle: data.handle || null, connectedAt: new Date().toISOString() };
-  writeConfig(config);
+  const config = await exchange(oneTimeCode, verifier);
   err(`Connected as ${bold(`@${config.handle}`)}.`);
+  return config;
+}
+
+// Connecting in two steps, for AI agents: `login --start` saves the verifier and prints the
+// link, the person approves it and gets a code, and `login --finish <code>` trades that code.
+// Nothing waits in between, so an agent never has to hold a command open for the click.
+export function startLogin() {
+  const { verifier, challenge } = pkce();
+  fs.mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(LOGIN_FILE, JSON.stringify({ site: SITE, verifier, startedAt: Date.now() }), { mode: 0o600 });
+  fs.chmodSync(LOGIN_FILE, 0o600);
+  return {
+    url: `${SITE}/connect?challenge=${challenge}&name=${encodeURIComponent(computerName())}`,
+    expiresInMinutes: LOGIN_TTL_MS / 60_000,
+  };
+}
+
+export async function finishLogin(code) {
+  let pending = null;
+  try {
+    pending = JSON.parse(fs.readFileSync(LOGIN_FILE, "utf8"));
+  } catch {}
+  if (!pending || pending.site !== SITE || typeof pending.verifier !== "string") {
+    throw new Error("No connection was started on this computer. Run `npx aitokenmaxxing login --start` first.");
+  }
+  if (!(Date.now() - pending.startedAt < LOGIN_TTL_MS)) {
+    fs.rmSync(LOGIN_FILE, { force: true });
+    throw new Error("That link expired. Run `npx aitokenmaxxing login --start` for a new one.");
+  }
+  const config = await exchange(code, pending.verifier, "Copy it from the page again, or run `npx aitokenmaxxing login --start` for a new link.");
+  fs.rmSync(LOGIN_FILE, { force: true });
   return config;
 }
 
@@ -620,13 +669,7 @@ async function logout({ force = false } = {}) {
   out(res.ok ? `Disconnected this computer from @${config.handle}.` : "Forgot the connection on this computer. It still works until revoked.");
 }
 
-async function sync({ days = 7 } = {}) {
-  let config = readConfig();
-  if (!config) config = await login();
-
-  err(dim("Reading your AI tool logs…"));
-  const result = await collect();
-  const { stats } = result;
+function syncPayload(stats, days) {
   const now = Date.now();
   const payload = [];
   for (let i = days - 1; i >= 0; i--) {
@@ -646,11 +689,14 @@ async function sync({ days = 7 } = {}) {
       sessions: d.sessions.size,
     });
   }
+  return payload;
+}
 
-  if (!payload.length) {
-    out(`No AI coding tool usage in the last ${days} days, so nothing to sync.`);
-    return;
-  }
+/** Posts the last `days` days for a connected computer and says what was posted. */
+async function pushSync(config, days) {
+  const { stats } = await collect();
+  const payload = syncPayload(stats, days);
+  if (!payload.length) return { handle: config.handle, profileUrl: null, days: 0, tokens: 0 };
 
   const res = await api("POST", "/api/sync", config.token, { client: CLIENT, device: deviceId(), days: payload });
   if (res.status === 401) {
@@ -659,25 +705,203 @@ async function sync({ days = 7 } = {}) {
   }
   if (!res.ok) throw new Error(res.data.error || `Sync failed (HTTP ${res.status}).`);
 
-  const total = payload.reduce((sum, d) => sum + d.tools.reduce((a, t) => a + t.tokens, 0), 0);
-  out(`Synced ${bold(`${res.data.burns?.length ?? payload.length} day${payload.length === 1 ? "" : "s"}`)} (${compact(total)} tokens) to ${bold(`@${res.data.handle}`)}.`);
-  if (res.data.profileUrl) out(`  ${res.data.profileUrl}`);
+  const tokens = payload.reduce((sum, d) => sum + d.tools.reduce((a, t) => a + t.tokens, 0), 0);
+  return { handle: res.data.handle, profileUrl: res.data.profileUrl || null, days: res.data.burns?.length ?? payload.length, tokens };
+}
+
+async function sync({ days = 7, json = false } = {}) {
+  let config = readConfig();
+  if (!config) config = await login();
+
+  err(dim("Reading your AI tool logs…"));
+  const r = await pushSync(config, days);
+  if (json) return out(JSON.stringify(r, null, 2));
+  if (!r.days) {
+    out(`No AI coding tool usage in the last ${days} days, so nothing to sync.`);
+    return;
+  }
+  out(`Synced ${bold(`${r.days} day${r.days === 1 ? "" : "s"}`)} (${compact(r.tokens)} tokens) to ${bold(`@${r.handle}`)}.`);
+  if (r.profileUrl) out(`  ${r.profileUrl}`);
+}
+
+// ---------------------------------------------------------------------------------------------
+// MCP server (`npx aitokenmaxxing mcp`): the same commands as tools an AI agent can call, over
+// stdio JSON-RPC. Stdout carries only protocol messages.
+
+const MCP_VERSIONS = ["2025-06-18", "2025-11-25", "2025-03-26", "2024-11-05"];
+
+const MCP_INSTRUCTIONS = `aitokenmaxxing counts the AI coding tokens used on this computer, from the logs that Claude Code, Codex, Gemini CLI and other coding tools keep, and can post daily totals to a public profile on aitokenmaxxing.co.
+- get_token_usage is local and private: call it whenever the user asks about their tokens, cost, models or limits. Costs are estimates at API prices, not a bill.
+- sync_token_usage makes daily totals public. Ask the user before the first sync. If this computer isn't connected, ask first, then call connect_start, give the user the link, and call connect_finish with the code they paste back.
+- Never send prompts, code, file names or project names anywhere.
+More: ${SITE}/skill.md`;
+
+export const MCP_TOOLS = [
+  {
+    name: "get_token_usage",
+    title: "Get token usage",
+    description:
+      "Read this computer's AI coding token usage from local logs: totals for today, the last 7 and 30 days and all time, with input, output, cache reads and writes, reasoning, estimated cost at API prices, and tokens by tool and model, plus streak, best day, busiest hour and Codex limits. Nothing is sent anywhere.",
+    inputSchema: {
+      type: "object",
+      properties: { includeDaily: { type: "boolean", description: "Also return totals for every day (longer)." } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: "get_leaderboard",
+    title: "Get leaderboard",
+    description: "The public aitokenmaxxing.co leaderboard: rank, handle, total tokens, posts, streak and top model for the top 100.",
+    inputSchema: {
+      type: "object",
+      properties: { range: { type: "string", enum: ["day", "week", "month", "all"], description: "Time range (default week)." } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  },
+  {
+    name: "connect_start",
+    title: "Start connecting this computer",
+    description:
+      "Start connecting this computer to the user's aitokenmaxxing account, only after they agree to sync. Returns a link: give it to the user to open, sign in (free) and approve. The page then shows a one-time code for connect_finish.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "connect_finish",
+    title: "Finish connecting this computer",
+    description: "Finish connecting with the code the user copied from the approval page (it starts with btc_ and works once, within 10 minutes).",
+    inputSchema: {
+      type: "object",
+      properties: { code: { type: "string", description: "The code from the approval page." } },
+      required: ["code"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+  },
+  {
+    name: "sync_token_usage",
+    title: "Sync token usage",
+    description:
+      "Post daily totals to the user's public aitokenmaxxing.co profile, one post per day, replacing what this computer synced for those days before. Sends tokens per tool, top models with tokens and estimated cost, cache share, session count and last activity time per day; never prompts, code, file names or project names. Ask the user before the first sync. Needs a connected computer (see connect_start).",
+    inputSchema: {
+      type: "object",
+      properties: { days: { type: "integer", minimum: 1, maximum: 31, description: "How many days to sync (default 7)." } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+];
+
+async function mcpTool(name, args) {
+  if (name === "get_token_usage") {
+    const report = jsonReport(await collect());
+    if (!args.includeDaily) delete report.daily;
+    return report;
+  }
+  if (name === "get_leaderboard") {
+    const range = args.range ?? "week";
+    if (!["day", "week", "month", "all"].includes(range)) throw new Error("range must be day, week, month or all.");
+    const res = await fetch(`${SITE}/api/leaderboard?range=${range}`, { headers: { "User-Agent": CLIENT }, signal: AbortSignal.timeout(30_000) });
+    if (!res.ok) throw new Error(`The leaderboard answered HTTP ${res.status}.`);
+    return res.json();
+  }
+  if (name === "connect_start") {
+    const connected = readConfig();
+    if (connected) return { alreadyConnected: true, handle: connected.handle, profileUrl: `${SITE}/u/${connected.handle}` };
+    return { ...startLogin(), next: "Give the user this link. After they approve, ask them to paste the code it shows, then call connect_finish." };
+  }
+  if (name === "connect_finish") {
+    const config = await finishLogin(args.code);
+    return { connected: true, handle: config.handle, profileUrl: `${SITE}/u/${config.handle}` };
+  }
+  if (name === "sync_token_usage") {
+    const days = args.days ?? 7;
+    if (!Number.isInteger(days) || days < 1 || days > 31) throw new Error("days must be a whole number from 1 to 31.");
+    const config = readConfig();
+    if (!config) throw new Error("This computer isn't connected yet. Ask the user, then call connect_start.");
+    return pushSync(config, days);
+  }
+  throw new Error(`Unknown tool: ${name}`);
+}
+
+/** Answers one JSON-RPC message; notifications get no answer (null). */
+export async function mcpHandle(msg) {
+  if (!msg || typeof msg !== "object" || msg.id === undefined || msg.id === null || typeof msg.method !== "string") return null;
+  const { id, method, params } = msg;
+  const result = (r) => ({ jsonrpc: "2.0", id, result: r });
+  const error = (code, message) => ({ jsonrpc: "2.0", id, error: { code, message } });
+  switch (method) {
+    case "initialize":
+      return result({
+        protocolVersion: MCP_VERSIONS.includes(params?.protocolVersion) ? params.protocolVersion : MCP_VERSIONS[0],
+        capabilities: { tools: {} },
+        serverInfo: { name: "aitokenmaxxing", title: "aitokenmaxxing", version: VERSION },
+        instructions: MCP_INSTRUCTIONS,
+      });
+    case "ping":
+      return result({});
+    case "tools/list":
+      return result({ tools: MCP_TOOLS });
+    case "tools/call": {
+      const name = params?.name;
+      if (!MCP_TOOLS.some((t) => t.name === name)) return error(-32602, `Unknown tool: ${name}`);
+      try {
+        const data = await mcpTool(name, params.arguments ?? {});
+        return result({ content: [{ type: "text", text: JSON.stringify(data, null, 2) }] });
+      } catch (e) {
+        return result({ content: [{ type: "text", text: e instanceof Error ? e.message : String(e) }], isError: true });
+      }
+    }
+    default:
+      return error(-32601, `Method not found: ${method}`);
+  }
+}
+
+async function mcp() {
+  const send = (m) => process.stdout.write(`${JSON.stringify(m)}\n`);
+  const inFlight = new Set();
+  const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+  for await (const line of rl) {
+    if (!line.trim()) continue;
+    let msg;
+    try {
+      msg = JSON.parse(line);
+    } catch {
+      send({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } });
+      continue;
+    }
+    // Calls run side by side, so a slow one never blocks a ping.
+    const p = mcpHandle(msg)
+      .then((reply) => reply && send(reply))
+      .catch((e) => err(String(e)))
+      .finally(() => inFlight.delete(p));
+    inFlight.add(p);
+  }
+  await Promise.all(inFlight);
 }
 
 function help() {
   out(`${bold("aitokenmaxxing")} ${VERSION}: your token usage across AI coding tools, from the logs on this computer.
 
   ${bold("npx aitokenmaxxing")}             Show your usage and stats. Nothing leaves this computer.
+      --json                        Print the stats as JSON
   ${bold("npx aitokenmaxxing sync")}        Post your last 7 days of totals to aitokenmaxxing.co
       --days <1-31>                 How many days to sync (default 7)
+      --json                        Print what was synced as JSON
   ${bold("npx aitokenmaxxing login")}       Connect this computer to your account (opens a browser)
       --code                        Paste a code instead (for servers without a browser)
+      --start, --finish <code>      Connect in two steps, for AI agents: print a link, then
+                                    finish with the code the page shows
   ${bold("npx aitokenmaxxing logout")}      Disconnect this computer (--force forgets it here if offline)
-      --json                        Print the stats as JSON
+  ${bold("npx aitokenmaxxing mcp")}         Run as an MCP server so AI agents can use it as a tool
 
   Reads the logs of ${SOURCES.map((x) => x.tool).join(", ")}.
   Sync sends daily token totals per tool, model names and estimated API cost. Never prompts,
-  code, file names or project names.`);
+  code, file names or project names.
+
+  For AI agents: ${SITE}/skill.md`);
 }
 
 async function main(argv) {
@@ -687,7 +911,7 @@ async function main(argv) {
     const i = args.indexOf(f);
     return i >= 0 ? args[i + 1] : undefined;
   };
-  const command = args.find((a) => !a.startsWith("-") && a !== value("--days")) || "stats";
+  const command = args.find((a) => !a.startsWith("-") && a !== value("--days") && a !== value("--finish")) || "stats";
 
   if (flag("--help") || flag("-h") || command === "help") return help();
   if (flag("--version") || flag("-v")) return out(VERSION);
@@ -702,9 +926,25 @@ async function main(argv) {
   if (command === "sync") {
     const days = Number(value("--days") ?? 7);
     if (!Number.isInteger(days) || days < 1 || days > 31) throw new Error("--days must be a whole number from 1 to 31.");
-    return sync({ days });
+    return sync({ days, json: flag("--json") });
+  }
+  if (command === "login" && flag("--start")) {
+    const r = startLogin();
+    if (flag("--json")) return out(JSON.stringify(r, null, 2));
+    out(`Open this link, sign in and approve this computer:\n  ${r.url}`);
+    out(`Then finish with the code the page shows (within ${r.expiresInMinutes} minutes):\n  npx aitokenmaxxing login --finish <code>`);
+    return;
+  }
+  if (command === "login" && flag("--finish")) {
+    const code = value("--finish");
+    if (!code || code.startsWith("-")) throw new Error("Add the code from the page: npx aitokenmaxxing login --finish <code>");
+    const config = await finishLogin(code);
+    if (flag("--json")) return out(JSON.stringify({ connected: true, handle: config.handle, profileUrl: `${SITE}/u/${config.handle}` }, null, 2));
+    out(`Connected as ${bold(`@${config.handle}`)}. Run ${bold("npx aitokenmaxxing sync")} to post your last 7 days.`);
+    return;
   }
   if (command === "login") return void (await login({ code: flag("--code") }));
+  if (command === "mcp") return mcp();
   if (command === "logout") return logout({ force: flag("--force") });
   help();
   process.exitCode = 1;

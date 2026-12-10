@@ -1,0 +1,22 @@
+{
+  "name": "aitokenmaxxing",
+  "description": "Count the AI tokens you burn across your coding agents and compare on aitokenmaxxing.co.",
+  "owner": {
+    "name": "SparkTech Studios",
+    "url": "https://www.aitokenmaxxing.co"
+  },
+  "metadata": {
+    "pluginRoot": "./plugins"
+  },
+  "plugins": [
+    {
+      "name": "aitokenmaxxing",
+      "source": "./plugins/aitokenmaxxing",
+      "description": "Count the tokens your coding agents burn (Claude Code, Codex, Gemini CLI and 13 more), see the cost at API prices, and keep a streak on the aitokenmaxxing.co leaderboard.",
+      "homepage": "https://www.aitokenmaxxing.co/developers",
+      "repository": "https://github.com/Shoberman2/token-comp",
+      "category": "productivity",
+      "skills": ["./skills/aitokenmaxxing"]
+    }
+  ]
+}
