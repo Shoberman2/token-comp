@@ -110,9 +110,11 @@ export default function DevelopersPage() {
       <section className="flex flex-col gap-4">
         <h2 className={h2}>Add It As A Tool</h2>
         <p className={body}>
-          Run it as an MCP server and your agent gets five tools: <code className={code}>get_token_usage</code>,{" "}
+          Run it as an MCP server and your agent gets six tools: <code className={code}>get_token_usage</code>,{" "}
           <code className={code}>get_leaderboard</code>, <code className={code}>connect_start</code>,{" "}
-          <code className={code}>connect_finish</code> and <code className={code}>sync_token_usage</code>.
+          <code className={code}>connect_finish</code>, <code className={code}>sync_token_usage</code> and{" "}
+          <code className={code}>set_posting_rule</code>. Before posting, the agent asks you: post this time, post every
+          day without asking, or not now.
         </p>
         <CopyCommand command="claude mcp add aitokenmaxxing -- npx -y aitokenmaxxing mcp" wrap />
         <p className={body}>
