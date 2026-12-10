@@ -13,8 +13,10 @@ Coding agents can read [aitokenmaxxing.co/skill.md](https://www.aitokenmaxxing.c
 
 - `npx aitokenmaxxing --json` prints your usage as JSON. Nothing is sent.
 - `npx aitokenmaxxing login --start` prints a link and exits. You approve it in your browser, and the page shows a code. The agent finishes with `npx aitokenmaxxing login --finish <code>`, so nothing waits in between.
-- `npx aitokenmaxxing sync --json` says what was posted.
-- `npx aitokenmaxxing mcp` runs it as an MCP server with five tools: `get_token_usage`, `get_leaderboard`, `connect_start`, `connect_finish` and `sync_token_usage`.
+- Under the ask rule, `npx aitokenmaxxing sync --json` and the MCP tool `sync_token_usage` preview what would go on your public profile and in your friends' feeds. There is nothing to ask about if the window has no usage.
+- By default, agents ask each time. They offer post this time (`--post once` or `post: "once"`), post every day without asking (`--post daily` or `post: "daily"`), or not now. If you choose not now, they skip the upload and wait until tomorrow to ask again.
+- `npx aitokenmaxxing posting` shows your rule. Set it with `posting ask` or `posting daily`, or use the MCP tool `set_posting_rule`. The daily rule applies each time an agent or script runs a sync.
+- `npx aitokenmaxxing mcp` serves six tools. They are `get_token_usage`, `get_leaderboard`, `connect_start`, `connect_finish`, `sync_token_usage` and `set_posting_rule`.
 
 ```sh
 claude mcp add aitokenmaxxing -- npx -y aitokenmaxxing mcp
@@ -75,7 +77,7 @@ Claude Code deletes logs older than 30 days unless `cleanupPeriodDays` is raised
 
 ## Sync
 
-`npx aitokenmaxxing sync` connects this computer to your aitokenmaxxing account the first time: it opens a browser page where you approve it. Each synced day becomes one post on your profile, updated every time you sync.
+At a terminal, `npx aitokenmaxxing sync` posts and opens a browser for approval the first time you connect. With redirected output, pass `--post once` or `--post daily` to post, or set your rule to daily. Each synced day becomes one post on your profile, updated every time you sync.
 
 It sends, for each day: total tokens per tool, the top models with their tokens and estimated cost, the cache share, the number of sessions and the time of the last activity. It never sends prompts, code, file names or project names.
 

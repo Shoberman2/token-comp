@@ -1,6 +1,6 @@
 {
   "name": "aitokenmaxxing",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "See how many tokens you burn across your AI coding tools (Claude Code, Codex, Gemini CLI, Grok Build, OpenCode and more), with stats only your logs know. Optionally sync your daily totals to aitokenmaxxing.co.",
   "type": "module",
   "bin": {
