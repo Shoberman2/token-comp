@@ -1,15 +1,48 @@
-# Burnt
+# aitokenmaxxing
 
-Burnt is a screenshot-first AI token usage tracker. The web and native iOS apps share real Supabase accounts, public profiles, avatar and screenshot uploads, personalized feeds, tracked AI models, streaks, and leaderboards ranked by tokens used.
+**See how many tokens your AI coding agents burn, what that would cost, and where you rank.** One command reads the usage logs that Claude Code, Codex, Gemini CLI, GitHub Copilot, OpenCode and 11 more coding tools already keep on your computer. Sync your daily totals to [aitokenmaxxing.co](https://www.aitokenmaxxing.co) to keep a streak, follow friends, run a team board and climb the leaderboard.
+
+```sh
+npx aitokenmaxxing          # your usage and stats; nothing leaves your computer
+npx aitokenmaxxing sync     # post your last 7 days to your profile
+```
+
+Free. Needs Node.js 18 or newer on macOS, Linux or Windows. [npm](https://www.npmjs.com/package/aitokenmaxxing) · [Website](https://www.aitokenmaxxing.co) · [For developers](https://www.aitokenmaxxing.co/developers)
+
+## What You Get
+
+- Tokens and cost at API prices for today, the last 7 and 30 days, and all time, split by tool and model
+- Cache share, reasoning tokens, subagent share, busiest hour, biggest day and session, and your Codex 5-hour and weekly limits
+- A public profile with daily burns, a streak, followers and a feed
+- Friend invite links and team boards, plus the global [leaderboard](https://www.aitokenmaxxing.co/leaderboard)
+
+## Private By Design
+
+The command reads local logs and opens databases read-only. `npx aitokenmaxxing` sends nothing. `sync` sends, for each day, tokens per tool, the top models with their tokens and estimated cost, the cache share, the number of sessions and the time of the last activity. Never prompts, code, file names or project names. Details: [how tokens and cost are counted](https://www.aitokenmaxxing.co/guides/how-tokens-and-cost-are-counted).
+
+## Let Your Agent Set It Up
+
+Paste this into Claude Code, Codex, OpenClaw or any agent that can run commands:
+
+```text
+Read https://www.aitokenmaxxing.co/skill.md and follow it to show me my AI token usage.
+```
+
+Or add it as a tool: `claude mcp add aitokenmaxxing -- npx -y aitokenmaxxing mcp` (listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.Shoberman2/aitokenmaxxing`). The agent asks before it posts anything.
+
+## Development
+
+This repo holds the website, the iPhone app, the command line tool and the agent skill.
 
 ```text
 tokenizer/
-├─ web/     Next.js 16 web app
+├─ web/     Next.js 16 web app (www.aitokenmaxxing.co)
 ├─ ios/     Native SwiftUI app
+├─ cli/     The aitokenmaxxing command (npm), no dependencies
 └─ plugins/ Agent skill and Claude Code plugin (also served at /skill.md)
 ```
 
-## Agent Skill
+### Agent Skill
 
 Coding agents can check and sync their human's token usage with the aitokenmaxxing skill in `plugins/aitokenmaxxing/skills/aitokenmaxxing`. The website serves the same files at [/skill.md](https://www.aitokenmaxxing.co/skill.md), [/heartbeat.md](https://www.aitokenmaxxing.co/heartbeat.md) and [/skill.json](https://www.aitokenmaxxing.co/skill.json), so editing them here updates the site on the next deploy. Bump the version in `plugins/aitokenmaxxing/.claude-plugin/plugin.json` and the skill's `metadata.version` together.
 
@@ -19,7 +52,7 @@ claude plugin install aitokenmaxxing --marketplace Shoberman2/token-comp    # Cl
 claude plugin validate . && claude plugin validate ./plugins/aitokenmaxxing # check after edits
 ```
 
-## Web
+### Web
 
 ```bash
 cd web
@@ -29,11 +62,11 @@ npm run dev
 
 Open `http://localhost:3000`.
 
-### Theming
+#### Theming
 
 Both apps ship dark and light modes. The web app follows the system theme by default; the sun/moon toggle in the nav saves an explicit choice to `localStorage` (applied before first paint, no flash). The iOS app follows the system appearance, with a System/Dark/Light picker in Account settings.
 
-### Supabase
+#### Supabase
 
 The web app requires Supabase for real sign-ups, posting, following, profile editing, and avatar upload. Without Supabase env vars, it intentionally starts empty and does not create fake accounts.
 
@@ -64,7 +97,7 @@ The migrations create:
 - public best-token-day profile stats
 - join codes for `/join/[code]`
 
-## Validation
+### Validation
 
 ```bash
 cd web
@@ -72,7 +105,7 @@ npm run lint
 npm run build
 ```
 
-## iOS
+### iOS
 
 ```bash
 cd ios
