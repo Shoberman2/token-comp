@@ -35,6 +35,13 @@ export function Nav() {
   const isAuth = pathname === "/login";
   const [profile, setProfile] = useState<Profile | null>(null);
   const menu = useRef<HTMLDialogElement>(null);
+  const menuTop = useRef<HTMLDivElement>(null);
+
+  // Open the phone menu with focus on the menu itself, so no ring lands on the close button.
+  function openMenu() {
+    menu.current?.showModal();
+    menuTop.current?.focus();
+  }
 
   useEffect(() => {
     let alive = true;
@@ -130,7 +137,7 @@ export function Nav() {
                 </Link>
                 <button
                   type="button"
-                  onClick={() => menu.current?.showModal()}
+                  onClick={openMenu}
                   aria-label="Open menu"
                   aria-haspopup="dialog"
                   className="btn btn-quiet btn-round"
@@ -156,7 +163,7 @@ export function Nav() {
           className="sheet bg-ink text-bone md:hidden"
         >
           <div className="flex flex-col gap-6 p-6">
-            <div className="flex items-center justify-between">
+            <div ref={menuTop} tabIndex={-1} className="flex items-center justify-between outline-none">
               <Logo size={22} />
               <button
                 type="button"
