@@ -42,6 +42,10 @@ export type Insights = {
 
 export type WeekSnapshot = {
   totalTokens: number;
+  /** Estimated cost at API prices of everything synced in the last seven days. */
+  totalCost: number;
+  /** Each model's estimated cost at API prices, biggest first. `share` is its part of the spend. */
+  spend: { name: string; tokens: number; cost: number; share: number }[];
   people: number;
   leaders: { handle: string; displayName: string; avatarUrl: string | null; tokens: number; topModel: string | null }[];
   models: Share[];
@@ -75,6 +79,21 @@ function list(value: unknown): { name: string; tokens: number }[] {
     .filter((r): r is Record<string, unknown> => typeof r === "object" && r !== null)
     .map((r) => ({ name: typeof r.name === "string" ? r.name.slice(0, 80) : "", tokens: num(r.tokens) }))
     .filter((r) => r.name && r.tokens > 0);
+}
+
+/** A synced day's models with the estimated cost the CLI sent for each. */
+function modelCosts(breakdown: unknown): { name: string; tokens: number; cost: number }[] {
+  if (!breakdown || typeof breakdown !== "object" || Array.isArray(breakdown)) return [];
+  const rows = (breakdown as Record<string, unknown>).models;
+  if (!Array.isArray(rows)) return [];
+  return rows
+    .filter((r): r is Record<string, unknown> => typeof r === "object" && r !== null)
+    .map((r) => ({
+      name: typeof r.name === "string" ? r.name.slice(0, 80) : "",
+      tokens: num(r.tokens),
+      cost: num(r.cost),
+    }))
+    .filter((r) => r.name && r.cost > 0);
 }
 
 type BurnRow = { usage_day: string | null; tokens: number | string; cost: number | string | null; breakdown: unknown };
@@ -293,12 +312,21 @@ export const weekSnapshot = unstable_cache(
     const people = new Map<string, { tokens: number; models: Map<string, number> }>();
     const models = new Map<string, number>();
     const tools = new Map<string, number>();
+    const spend = new Map<string, { tokens: number; cost: number }>();
     let totalTokens = 0;
+    let totalCost = 0;
     let biggest: (typeof data)[number] | null = null;
     for (const row of data) {
       const d = toSyncDay(row);
       if (!d) continue;
       totalTokens += d.tokens;
+      totalCost += d.cost;
+      for (const m of modelCosts(row.breakdown)) {
+        const t = spend.get(m.name) ?? { tokens: 0, cost: 0 };
+        t.tokens += m.tokens;
+        t.cost += m.cost;
+        spend.set(m.name, t);
+      }
       if (row.image_url && (!biggest || d.tokens > num(biggest.tokens))) biggest = row;
       const p = people.get(row.user_id) ?? { tokens: 0, models: new Map<string, number>() };
       p.tokens += d.tokens;
@@ -322,8 +350,15 @@ export const weekSnapshot = unstable_cache(
     const split = (rows: { name: string; tokens: number }[]) =>
       shares(new Map(rows.map((r) => [r.name, r.tokens])), 3);
 
+    const modelSpend = [...spend.values()].reduce((sum, m) => sum + m.cost, 0) || 1;
+
     return {
       totalTokens,
+      totalCost,
+      spend: [...spend.entries()]
+        .sort((a, b) => b[1].cost - a[1].cost)
+        .slice(0, 6)
+        .map(([name, m]) => ({ name, tokens: m.tokens, cost: m.cost, share: m.cost / modelSpend })),
       people: people.size,
       leaders: top
         .filter(([id]) => profiles.has(id))
@@ -356,6 +391,6 @@ export const weekSnapshot = unstable_cache(
           : null,
     };
   },
-  ["week-snapshot-v2"],
+  ["week-snapshot-v3"],
   { revalidate: 300 },
 );

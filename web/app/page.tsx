@@ -6,6 +6,7 @@ import { HomeHero } from "@/components/HomeHero";
 import { JsonLd } from "@/components/JsonLd";
 import { LiveBoard } from "@/components/LiveBoard";
 import { ProductHuntBadge } from "@/components/ProductHuntBadge";
+import { SpendBoard } from "@/components/SpendBoard";
 import { ToolMarquee } from "@/components/ToolMarquee";
 import { faqJsonLd } from "@/lib/faq";
 import { compact } from "@/lib/format";
@@ -103,6 +104,19 @@ export default async function Home() {
           <LiveBoard snapshot={snapshot} />
         </section>
       ) : null}
+
+      <section aria-labelledby="spend-title" className="flex flex-col items-center gap-10 text-center">
+        <div>
+          <h2 id="spend-title" className={h2}>
+            See Your Spend On Every Model
+          </h2>
+          <p className={lead}>Tokens and estimated cost for each model you use, at API prices.</p>
+        </div>
+        {snapshot && snapshot.spend.length >= 2 ? <SpendBoard snapshot={snapshot} /> : null}
+        <Link href="/start" className="btn btn-soft btn-lg">
+          Check your spend
+        </Link>
+      </section>
 
       <section aria-labelledby="friends-title" className="flex flex-col items-center gap-10 text-center">
         <div>
