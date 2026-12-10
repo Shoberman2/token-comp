@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Flame } from "lucide-react";
 import type { Me } from "@/lib/types";
 
 export function StreakChip() {
@@ -19,11 +20,12 @@ export function StreakChip() {
 
   return (
     <span
-      className={`lit flex items-center gap-1.5 rounded-full bg-panel px-3 py-1.5 text-xs font-bold text-bone ${
-        me.postedToday ? "" : "opacity-80"
+      className={`flex items-center gap-1.5 whitespace-nowrap text-[14px] font-semibold tabular ${
+        me.postedToday ? "text-bone" : "text-fog"
       }`}
       title={me.postedToday ? "Streak locked in for today" : "Sync today to keep your streak"}
     >
+      <Flame size={15} aria-hidden />
       {me.streak} day{me.streak === 1 ? "" : "s"}
     </span>
   );

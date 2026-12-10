@@ -55,7 +55,7 @@ export function Leaderboard() {
             className="flex flex-col gap-3"
           >
             <Podium top3={top3} />
-            <ol className="flex flex-col gap-2">
+            <ol className="mt-2 flex flex-col gap-1">
               {rest.map((e, i) => (
                 <Row key={e.handle} e={e} pct={(e.totalTokens / leaderTotal) * 100} delay={i * 0.03} />
               ))}
@@ -99,7 +99,7 @@ function Podium({ top3 }: { top3: RankEntry[] }) {
   ]);
 
   return (
-    <div className="grid grid-cols-3 items-end gap-2.5">
+    <div className="grid grid-cols-3 items-end gap-2.5 sm:gap-4">
       {order.map((e, i) => (
         <motion.div
           key={e.handle}
@@ -144,14 +144,14 @@ function Row({ e, pct, delay }: { e: RankEntry; pct: number; delay: number }) {
       initial={{ opacity: 0, x: -8 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ delay }}
-      className="glass card-hover relative overflow-hidden rounded-card"
+      className="relative overflow-hidden rounded-2xl transition hover:bg-panel-2"
     >
       <div
-        className="absolute inset-y-0 left-0 bg-bone/[0.05]"
+        className="absolute inset-y-0 left-0 rounded-2xl bg-bone/[0.04]"
         style={{ width: `${Math.max(6, pct)}%` }}
       />
-      <Link href={`/u/${e.handle}`} className="relative flex items-center gap-3 p-2.5">
-        <div className="w-5 text-center font-display text-sm font-bold text-dim tabular">{e.rank}</div>
+      <Link href={`/u/${e.handle}`} className="relative flex items-center gap-3 p-2.5 sm:gap-4 sm:px-4">
+        <div className="w-6 text-center font-display text-[15px] font-bold text-dim tabular">{e.rank}</div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={e.imageUrl}
@@ -160,19 +160,19 @@ function Row({ e, pct, delay }: { e: RankEntry; pct: number; delay: number }) {
         />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <Avatar name={e.displayName} handle={e.handle} src={e.avatar} size={18} />
-            <span className="truncate text-sm font-semibold text-bone">{e.displayName}</span>
+            <Avatar name={e.displayName} handle={e.handle} src={e.avatar} size={20} />
+            <span className="truncate text-[15px] font-semibold text-bone">{e.displayName}</span>
           </div>
-          <div className="flex items-center gap-2 truncate text-xs text-fog">
+          <div className="flex items-center gap-2 truncate text-[14px] text-fog">
             <span className="truncate">@{e.handle}</span>
             <StreakBadge n={e.streak} className="text-[11px]" />
           </div>
         </div>
         <div className="pr-1 text-right">
-          <div className="font-display text-base font-bold">
-            <Counter className="silver" value={e.totalTokens} />
+          <div className="font-display text-[18px] font-bold">
+            <Counter value={e.totalTokens} />
           </div>
-          <div className="text-[10px] text-dim">
+          <div className="text-[13px] text-dim">
             {e.posts > 1 ? `${e.posts} burns · ` : ""}
             {timeAgo(e.lastBurnAt)}
           </div>
@@ -199,8 +199,8 @@ function LoadingState() {
 
 function EmptyState() {
   return (
-    <div className="glass flex flex-col items-center gap-3 rounded-card px-6 py-16 text-center">
-      <p className="text-sm text-fog">Nobody&apos;s synced in this window yet.</p>
+    <div className="flex flex-col items-center gap-3 rounded-[24px] bg-panel-2 px-6 py-16 text-center">
+      <p className="text-[16px] text-fog">Nobody&apos;s synced in this window yet.</p>
       <Link href="/start" className="font-display text-sm font-bold text-bone underline underline-offset-4">
         Be the first
       </Link>

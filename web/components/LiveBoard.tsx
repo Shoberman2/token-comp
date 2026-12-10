@@ -1,7 +1,5 @@
 import Link from "next/link";
 import { Avatar } from "./Avatar";
-import { ModelLogo } from "./ModelLogo";
-import { ToolTile } from "./ToolLogo";
 import { compact } from "@/lib/format";
 import type { Share, WeekSnapshot } from "@/lib/insights";
 
@@ -10,8 +8,8 @@ function pct(share: number) {
   return share > 0 && share < 0.01 ? "<1%" : `${Math.round(share * 100)}%`;
 }
 
-const panel = "glass flex flex-col gap-6 rounded-card p-5 sm:p-7";
-const title = "font-display text-lg font-bold tracking-tight";
+const panel = "flex flex-col gap-6 rounded-[28px] bg-panel-2 p-6 sm:p-8";
+const title = "font-display text-xl font-bold tracking-tight";
 
 /**
  * The last seven days across everyone who syncs: who burned the most, on which models, and the
@@ -40,14 +38,8 @@ export function LiveBoard({ snapshot }: { snapshot: WeekSnapshot }) {
                     <Avatar name={l.displayName} handle={l.handle} src={l.avatarUrl} size={36} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[15px] font-semibold text-bone">{l.displayName}</span>
-                      {l.topModel ? (
-                        <span className="mt-0.5 flex items-center gap-1.5 text-sm text-fog">
-                          <ModelLogo name={l.topModel} size={18} className="rounded-[5px]" />
-                          <span className="truncate">{l.topModel}</span>
-                        </span>
-                      ) : (
-                        <span className="block truncate text-sm text-fog">@{l.handle}</span>
-                      )}
+                      {/* Only the handle: what someone uses stays on their own profile. */}
+                      <span className="block truncate text-[15px] text-fog">@{l.handle}</span>
                     </span>
                     <span className="font-display text-[17px] font-bold tabular">{compact(l.tokens)}</span>
                   </Link>
@@ -82,16 +74,12 @@ export function LiveBoard({ snapshot }: { snapshot: WeekSnapshot }) {
   );
 }
 
-function Logo({ name, kind, size }: { name: string; kind: "model" | "tool"; size: number }) {
-  return kind === "model" ? <ModelLogo name={name} size={size} /> : <ToolTile name={name} size={size} />;
-}
-
-function ShareBars({ rows, kind }: { rows: Share[]; kind: "model" | "tool" }) {
+// Models and tools go by their full names. The letter tiles ("C", "G") read as other companies.
+function ShareBars({ rows }: { rows: Share[]; kind: "model" | "tool" }) {
   return (
     <ul className="flex flex-col gap-4">
       {rows.map((r) => (
         <li key={r.name} className="flex items-center gap-3.5">
-          <Logo name={r.name} kind={kind} size={36} />
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <div className="flex items-baseline justify-between gap-3 text-[15px]">
               <span className="truncate font-semibold text-bone">{r.name}</span>
@@ -157,7 +145,7 @@ function BiggestDay({ day }: { day: NonNullable<WeekSnapshot["showcase"]> }) {
   );
 }
 
-function MiniList({ label, rows, kind }: { label: string; rows: Share[]; kind: "model" | "tool" }) {
+function MiniList({ label, rows }: { label: string; rows: Share[]; kind: "model" | "tool" }) {
   if (rows.length === 0) return null;
   return (
     <div className="flex flex-col gap-3">
@@ -165,7 +153,6 @@ function MiniList({ label, rows, kind }: { label: string; rows: Share[]; kind: "
       <ul className="flex flex-col gap-2.5">
         {rows.map((r) => (
           <li key={r.name} className="flex items-center gap-2.5 text-[15px]">
-            <Logo name={r.name} kind={kind} size={28} />
             <span className="min-w-0 flex-1 truncate font-medium text-bone">{r.name}</span>
             <span className="shrink-0 text-sm text-fog tabular">{pct(r.share)}</span>
           </li>

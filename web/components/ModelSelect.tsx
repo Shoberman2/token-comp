@@ -54,9 +54,7 @@ export function ModelSelect({
             onChange(next);
           }
         }}
-        className={`lit w-full rounded-(--radius-control) bg-ink/70 px-3 text-sm outline-none ${
-          compact ? "py-2" : "py-3"
-        }`}
+        className={`field ${compact ? "h-10" : ""}`}
       >
         {options.map((model) => (
           <option key={model} value={model}>
@@ -75,7 +73,7 @@ export function ModelSelect({
             onChange(next);
           }}
           placeholder="Type the model name"
-          className="lit w-full rounded-(--radius-control) bg-ink/70 px-3 py-3 text-sm outline-none placeholder:text-smoke"
+          className="field"
         />
       ) : null}
     </div>

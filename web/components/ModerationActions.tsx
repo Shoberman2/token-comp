@@ -63,30 +63,30 @@ export function ModerationActions({
   return (
     <div className="relative">
       <details ref={menu} className="relative">
-        <summary aria-label={burnId ? "Post actions" : "Profile actions"} className="grid size-11 cursor-pointer list-none place-items-center rounded-(--radius-control) text-xl text-fog hover:bg-ash [&::-webkit-details-marker]:hidden">
+        <summary aria-label={burnId ? "Post actions" : "Profile actions"} className="grid size-11 cursor-pointer list-none place-items-center rounded-full text-xl text-fog transition hover:bg-panel-2 hover:text-bone [&::-webkit-details-marker]:hidden">
           …
         </summary>
-        <div className="absolute right-0 top-full z-20 grid min-w-max gap-1 rounded-(--radius-control) border border-line bg-ash p-2 text-bone shadow-lg">
-          <button type="button" onClick={() => open("report")} className="min-h-11 rounded-(--radius-control) px-3 text-left hover:bg-ink">{reportLabel}</button>
-          <button type="button" onClick={() => open("block")} className="min-h-11 rounded-(--radius-control) px-3 text-left hover:bg-ink">Block @{handle}</button>
+        <div className="absolute right-0 top-full z-20 grid min-w-max gap-1 rounded-2xl bg-ink p-2 text-bone shadow-[0_1px_2px_rgba(0,0,0,0.06),0_16px_40px_-12px_rgba(0,0,0,0.3)] lit">
+          <button type="button" onClick={() => open("report")} className="min-h-11 rounded-xl px-4 text-left hover:bg-panel-2">{reportLabel}</button>
+          <button type="button" onClick={() => open("block")} className="min-h-11 rounded-xl px-4 text-left hover:bg-panel-2">Block @{handle}</button>
         </div>
       </details>
-      <dialog ref={dialog} aria-label={action === "report" ? reportLabel : `Block @${handle}`} onCancel={(event) => { if (busy) event.preventDefault(); }} className="fixed inset-0 m-auto w-[calc(100%-2.5rem)] max-w-md rounded-card border border-line bg-ink p-5 text-bone backdrop:bg-black/60">
+      <dialog ref={dialog} aria-label={action === "report" ? reportLabel : `Block @${handle}`} onCancel={(event) => { if (busy) event.preventDefault(); }} className="fixed inset-0 m-auto w-[calc(100%-2.5rem)] max-w-md rounded-[24px] bg-ink p-6 text-bone shadow-[0_24px_80px_-24px_rgba(0,0,0,0.35)] backdrop:bg-black/40">
         <form onSubmit={submit} className="grid gap-4">
           <h2 className="font-display text-xl font-bold">{action === "report" ? reportLabel : `Block @${handle}?`}</h2>
           {action === "report" ? (
             <>
               <label className="grid gap-2 text-fog">
                 What happened?
-                <textarea required maxLength={500} rows={3} value={reason} onChange={(event) => setReason(event.target.value)} className="rounded-(--radius-control) bg-ash p-3 text-bone" />
+                <textarea required maxLength={500} rows={3} value={reason} onChange={(event) => setReason(event.target.value)} className="rounded-(--radius-control) bg-panel-2 p-3 text-bone outline-none focus:shadow-[0_0_0_2px_var(--ring)]" />
               </label>
               <p className="text-fog">Need help? Email <a href={`mailto:${SUPPORT_EMAIL}`} className="text-bone underline">{SUPPORT_EMAIL}</a>.</p>
             </>
           ) : <p className="text-fog">You’ll stop seeing their profile and posts. You can unblock them in your profile settings.</p>}
           {error && <p role="alert" className="text-fog">{error} {needsAuth && <Link href="/login?mode=sign-in" className="text-bone underline">Sign in</Link>}</p>}
           <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" disabled={busy} onClick={() => dialog.current?.close()} className="min-h-11 px-4 text-fog">Cancel</button>
-            <button type="submit" disabled={busy || (action === "report" && !reason.trim())} className="min-h-11 rounded-(--radius-control) bg-bone px-4 font-semibold text-ink disabled:opacity-50">
+            <button type="button" disabled={busy} onClick={() => dialog.current?.close()} className="btn btn-quiet btn-md">Cancel</button>
+            <button type="submit" disabled={busy || (action === "report" && !reason.trim())} className="btn btn-primary btn-md">
               {busy ? "Working…" : action === "report" ? "Send report" : "Block"}
             </button>
           </div>

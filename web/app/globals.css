@@ -64,9 +64,9 @@
   --font-sans: var(--font-geist), "Geist", system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), "Geist Mono", ui-monospace, monospace;
 
-  /* Radius scale: cards 16, controls 10, chips full */
+  /* Radius scale: cards 16, fields and menus 12, buttons are pills (.btn) */
   --radius-card: 16px;
-  --radius-control: 10px;
+  --radius-control: 12px;
 }
 
 html {
@@ -147,6 +147,109 @@ body {
     border-color: var(--smoke);
     transform: translateY(-1px);
   }
+
+  /* One button for the whole site: a pill with words only. Pick a look (primary, soft, quiet)
+     and a size (sm, md, lg). Primary is the one main action on a screen. */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 999px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.2s cubic-bezier(0.2, 0.6, 0.2, 1), background-color 0.2s ease, color 0.2s ease,
+      opacity 0.2s ease, box-shadow 0.2s ease;
+  }
+  .btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    background: var(--bone);
+    color: var(--ink);
+  }
+  .btn-primary:hover:not(:disabled) {
+    box-shadow: 0 10px 24px -14px var(--ring);
+  }
+  .btn-soft {
+    background: var(--panel-2);
+    color: var(--bone);
+  }
+  .btn-soft:hover:not(:disabled) {
+    background: var(--ash);
+  }
+  .btn-quiet {
+    color: var(--fog);
+  }
+  .btn-quiet:hover:not(:disabled) {
+    color: var(--bone);
+  }
+  .btn-sm {
+    height: 36px;
+    padding: 0 16px;
+    font-size: 14px;
+  }
+  .btn-md {
+    height: 44px;
+    padding: 0 22px;
+    font-size: 15px;
+  }
+  .btn-lg {
+    height: 52px;
+    padding: 0 30px;
+    font-size: 16px;
+  }
+  /* A round button holding one icon (theme switch, close, more). */
+  .btn-round {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+  }
+
+  /* Text fields: a soft fill, no border, a ring on focus. */
+  .field {
+    width: 100%;
+    border-radius: var(--radius-control);
+    background: var(--panel-2);
+    color: var(--bone);
+    font-size: 16px;
+    padding: 0 16px;
+    height: 48px;
+    outline: none;
+    transition: box-shadow 0.15s ease;
+  }
+  .field:focus,
+  .field:focus-within {
+    box-shadow: 0 0 0 2px var(--ring);
+  }
+  .field::placeholder {
+    color: var(--dim);
+  }
+}
+
+/* The page column. Wide on a computer, with the same side padding everywhere. */
+.page {
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding-inline: clamp(20px, 4vw, 40px);
+}
+
+/* A reading column inside the page: guides, legal and how-to pages. */
+.reading {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
 }
 
 .tabular {
@@ -235,3 +338,51 @@ body {
 .theme-dark-only { display: none !important; }
 :root[data-theme="dark"] .theme-dark-only { display: block !important; }
 :root[data-theme="dark"] .theme-light-only { display: none !important; }
+
+/* Pop-ups (<dialog class="sheet">): a sheet from the bottom on a phone, a centered window on a
+   computer. The page behind dims. */
+.sheet {
+  width: 100%;
+  max-width: 100%;
+  max-height: 92dvh;
+  margin: auto auto 0;
+  padding: 0 0 env(safe-area-inset-bottom);
+  border: 0;
+  border-radius: 28px 28px 0 0;
+  overflow-y: auto;
+  box-shadow: 0 -12px 48px -16px rgba(0, 0, 0, 0.35);
+}
+.sheet[open] {
+  animation: sheet-up 0.32s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.sheet::backdrop {
+  background: rgba(9, 9, 11, 0.42);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+.sheet[open]::backdrop {
+  animation: fade-in 0.25s ease;
+}
+@media (min-width: 640px) {
+  .sheet {
+    max-width: 520px;
+    margin: auto;
+    border-radius: 28px;
+    box-shadow: 0 24px 80px -24px rgba(0, 0, 0, 0.35);
+  }
+  .sheet[open] {
+    animation: sheet-in 0.26s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+}
+@keyframes sheet-up {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes sheet-in {
+  from { transform: translateY(12px) scale(0.98); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

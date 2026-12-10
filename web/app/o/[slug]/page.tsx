@@ -94,54 +94,60 @@ export default async function OrgPage({ params }: { params: Promise<{ slug: stri
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-8">
       <PageHeader
         title={org.name}
-        sub={`Organization · ${org.visibility === "private" ? "Private" : "Public"} · ${members.length} member${members.length === 1 ? "" : "s"}`}
+        sub={`Team · ${org.visibility === "private" ? "Private" : "Public"} · ${members.length} member${members.length === 1 ? "" : "s"}`}
       />
 
-      <section className="glass flex flex-col gap-1 rounded-card p-2">
-        {ranked.map((m, i) => (
-          <Link
-            key={m.id}
-            href={`/u/${m.handle}`}
-            className="flex items-center gap-3 rounded-(--radius-control) px-3 py-2.5 transition hover:bg-bone/5"
-          >
-            <span className="w-5 text-center font-display text-sm font-bold text-dim tabular">
-              {i + 1}
-            </span>
-            <Avatar name={m.displayName} handle={m.handle} src={m.avatarUrl} size={32} />
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-semibold text-bone">{m.displayName}</div>
-              <div className="truncate text-xs text-fog">
-                @{m.handle}
-                {m.role === "owner" ? " · owner" : ""}
-              </div>
-            </div>
-            <div className="font-display text-sm font-bold silver">
-              {compact(totals.get(m.handle) ?? 0)}
-            </div>
-          </Link>
-        ))}
-      </section>
+      <div className="grid items-start gap-10 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-14">
+        <section aria-labelledby="members-title" className="flex flex-col gap-2 lg:sticky lg:top-24">
+          <h2 id="members-title" className="px-3 text-[15px] font-semibold text-fog">
+            Ranked by tokens
+          </h2>
+          <ol className="flex flex-col">
+            {ranked.map((m, i) => (
+              <li key={m.id}>
+                <Link
+                  href={`/u/${m.handle}`}
+                  className="flex items-center gap-3 rounded-2xl px-3 py-2.5 transition hover:bg-panel-2"
+                >
+                  <span className="w-5 text-center font-display text-sm font-bold text-dim tabular">{i + 1}</span>
+                  <Avatar name={m.displayName} handle={m.handle} src={m.avatarUrl} size={36} />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[15px] font-semibold text-bone">{m.displayName}</div>
+                    <div className="truncate text-sm text-fog">
+                      @{m.handle}
+                      {m.role === "owner" ? " · owner" : ""}
+                    </div>
+                  </div>
+                  <div className="font-display text-[15px] font-bold tabular">{compact(totals.get(m.handle) ?? 0)}</div>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </section>
 
-      {burns.length === 0 ? (
-        <EmptyState title="No burns yet" sub="Posts from members will show up here." />
-      ) : (
-        <div className="flex flex-col gap-6">
-          {burns.map((b, i) => (
-            <BurnCard key={b.id} burn={b} index={i} />
-          ))}
+        <div className="mx-auto w-full max-w-[620px] lg:mx-0">
+          {burns.length === 0 ? (
+            <EmptyState title="No burns yet" sub="Posts from members will show up here." />
+          ) : (
+            <div className="flex flex-col gap-6">
+              {burns.map((b, i) => (
+                <BurnCard key={b.id} burn={b} index={i} />
+              ))}
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }
 
 function EmptyState({ title, sub }: { title: string; sub: string }) {
   return (
-    <div className="glass mt-2 flex flex-col items-center gap-3 rounded-card px-6 py-16 text-center">
-      <span className="grid h-12 w-12 place-items-center rounded-full border border-line text-fog">
+    <div className="reading mt-2 flex flex-col items-center gap-3 rounded-[24px] bg-panel-2 px-6 py-16 text-center">
+      <span className="grid h-12 w-12 place-items-center rounded-full bg-ink text-fog">
         {title.startsWith("Private") ? <Lock size={20} /> : <Building2 size={20} />}
       </span>
       <div>

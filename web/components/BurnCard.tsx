@@ -28,16 +28,16 @@ export function BurnCard({
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-60px" }}
       transition={{ delay: Math.min(index, 6) * 0.04, ease: [0.22, 1, 0.36, 1] }}
-      className="glass card-hover overflow-hidden rounded-card"
+      className="glass card-hover overflow-hidden rounded-[24px]"
     >
       <div className="relative z-10 flex items-center">
-        <Link href={`/u/${burn.handle}`} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3">
-          <Avatar name={burn.displayName} handle={burn.handle} src={burn.avatarUrl} size={36} />
+        <Link href={`/u/${burn.handle}`} className="flex min-w-0 flex-1 items-center gap-3 px-5 py-4">
+          <Avatar name={burn.displayName} handle={burn.handle} src={burn.avatarUrl} size={40} />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-semibold text-bone">{burn.displayName}</div>
-            <div className="truncate text-xs text-fog">@{burn.handle}</div>
+            <div className="truncate text-[15px] font-semibold text-bone">{burn.displayName}</div>
+            <div className="truncate text-[14px] text-fog">@{burn.handle}</div>
           </div>
-          <div className="text-xs text-dim">{timeAgo(burn.createdAt)}</div>
+          <div className="text-[14px] text-dim">{timeAgo(burn.createdAt)}</div>
         </Link>
         {burn.userId && burn.userId !== viewerId && (
           <div className="mr-2">
@@ -58,7 +58,7 @@ export function BurnCard({
       <Link
         href={`/b/${burn.id}`}
         aria-label={`Open ${burn.displayName}'s burn`}
-        className="relative block overflow-hidden border-y border-line bg-ink"
+        className="relative block overflow-hidden bg-ink"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -84,7 +84,7 @@ export function BurnCard({
       </Link>
 
       {burn.caption ? (
-        <p className="px-4 py-3 text-sm">
+        <p className="px-5 pt-4 text-[15px]">
           <span className="font-semibold text-bone">@{burn.handle}</span>{" "}
           <span className="text-fog">{burn.caption}</span>
         </p>
@@ -92,8 +92,8 @@ export function BurnCard({
         <div className="h-1" />
       )}
 
-      <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-2.5">
-        <Link href={`/b/${burn.id}`} className="text-xs font-semibold text-fog transition hover:text-bone">
+      <div className="flex items-center justify-between gap-3 px-5 py-3">
+        <Link href={`/b/${burn.id}`} className="text-[15px] font-semibold text-fog transition hover:text-bone">
           View daily burn
         </Link>
         <ShareButton

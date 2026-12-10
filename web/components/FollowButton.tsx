@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Plus } from "lucide-react";
 
 export function FollowButton({
   handle,
@@ -40,25 +39,15 @@ export function FollowButton({
     }
   }
 
-  const pad = size === "sm" ? "px-3 py-1 text-xs" : "px-4 py-1.5 text-sm";
+  const pad = size === "sm" ? "btn-sm" : "btn-md";
 
   return (
     <button
       onClick={toggle}
       disabled={busy}
-      className={`inline-flex items-center gap-1 rounded-(--radius-control) font-semibold transition ${pad} ${
-        following ? "glass text-fog" : "bg-bone text-ink"
-      }`}
+      className={`btn ${pad} ${following ? "btn-soft" : "btn-primary"}`}
     >
-      {following ? (
-        <>
-          <Check size={size === "sm" ? 12 : 14} /> Following
-        </>
-      ) : (
-        <>
-          <Plus size={size === "sm" ? 12 : 14} strokeWidth={2.6} /> Follow
-        </>
-      )}
+      {following ? "Following" : "Follow"}
     </button>
   );
 }

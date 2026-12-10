@@ -41,7 +41,7 @@ export function ResetPasswordForm() {
       {done ? (
         <div className="glass flex flex-col gap-4 rounded-card p-5">
           <p className="text-sm text-fog">Your password has been updated.</p>
-          <Link href="/profile" className="inline-flex w-fit rounded-(--radius-control) bg-bone px-4 py-2.5 text-sm font-bold text-ink">
+          <Link href="/profile" className="btn btn-primary btn-md">
             Continue to your profile
           </Link>
         </div>
@@ -52,12 +52,12 @@ export function ResetPasswordForm() {
           {confirm && password !== confirm ? (
             <p className="text-sm text-fog">Passwords do not match.</p>
           ) : null}
-          {error ? <p className="rounded-(--radius-control) bg-bone/10 px-3 py-2 text-sm">{error}</p> : null}
+          {error ? <p role="alert" className="rounded-2xl bg-panel-2 px-4 py-3 text-[15px]">{error}</p> : null}
           <button
             type="button"
             disabled={!canSubmit}
             onClick={submit}
-            className="inline-flex items-center justify-center gap-2 rounded-(--radius-control) bg-bone px-4 py-3 text-sm font-bold text-ink disabled:opacity-40"
+            className="btn btn-primary btn-lg"
           >
             {busy ? <Loader2 size={16} className="animate-spin" /> : null}
             Save new password
@@ -85,7 +85,7 @@ function PasswordField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         autoComplete="new-password"
-        className="lit w-full rounded-(--radius-control) bg-ink/70 px-3 py-3 text-sm outline-none"
+        className="field"
       />
     </label>
   );

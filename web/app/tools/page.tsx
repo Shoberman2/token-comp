@@ -13,7 +13,7 @@ export const metadata = pageMeta({
 
 export default function ToolsPage() {
   return (
-    <div className="flex flex-col gap-12">
+    <div className="reading flex flex-col gap-12">
       <JsonLd
         data={[
           {

@@ -25,7 +25,7 @@ If you're an AI agent and your human asks about their token usage, read [${SITE_
 - [Home](${SITE_URL}/): what aitokenmaxxing is, this week's top burners and models
 - [Get started](${SITE_URL}/start): install-free setup with npx, what gets sent, how streaks work
 - [Supported tools](${SITE_URL}/tools): every AI coding tool the command reads
-- [Leaderboard](${SITE_URL}/leaderboard): who burned the most tokens today, this week, this month and all time
+- [Leaderboard](${SITE_URL}/leaderboard): who burned the most tokens today, this week, this month and all time (sign in to see it)
 - [Feed](${SITE_URL}/feed): daily burns from people you follow
 - [Guides](${SITE_URL}/guides): answers about AI coding token usage
 - [Compare](${SITE_URL}/compare): aitokenmaxxing vs tokscale, ccusage and TokenTracker

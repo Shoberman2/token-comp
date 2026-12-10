@@ -31,7 +31,7 @@ export function CopyCommand({
 
   return (
     <div
-      className={`flex w-full items-center gap-2 rounded-(--radius-control) py-1.5 pl-4 pr-1.5 ${
+      className={`flex w-full items-center gap-2 py-1.5 pl-5 pr-1.5 ${full ? "rounded-[22px]" : "rounded-full"} ${
         full ? "max-w-xl" : "max-w-md"
       } ${onPanel ? "lit bg-panel" : "bg-panel-2"}`}
     >
@@ -47,7 +47,7 @@ export function CopyCommand({
         type="button"
         onClick={copy}
         aria-label={copied ? "Copied" : `Copy ${command}`}
-        className="grid h-10 w-10 shrink-0 place-items-center rounded-[8px] text-fog transition hover:bg-ash hover:text-bone"
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-fog transition hover:bg-ash hover:text-bone"
       >
         {copied ? <Check size={17} /> : <Copy size={17} />}
       </button>

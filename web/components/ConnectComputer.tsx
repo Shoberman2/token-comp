@@ -78,13 +78,13 @@ export function ConnectComputer({
       ) : status === "show-code" ? (
         <div className="flex flex-col gap-3">
           <p className="text-sm text-fog">Paste this code into the terminal or AI agent that asked for it. It works once, within 10 minutes.</p>
-          <code className="break-all rounded-(--radius-control) bg-ash px-4 py-3 font-mono text-sm text-bone">
+          <code className="break-all rounded-2xl bg-panel-2 px-5 py-4 font-mono text-[15px] text-bone">
             {code}
           </code>
           <button
             type="button"
             onClick={copy}
-            className="inline-flex w-fit rounded-(--radius-control) bg-bone px-4 py-2.5 text-sm font-bold text-ink"
+            className="btn btn-primary btn-md"
           >
             {copied ? "Copied" : "Copy code"}
           </button>
@@ -96,7 +96,7 @@ export function ConnectComputer({
           type="button"
           onClick={connect}
           disabled={status === "connecting"}
-          className="inline-flex w-fit rounded-(--radius-control) bg-bone px-4 py-2.5 text-sm font-bold text-ink disabled:opacity-60"
+          className="btn btn-primary btn-md"
         >
           {status === "connecting" ? "Connecting…" : `Connect ${name}`}
         </button>

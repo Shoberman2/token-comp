@@ -4,15 +4,18 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, Trophy, User } from "lucide-react";
+import { Avatar } from "./Avatar";
+import { InviteDialog, openInvite } from "./InviteDialog";
 import { Logo } from "./Logo";
 import { StreakChip } from "./StreakChip";
 import { ThemeToggle } from "./ThemeToggle";
 import type { Profile } from "@/lib/types";
 
 const links = [
-  { href: "/feed", label: "Feed", icon: <Home size={20} /> },
-  { href: "/leaderboard", label: "Ranks", icon: <Trophy size={20} /> },
-  { href: "/profile", label: "Profile", icon: <User size={20} /> },
+  { href: "/feed", label: "Feed", icon: <Home size={20} />, membersOnly: false },
+  // Ranks need an account, so signed-out visitors don't see the link.
+  { href: "/leaderboard", label: "Ranks", icon: <Trophy size={20} />, membersOnly: true },
+  { href: "/profile", label: "Profile", icon: <User size={20} />, membersOnly: false },
 ];
 
 export function Nav() {
@@ -36,19 +39,20 @@ export function Nav() {
     };
   }, []);
 
+  const shown = links.filter((link) => !link.membersOnly || profile);
+
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-line bg-ink/95 backdrop-blur">
-        {/* On a computer the bar is wider than the page column and split into three columns
-            (logo | links | actions), so the links stay centered without ever running into the
-            name on the left or the streak badge and Account button on the right. */}
-        <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-4 px-5 md:grid md:grid-cols-[1fr_auto_1fr]">
+      <header className="sticky top-0 z-40 bg-ink/85 backdrop-blur-xl backdrop-saturate-150">
+        {/* On a computer the bar is split into three columns (logo | links | actions), so the
+            links stay centered without running into the name or the buttons. */}
+        <div className="page flex h-16 items-center justify-between gap-4 md:grid md:h-[72px] md:grid-cols-[1fr_auto_1fr]">
           <Link href="/" aria-label="aitokenmaxxing home" className="justify-self-start">
             <Logo size={22} />
           </Link>
 
           <nav className="hidden items-center gap-1 md:flex" aria-label="Primary navigation">
-            {links.map((link) => (
+            {shown.map((link) => (
               <DesktopLink key={link.href} href={link.href} active={isActive(pathname, link.href)}>
                 {link.label}
               </DesktopLink>
@@ -58,56 +62,67 @@ export function Nav() {
             </DesktopLink>
           </nav>
 
-          <div className="hidden items-center gap-2.5 justify-self-end md:flex">
-            <ThemeToggle />
+          <div className="hidden items-center gap-2 justify-self-end md:flex">
             {isHome ? null : <StreakChip />}
+            <ThemeToggle />
             {profile ? (
-              <Link
-                href="/profile"
-                className="rounded-(--radius-control) border border-line px-3.5 py-1.5 text-sm font-semibold text-fog transition hover:border-smoke hover:text-bone"
-              >
-                Account
-              </Link>
-            ) : (
               <>
+                {isHome ? (
+                  <Link href="/feed" className="btn btn-primary btn-sm">
+                    Open feed
+                  </Link>
+                ) : (
+                  <button type="button" onClick={() => openInvite()} className="btn btn-soft btn-sm">
+                    Invite
+                  </button>
+                )}
                 <Link
-                  href="/login?mode=sign-in"
-                  className="rounded-(--radius-control) px-2.5 py-1.5 text-sm font-semibold text-fog transition hover:text-bone"
+                  href="/profile"
+                  aria-label="Your profile"
+                  className="ml-1 rounded-full transition hover:opacity-85"
                 >
-                  Sign in
-                </Link>
-                <Link
-                  href="/login"
-                  className="rounded-(--radius-control) bg-bone px-3.5 py-1.5 text-sm font-bold text-ink transition hover:opacity-90"
-                >
-                  Sign up
+                  <Avatar name={profile.displayName} handle={profile.handle} src={profile.avatarUrl} size={36} />
                 </Link>
               </>
+            ) : (
+              <span className="flex items-center gap-1">
+                <Link href="/login?mode=sign-in" className="btn btn-quiet btn-sm">
+                  Sign in
+                </Link>
+                <Link href="/login" className="btn btn-primary btn-sm">
+                  Sign up
+                </Link>
+              </span>
             )}
           </div>
 
-          <div className="flex items-center gap-2 md:hidden">
+          <div className="flex items-center gap-1.5 md:hidden">
+            {isHome ? null : <StreakChip />}
             <ThemeToggle />
             {isHome ? (
               // The hero's "Start burning" button is the way in for new people, so on a phone the
               // bar's one button serves people who already have an account.
-              <Link
-                href={profile ? "/feed" : "/login?mode=sign-in"}
-                className="whitespace-nowrap rounded-(--radius-control) bg-bone px-3.5 py-1.5 text-sm font-bold text-ink transition hover:opacity-90"
-              >
+              <Link href={profile ? "/feed" : "/login?mode=sign-in"} className="btn btn-primary btn-sm">
                 {profile ? "Open feed" : "Sign in"}
               </Link>
-            ) : (
-              <StreakChip />
-            )}
+            ) : profile ? (
+              <button type="button" onClick={() => openInvite()} className="btn btn-soft btn-sm">
+                Invite
+              </button>
+            ) : null}
           </div>
         </div>
       </header>
 
+      {profile ? <InviteDialog joinCode={profile.joinCode} handle={profile.handle} /> : null}
+
       <nav className={`fixed inset-x-0 bottom-0 z-50 md:hidden ${isHome || isAuth ? "hidden" : ""}`} aria-label="Mobile navigation">
         <div className="mx-auto max-w-2xl px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-2">
-          <div className="glass-blur grid grid-cols-3 rounded-card p-1 shadow-[0_10px_32px_-18px_rgba(0,0,0,0.9)]">
-            {links.map((link) => (
+          <div
+            className="glass-blur grid rounded-full p-1 shadow-[0_10px_32px_-18px_rgba(0,0,0,0.6)]"
+            style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}
+          >
+            {shown.map((link) => (
               <TabLink
                 key={link.href}
                 href={link.href}
@@ -140,8 +155,9 @@ function DesktopLink({
   return (
     <Link
       href={href}
-      className={`rounded-(--radius-control) px-3 py-1.5 text-sm font-semibold transition ${
-        active ? "bg-panel-2 text-bone" : "text-fog hover:text-bone"
+      aria-current={active ? "page" : undefined}
+      className={`px-3.5 py-2 text-[15px] transition-colors ${
+        active ? "font-semibold text-bone" : "font-medium text-fog hover:text-bone"
       }`}
     >
       {children}
@@ -163,7 +179,8 @@ function TabLink({
   return (
     <Link
       href={href}
-      className={`flex h-14 flex-col items-center justify-center gap-0.5 rounded-[12px] text-[10px] font-semibold transition-colors ${
+      aria-current={active ? "page" : undefined}
+      className={`flex h-14 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition-colors ${
         active ? "bg-bone text-ink" : "text-dim hover:text-fog"
       }`}
     >

@@ -11,21 +11,23 @@ export function RangeTabs({
   onChange: (r: Range) => void;
 }) {
   return (
-    <div className="glass flex rounded-(--radius-card) p-1">
+    <div role="tablist" aria-label="Time range" className="flex w-full rounded-full bg-panel-2 p-1 sm:w-auto">
       {RANGES.map((r) => {
         const active = r.key === value;
         return (
           <button
             key={r.key}
+            role="tab"
+            aria-selected={active}
             onClick={() => onChange(r.key)}
-            className={`relative flex-1 rounded-[12px] px-2 py-2 text-center text-[13px] font-semibold transition-colors ${
+            className={`relative h-10 flex-1 rounded-full px-5 text-center text-[15px] font-semibold transition-colors sm:flex-none ${
               active ? "text-ink" : "text-fog hover:text-bone"
             }`}
           >
             {active && (
               <motion.span
                 layoutId="range-pill"
-                className="absolute inset-0 rounded-[12px] bg-bone"
+                className="absolute inset-0 rounded-full bg-bone"
                 transition={{ type: "spring", stiffness: 380, damping: 32 }}
               />
             )}

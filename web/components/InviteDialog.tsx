@@ -1,0 +1,321 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { Check, Loader2, X } from "lucide-react";
+
+/** Opens the invite pop-up from anywhere on the page (the nav listens for it). */
+export const OPEN_INVITE_EVENT = "atm-open-invite";
+
+export function openInvite(tab: "friends" | "team" = "friends") {
+  window.dispatchEvent(new CustomEvent(OPEN_INVITE_EVENT, { detail: tab }));
+}
+
+type Org = {
+  id: string;
+  name: string;
+  slug: string;
+  visibility: "public" | "private";
+  joinCode: string;
+  role: "owner" | "member";
+};
+
+/**
+ * Invite friends and run your team, in one pop-up: a sheet from the bottom on a phone, a
+ * centered window on a computer. Native <dialog>, so Escape, focus and the backdrop work.
+ */
+export function InviteDialog({ joinCode, handle }: { joinCode?: string; handle: string }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [tab, setTab] = useState<"friends" | "team">("friends");
+
+  useEffect(() => {
+    function open(event: Event) {
+      const wanted = (event as CustomEvent).detail;
+      setTab(wanted === "team" ? "team" : "friends");
+      if (!ref.current?.open) ref.current?.showModal();
+    }
+    window.addEventListener(OPEN_INVITE_EVENT, open);
+    // A link to any page with #invite or #team opens it.
+    if (window.location.hash === "#invite" || window.location.hash === "#team") {
+      openInvite(window.location.hash === "#team" ? "team" : "friends");
+    }
+    return () => window.removeEventListener(OPEN_INVITE_EVENT, open);
+  }, []);
+
+  function close() {
+    ref.current?.close();
+    if (window.location.hash === "#invite" || window.location.hash === "#team") {
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+  }
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby="invite-title"
+      onClick={(event) => {
+        if (event.target === ref.current) close();
+      }}
+      onCancel={(event) => {
+        event.preventDefault();
+        close();
+      }}
+      className="sheet bg-ink text-bone"
+    >
+      <div className="flex flex-col gap-6 p-6 sm:p-8">
+        <div className="flex items-start justify-between gap-4">
+          <h2 id="invite-title" className="font-display text-[28px] font-bold leading-tight tracking-[-0.03em]">
+            {tab === "friends" ? "Invite Friends" : "Your Team"}
+          </h2>
+          <button type="button" onClick={close} aria-label="Close" className="btn btn-soft btn-round -mr-1 -mt-1 shrink-0">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div role="tablist" aria-label="Invite" className="grid grid-cols-2 rounded-full bg-panel-2 p-1">
+          {(["friends", "team"] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={tab === t}
+              onClick={() => setTab(t)}
+              className={`h-10 rounded-full text-[15px] font-semibold transition ${
+                tab === t ? "bg-ink text-bone shadow-[0_1px_2px_rgba(0,0,0,0.08),0_4px_14px_-6px_rgba(0,0,0,0.18)]" : "text-fog hover:text-bone"
+              }`}
+            >
+              {t === "friends" ? "Friends" : "Team"}
+            </button>
+          ))}
+        </div>
+
+        {tab === "friends" ? <FriendsPanel joinCode={joinCode} handle={handle} /> : <TeamPanel />}
+      </div>
+    </dialog>
+  );
+}
+
+const noSubscribe = () => () => {};
+
+/** The site's address, known only in the browser (empty while rendering on the server). */
+function useOrigin() {
+  return useSyncExternalStore(noSubscribe, () => window.location.origin, () => "");
+}
+
+function FriendsPanel({ joinCode, handle }: { joinCode?: string; handle: string }) {
+  const origin = useOrigin();
+  const joinUrl = joinCode && origin ? `${origin}/join/${joinCode}` : "";
+  const profileUrl = origin ? `${origin}/u/${handle}` : "";
+  // Phones have a share sheet; most computers don't, so the button shows only where it works.
+  const canShare = useSyncExternalStore(noSubscribe, () => typeof navigator.share === "function", () => false);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <p className="text-[16px] leading-relaxed text-fog">
+        Anyone who joins with your link becomes your friend right away. You follow each other and can nudge each other
+        to sync.
+      </p>
+      <LinkField label="Your invite link" value={joinUrl} />
+      {canShare && joinUrl ? (
+        <button
+          type="button"
+          onClick={() => navigator.share({ title: "Join me on aitokenmaxxing", url: joinUrl }).catch(() => {})}
+          className="btn btn-primary btn-md w-full"
+        >
+          Share invite
+        </button>
+      ) : null}
+      <LinkField label="Your public profile" value={profileUrl} />
+    </div>
+  );
+}
+
+/** A read-only link with its Copy button filling the end of the field. */
+function LinkField({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    if (!value) return;
+    await navigator.clipboard.writeText(value).catch(() => {});
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-[15px] font-medium text-fog">{label}</span>
+      <div className="flex h-12 items-stretch overflow-hidden rounded-full bg-panel-2">
+        <span className="min-w-0 flex-1 self-center truncate pl-5 pr-3 font-mono text-[14px] text-bone">
+          {value ? value.replace(/^https?:\/\//, "") : "Loading…"}
+        </span>
+        <button
+          type="button"
+          disabled={!value}
+          onClick={copy}
+          className="btn btn-primary h-full rounded-full px-6 text-[15px] hover:!translate-y-0"
+          aria-label={`Copy ${label.toLowerCase()}`}
+        >
+          {copied ? (
+            <>
+              <Check size={16} aria-hidden /> Copied
+            </>
+          ) : (
+            "Copy"
+          )}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function TeamPanel() {
+  const [orgs, setOrgs] = useState<Org[] | null>(null);
+  const [name, setName] = useState("");
+  const [isPrivate, setIsPrivate] = useState(false);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const origin = useOrigin();
+
+  const load = useCallback(() => {
+    fetch("/api/orgs")
+      .then((r) => r.json())
+      .then((d) => setOrgs(Array.isArray(d?.orgs) ? d.orgs : []))
+      .catch(() => setOrgs([]));
+  }, []);
+
+  useEffect(load, [load]);
+
+  async function send(url: string, method: "POST" | "PATCH", body: object, fallback: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || fallback);
+      load();
+      setName("");
+      setCode("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : fallback);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (orgs === null) {
+    return (
+      <div className="flex flex-col gap-3" aria-busy>
+        <div className="h-6 w-2/3 animate-pulse rounded-full bg-panel-2" />
+        <div className="h-12 animate-pulse rounded-full bg-panel-2" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      {orgs.length > 0 ? (
+        orgs.map((org) => (
+          <div key={org.id} className="flex flex-col gap-5">
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <div className="truncate font-display text-xl font-bold">{org.name}</div>
+                <div className="text-[15px] text-fog">
+                  {org.role === "owner" ? "You run this team" : "You're a member"} ·{" "}
+                  {org.visibility === "private" ? "Only members can see it" : "Anyone can see it"}
+                </div>
+              </div>
+              <Link href={`/o/${org.slug}`} className="btn btn-soft btn-sm shrink-0">
+                Open
+              </Link>
+            </div>
+            <LinkField label="Team invite link" value={origin ? `${origin}/orgs/join/${org.joinCode}` : ""} />
+            {org.role === "owner" ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  send(
+                    `/api/orgs/${org.slug}`,
+                    "PATCH",
+                    { visibility: org.visibility === "private" ? "public" : "private" },
+                    "Could not update who can see it.",
+                  )
+                }
+                className="btn btn-quiet w-fit px-0 text-[15px] underline underline-offset-4"
+              >
+                {org.visibility === "private" ? "Let anyone see the team page" : "Make the team page members only"}
+              </button>
+            ) : null}
+          </div>
+        ))
+      ) : (
+        <>
+          <p className="text-[16px] leading-relaxed text-fog">
+            Make a team page that ranks everyone at your company, then share its invite link.
+          </p>
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (name.trim()) send("/api/orgs", "POST", { name, visibility: isPrivate ? "private" : "public" }, "Could not make the team.");
+            }}
+          >
+            <label className="flex flex-col gap-2">
+              <span className="text-[15px] font-medium text-fog">Team name</span>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value.slice(0, 80))}
+                placeholder="Your company"
+                className="field"
+              />
+            </label>
+            <label className="flex cursor-pointer items-center gap-3 py-1 text-[15px] text-fog">
+              <input
+                type="checkbox"
+                checked={isPrivate}
+                onChange={(e) => setIsPrivate(e.target.checked)}
+                className="h-5 w-5 accent-current"
+              />
+              Only members can see the team page
+            </label>
+            <button type="submit" disabled={busy || !name.trim()} className="btn btn-primary btn-md w-full">
+              {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
+              Make a team
+            </button>
+          </form>
+
+          <form
+            className="flex flex-col gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (code.trim()) send("/api/orgs/join", "POST", { code }, "Could not join that team.");
+            }}
+          >
+            <span className="text-[15px] font-medium text-fog">Have a team code?</span>
+            <div className="flex h-12 items-stretch overflow-hidden rounded-full bg-panel-2 focus-within:shadow-[0_0_0_2px_var(--ring)]">
+              <input
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                placeholder="Paste the code"
+                aria-label="Team code"
+                className="min-w-0 flex-1 bg-transparent pl-5 pr-3 text-[16px] text-bone outline-none placeholder:text-dim"
+              />
+              <button type="submit" disabled={busy || !code.trim()} className="btn btn-soft h-full rounded-full bg-ash px-6 text-[15px] hover:!translate-y-0">
+                Join
+              </button>
+            </div>
+          </form>
+        </>
+      )}
+
+      {error ? (
+        <p role="alert" className="rounded-2xl bg-panel-2 px-4 py-3 text-[15px] text-bone">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
