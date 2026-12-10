@@ -53,6 +53,15 @@ It reads the logs these tools keep on your computer. Tools you don't use are ski
 | Pi | `~/.pi/agent/sessions` (or `PI_CODING_AGENT_DIR`) |
 | Goose | Goose's `sessions.db` |
 | Kiro | Kiro CLI's `data.sqlite3` |
+| Antigravity | Antigravity CLI and IDE `conversations/*.db` under `~/.gemini` |
+| Augment | Auggie CLI's `~/.augment/sessions` |
+| CodeBuddy | `~/.codebuddy/projects` CLI and WebUI transcripts |
+| Codebuff | `~/.config/manicode/projects` chat history with dated, directly recorded counts |
+| Devin CLI | `~/.local/share/devin/cli/sessions/*/log.jsonl` (or `%APPDATA%/devin/cli/sessions` on Windows) |
+| iFlow CLI | `~/.iflow/projects` (or `IFLOW_HOME`), when the assistant transcript includes counts |
+| Junie | `~/.junie/sessions/*/events.jsonl` |
+| Muse Code | `~/.local/share/muse/sessions` |
+| Qoder | `~/.qoder/projects` and `~/.qoder-cn/projects` when the transcript includes counts |
 
 `~/.local/share` is `$XDG_DATA_HOME` when set. Databases are opened read-only; nothing a tool keeps is changed.
 
@@ -75,3 +84,7 @@ It sends, for each day: total tokens per tool, the top models with their tokens 
 - `npx aitokenmaxxing logout` disconnects this computer
 
 The connection is saved in `~/.config/aitokenmaxxing/config.json`, readable only by you.
+
+## License
+
+MIT, copyright SparkTech Studios, Inc. See `LICENSE` and `THIRD_PARTY_NOTICES.md`. aitokenmaxxing is not affiliated with or endorsed by the makers of the tools it reads. By syncing, you agree to the [Terms](https://www.aitokenmaxxing.co/terms) and [Privacy Policy](https://www.aitokenmaxxing.co/privacy).

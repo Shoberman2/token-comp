@@ -1,6 +1,6 @@
 # aitokenmaxxing
 
-**See how many tokens your AI coding agents burn, what that would cost, and where you rank.** One command reads the usage logs that Claude Code, Codex, Gemini CLI, GitHub Copilot, OpenCode and 11 more coding tools already keep on your computer. Sync your daily totals to [aitokenmaxxing.co](https://www.aitokenmaxxing.co) to keep a streak, follow friends, run a team board and climb the leaderboard.
+**See how many tokens your AI coding agents burn, what that would cost, and where you rank.** One command reads the usage logs that Claude Code, Codex, Gemini CLI, GitHub Copilot, OpenCode and 20 more coding tools already keep on your computer. Sync your daily totals to [aitokenmaxxing.co](https://www.aitokenmaxxing.co) to keep a streak, follow friends, run a team board and climb the leaderboard.
 
 ```sh
 npx aitokenmaxxing          # your usage and stats; nothing leaves your computer

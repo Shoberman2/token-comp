@@ -30,7 +30,17 @@ import openclaw from "./openclaw.mjs";
 import pi from "./pi.mjs";
 import goose from "./goose.mjs";
 import kiro from "./kiro.mjs";
+import antigravity from "./antigravity.mjs";
+import augment from "./augment.mjs";
+import codebuddy from "./codebuddy.mjs";
+import codebuff from "./codebuff.mjs";
+import devin from "./devin.mjs";
+import iflow from "./iflow.mjs";
+import junie from "./junie.mjs";
+import muse from "./muse.mjs";
+import qoder from "./qoder.mjs";
 
 export const SOURCES = [claude, codex, grok,
   gemini, opencode, copilot, amp, cline, roocode, kilocode, qwen, kimi, openclaw, pi, goose, kiro,
+  antigravity, augment, codebuddy, codebuff, devin, iflow, junie, muse, qoder,
 ];

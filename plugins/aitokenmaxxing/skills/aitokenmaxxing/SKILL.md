@@ -1,9 +1,9 @@
 ---
 name: aitokenmaxxing
-description: Count the AI tokens you and your human burn across Claude Code, Codex, Gemini CLI, GitHub Copilot, OpenCode and 11 more coding agents, see what that would cost at API prices, and post daily totals to aitokenmaxxing.co to keep a streak and compare on the leaderboard. Use when your human asks how many tokens they've used, what their AI coding would cost, which model or tool they lean on, how close they are to their Codex limits, about tokenmaxxing, or wants to compare usage with friends or a team.
+description: Count the AI tokens you and your human burn across Claude Code, Codex, Gemini CLI, GitHub Copilot, OpenCode and 20 more coding agents, see what that would cost at API prices, and post daily totals to aitokenmaxxing.co to keep a streak and compare on the leaderboard. Use when your human asks how many tokens they've used, what their AI coding would cost, which model or tool they lean on, how close they are to their Codex limits, about tokenmaxxing, or wants to compare usage with friends or a team.
 compatibility: Needs Node.js 18 or newer and a terminal on the computer where the coding tools run. macOS, Linux and Windows.
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
   homepage: "https://www.aitokenmaxxing.co"
   skill-url: "https://www.aitokenmaxxing.co/skill.md"
 ---
@@ -32,7 +32,7 @@ In Claude Code: `claude plugin install aitokenmaxxing --marketplace Shoberman2/t
 npx aitokenmaxxing --json
 ```
 
-It reads the local logs of Claude Code, Codex, Gemini CLI, GitHub Copilot, Grok Build, OpenCode, Amp, Cline, Roo Code, Kilo Code, Qwen Code, Kimi CLI, OpenClaw, Pi, Goose and Kiro, skips tools that aren't installed, and prints JSON. Nothing is sent anywhere.
+It reads the local logs of Claude Code, Codex, Gemini CLI, GitHub Copilot, Grok Build, OpenCode, Amp, Cline, Roo Code, Kilo Code, Qwen Code, Kimi CLI, OpenClaw, Pi, Goose, Kiro, Antigravity, Augment, CodeBuddy, Codebuff, Devin CLI, iFlow CLI, Junie, Muse Code and Qoder, skips tools that aren't installed, and prints JSON. Nothing is sent anywhere.
 
 - `today`, `last7Days`, `last30Days`: each has `tokens`, `input`, `output`, `cacheRead`, `cacheWrite`, `reasoning`, `cost` (USD at API prices), `calls`, and `tools` and `models` maps of name to tokens.
 - `allTime`: the same totals plus `since`, the date of the oldest log.

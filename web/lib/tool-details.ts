@@ -75,4 +75,37 @@ export const TOOL_DETAILS: Record<string, ToolDetail> = {
   kiro: {
     reads: "the Kiro CLI's `data.sqlite3` database",
   },
+  antigravity: {
+    reads: "the conversation databases (`conversations/*.db`) that the Antigravity CLI and IDE keep under `~/.gemini`",
+  },
+  augment: {
+    reads: "Auggie CLI's session files in `~/.augment/sessions`",
+    note: "Each finished turn is counted from its last measured token snapshot.",
+  },
+  codebuddy: {
+    reads: "the CLI and WebUI transcripts in `~/.codebuddy/projects`",
+  },
+  codebuff: {
+    reads: "the chat history in `~/.config/manicode/projects`",
+    note: "Only turns with a date and token counts recorded on the turn itself are counted. Credits are skipped.",
+  },
+  "devin-cli": {
+    reads: "the session logs in `~/.local/share/devin/cli/sessions` (`%APPDATA%/devin/cli/sessions` on Windows)",
+  },
+  "iflow-cli": {
+    reads: "the project transcripts in `~/.iflow/projects`",
+    env: "IFLOW_HOME",
+    note: "iFlow CLI saves only input and output counts, so there are no cache numbers for it.",
+  },
+  junie: {
+    reads: "the event logs in `~/.junie/sessions`",
+  },
+  "muse-code": {
+    reads: "the session logs in `~/.local/share/muse/sessions`",
+    note: "Child sessions are counted too.",
+  },
+  qoder: {
+    reads: "the transcripts in `~/.qoder/projects` and `~/.qoder-cn/projects`",
+    note: "Transcripts that hide their token counts are skipped.",
+  },
 };

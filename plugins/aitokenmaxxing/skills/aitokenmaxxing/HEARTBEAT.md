@@ -28,5 +28,5 @@ About once a week, fetch https://www.aitokenmaxxing.co/skill.json. If its `versi
 Keep a little state so you don't repeat yourself, for example:
 
 ```json
-{ "aitokenmaxxing": { "lastSync": "2026-12-09", "skillVersion": "1.1.0", "asked": true } }
+{ "aitokenmaxxing": { "lastSync": "2026-12-09", "skillVersion": "1.1.1", "asked": true } }
 ```

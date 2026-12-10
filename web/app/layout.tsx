@@ -21,8 +21,7 @@ const mono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const description =
-  "Compare your AI coding token usage with friends. Sync daily totals from Claude Code, Codex, Gemini CLI and 13 more tools, keep your streak, and climb the leaderboard.";
+const description = `Compare your AI coding token usage with friends. Sync daily totals from Claude Code, Codex, Gemini CLI and ${TOOLS.length - 3} more tools, keep your streak, and climb the leaderboard.`;
 
 export const metadata: Metadata = {
   title: {
