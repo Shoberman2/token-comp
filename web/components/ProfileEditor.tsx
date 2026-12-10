@@ -137,6 +137,7 @@ export function ProfileEditor({ insights }: { insights?: React.ReactNode }) {
 
   function openEditor() {
     if (!editor.current?.open) editor.current?.showModal();
+    editor.current?.querySelector<HTMLElement>("#edit-title")?.focus();
   }
 
   async function signOut() {
@@ -280,7 +281,7 @@ export function ProfileEditor({ insights }: { insights?: React.ReactNode }) {
           }}
         >
           <div className="flex items-start justify-between gap-4">
-            <h2 id="edit-title" className="font-display text-[28px] font-bold leading-tight tracking-[-0.03em]">
+            <h2 id="edit-title" tabIndex={-1} className="font-display text-[28px] font-bold leading-tight tracking-[-0.03em] outline-none">
               Edit Profile
             </h2>
             <button

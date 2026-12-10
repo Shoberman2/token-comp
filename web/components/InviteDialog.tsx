@@ -26,6 +26,7 @@ type Org = {
  */
 export function InviteDialog({ joinCode, handle }: { joinCode?: string; handle: string }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const [tab, setTab] = useState<"friends" | "team">("friends");
 
   useEffect(() => {
@@ -33,6 +34,8 @@ export function InviteDialog({ joinCode, handle }: { joinCode?: string; handle: 
       const wanted = (event as CustomEvent).detail;
       setTab(wanted === "team" ? "team" : "friends");
       if (!ref.current?.open) ref.current?.showModal();
+      // Start on the title, so no button wears a focus ring the moment it opens.
+      titleRef.current?.focus();
     }
     window.addEventListener(OPEN_INVITE_EVENT, open);
     // A link to any page with #invite or #team opens it.
@@ -64,7 +67,12 @@ export function InviteDialog({ joinCode, handle }: { joinCode?: string; handle: 
     >
       <div className="flex flex-col gap-6 p-6 sm:p-8">
         <div className="flex items-start justify-between gap-4">
-          <h2 id="invite-title" className="font-display text-[28px] font-bold leading-tight tracking-[-0.03em]">
+          <h2
+            id="invite-title"
+            ref={titleRef}
+            tabIndex={-1}
+            className="font-display text-[28px] font-bold leading-tight tracking-[-0.03em] outline-none"
+          >
             {tab === "friends" ? "Invite Friends" : "Your Team"}
           </h2>
           <button type="button" onClick={close} aria-label="Close" className="btn btn-soft btn-round -mr-1 -mt-1 shrink-0">
@@ -144,7 +152,7 @@ function LinkField({ label, value }: { label: string; value: string }) {
       <span className="text-[15px] font-medium text-fog">{label}</span>
       <div className="flex h-12 items-stretch overflow-hidden rounded-full bg-panel-2">
         <span className="min-w-0 flex-1 self-center truncate pl-5 pr-3 font-mono text-[14px] text-bone">
-          {value ? value.replace(/^https?:\/\//, "") : "Loading…"}
+          {value ? value.replace(/^https?:\/\/(www\.)?/, "") : "Loading…"}
         </span>
         <button
           type="button"
