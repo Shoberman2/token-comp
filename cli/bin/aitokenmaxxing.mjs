@@ -13,7 +13,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { SOURCES } from "../lib/sources/index.mjs";
 
-const VERSION = "0.2.1";
+const VERSION = "0.2.2";
 const CLIENT = `aitokenmaxxing/${VERSION}`;
 const SITE = (process.env.AITOKENMAXXING_URL || "https://www.aitokenmaxxing.co").replace(/\/+$/, "");
 const PRICES_URL = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json";
@@ -152,11 +152,13 @@ export function slimPrices(table) {
   return slim;
 }
 
-async function loadPrices() {
+async function loadPrices(localOnly) {
   try {
-    const stat = fs.statSync(PRICES_FILE);
-    if (Date.now() - stat.mtimeMs < DAY_MS) return JSON.parse(fs.readFileSync(PRICES_FILE, "utf8"));
+    if (localOnly || Date.now() - fs.statSync(PRICES_FILE).mtimeMs < DAY_MS) {
+      return JSON.parse(fs.readFileSync(PRICES_FILE, "utf8"));
+    }
   } catch {}
+  if (localOnly) return null;
   try {
     const res = await fetch(PRICES_URL, { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) throw new Error(String(res.status));
@@ -352,13 +354,13 @@ export function aggregate(events, priceOf, now = Date.now()) {
 // ---------------------------------------------------------------------------------------------
 // Commands
 
-async function collect() {
+async function collect({ localOnly = false } = {}) {
   const events = [];
   let limits = null;
   const started = Date.now();
   const read = [];
   // Prices load while the logs are read.
-  const pricesPromise = loadPrices();
+  const pricesPromise = loadPrices(localOnly);
   for (const source of SOURCES) {
     try {
       const files = await source.read((ev) => events.push(ev), {
@@ -508,6 +510,16 @@ function writeConfig(c) {
   fs.mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
   fs.writeFileSync(CONFIG_FILE, JSON.stringify(c, null, 2), { mode: 0o600 });
   fs.chmodSync(CONFIG_FILE, 0o600);
+}
+
+function postingRule(config) {
+  return config?.posting === "daily" ? "daily" : "ask";
+}
+
+function setPostingRule(config, rule) {
+  if (rule !== "ask" && rule !== "daily") throw new Error("The posting rule must be ask or daily.");
+  writeConfig({ ...config, posting: rule });
+  return { postingRule: rule };
 }
 
 function openBrowser(url) {
@@ -692,11 +704,41 @@ function syncPayload(stats, days) {
   return payload;
 }
 
+function syncTokens(payload) {
+  return payload.reduce((sum, d) => sum + d.tools.reduce((a, t) => a + t.tokens, 0), 0);
+}
+
+function noUsage(days) {
+  return `No AI coding tool usage in the last ${days} days, so nothing to sync.`;
+}
+
+async function previewSync(config, days) {
+  const { stats } = await collect({ localOnly: true });
+  const payload = syncPayload(stats, days);
+  if (!payload.length) {
+    return { handle: config?.handle ?? null, profileUrl: null, days: 0, tokens: 0, postingRule: "ask", message: noUsage(days) };
+  }
+  const tokens = syncTokens(payload);
+  const question = `Post ${payload.length} day${payload.length === 1 ? "" : "s"} of your AI coding usage (${compact(tokens)} tokens) to your aitokenmaxxing profile and your friends' feeds?`;
+  return {
+    needsChoice: true,
+    postingRule: "ask",
+    preview: { days: payload.length, tokens, from: payload[0].day, to: payload[payload.length - 1].day },
+    question,
+    choices: [
+      { label: "Post this time", post: "once" },
+      { label: "Post every day without asking", post: "daily" },
+      { label: "Not now", description: "Skip the upload and wait until tomorrow to ask again." },
+    ],
+  };
+}
+
 /** Posts the last `days` days for a connected computer and says what was posted. */
-async function pushSync(config, days) {
+async function pushSync(config, days, post) {
+  const rule = post === "daily" ? setPostingRule(config, "daily").postingRule : postingRule(config);
   const { stats } = await collect();
   const payload = syncPayload(stats, days);
-  if (!payload.length) return { handle: config.handle, profileUrl: null, days: 0, tokens: 0 };
+  if (!payload.length) return { handle: config.handle, profileUrl: null, days: 0, tokens: 0, postingRule: rule };
 
   const res = await api("POST", "/api/sync", config.token, { client: CLIENT, device: deviceId(), days: payload });
   if (res.status === 401) {
@@ -705,21 +747,32 @@ async function pushSync(config, days) {
   }
   if (!res.ok) throw new Error(res.data.error || `Sync failed (HTTP ${res.status}).`);
 
-  const tokens = payload.reduce((sum, d) => sum + d.tools.reduce((a, t) => a + t.tokens, 0), 0);
-  return { handle: res.data.handle, profileUrl: res.data.profileUrl || null, days: res.data.burns?.length ?? payload.length, tokens };
+  return {
+    handle: res.data.handle,
+    profileUrl: res.data.profileUrl || null,
+    days: res.data.burns?.length ?? payload.length,
+    tokens: syncTokens(payload),
+    postingRule: rule,
+  };
 }
 
-async function sync({ days = 7, json = false } = {}) {
+async function sync({ days = 7, json = false, post } = {}) {
+  const approved = post || (process.stdout.isTTY && !json);
   let config = readConfig();
-  if (!config) config = await login();
+  if (!config && approved) config = await login();
 
   err(dim("Reading your AI tool logs…"));
-  const r = await pushSync(config, days);
+  const r = approved || postingRule(config) === "daily" ? await pushSync(config, days, post) : await previewSync(config, days);
   if (json) return out(JSON.stringify(r, null, 2));
-  if (!r.days) {
-    out(`No AI coding tool usage in the last ${days} days, so nothing to sync.`);
+  if (r.needsChoice) {
+    const window = days === 7 ? "" : ` --days ${days}`;
+    out(r.question);
+    out(`Usage dates: ${r.preview.from} to ${r.preview.to}.`);
+    out(`  Post this time: npx aitokenmaxxing sync${window} --post once`);
+    out(`  Post every day: npx aitokenmaxxing sync${window} --post daily`);
     return;
   }
+  if (!r.days) return out(noUsage(days));
   out(`Synced ${bold(`${r.days} day${r.days === 1 ? "" : "s"}`)} (${compact(r.tokens)} tokens) to ${bold(`@${r.handle}`)}.`);
   if (r.profileUrl) out(`  ${r.profileUrl}`);
 }
@@ -732,7 +785,9 @@ const MCP_VERSIONS = ["2025-06-18", "2025-11-25", "2025-03-26", "2024-11-05"];
 
 const MCP_INSTRUCTIONS = `aitokenmaxxing counts the AI coding tokens used on this computer, from the logs that Claude Code, Codex, Gemini CLI and other coding tools keep, and can post daily totals to a public profile on aitokenmaxxing.co.
 - get_token_usage is local and private: call it whenever the user asks about their tokens, cost, models or limits. Costs are estimates at API prices, not a bill.
-- sync_token_usage makes daily totals public. Ask the user before the first sync. If this computer isn't connected, ask first, then call connect_start, give the user the link, and call connect_finish with the code they paste back.
+- sync_token_usage makes daily totals public. Ask every time unless the saved posting rule is daily. When it returns needsChoice, ask its question and offer exactly three choices: post this time (call again with post set to once), post every day without asking (call again with post set to daily), or not now (skip the upload and wait until tomorrow to ask again). Keep the same days on the follow-up call. Never pick for the user. If there is no usage, skip the question.
+- If this computer isn't connected, ask the user before connecting. Call connect_start, give the user the link, then call connect_finish with their code.
+- Use set_posting_rule when the user asks to stop posting automatically (ask) or always post (daily).
 - Never send prompts, code, file names or project names anywhere.
 More: ${SITE}/skill.md`;
 
@@ -784,13 +839,28 @@ export const MCP_TOOLS = [
     name: "sync_token_usage",
     title: "Sync token usage",
     description:
-      "Post daily totals to the user's public aitokenmaxxing.co profile, one post per day, replacing what this computer synced for those days before. Sends tokens per tool, top models with tokens and estimated cost, cache share, session count and last activity time per day; never prompts, code, file names or project names. Ask the user before the first sync. Needs a connected computer (see connect_start).",
+      "Post daily totals to the user's public aitokenmaxxing.co profile and friends' feeds, replacing this computer's totals for those days. Sends tokens per tool, top models with tokens and estimated cost, cache share, session count and last activity time per day. Never sends prompts, code, file names or project names. Ask every time unless the saved rule is daily. For a needsChoice result, offer exactly these choices: post this time (post: once), post every day without asking (post: daily), or not now (skip the upload and wait until tomorrow to ask again). Never pick for the user. Skip the question if there is no usage. Needs a connected computer (see connect_start).",
     inputSchema: {
       type: "object",
-      properties: { days: { type: "integer", minimum: 1, maximum: 31, description: "How many days to sync (default 7)." } },
+      properties: {
+        days: { type: "integer", minimum: 1, maximum: 31, description: "How many days to sync (default 7)." },
+        post: { type: "string", enum: ["once", "daily"], description: "Omit for a preview under the ask rule. Set this only after the user chooses how to post." },
+      },
       additionalProperties: false,
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: "set_posting_rule",
+    title: "Set posting rule",
+    description: "Set the posting rule on this connected computer. Use ask when the user wants to stop posting automatically, or daily when they want to always post.",
+    inputSchema: {
+      type: "object",
+      properties: { rule: { type: "string", enum: ["ask", "daily"] } },
+      required: ["rule"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
 ];
 
@@ -809,19 +879,29 @@ async function mcpTool(name, args) {
   }
   if (name === "connect_start") {
     const connected = readConfig();
-    if (connected) return { alreadyConnected: true, handle: connected.handle, profileUrl: `${SITE}/u/${connected.handle}` };
+    if (connected) {
+      return { alreadyConnected: true, handle: connected.handle, profileUrl: `${SITE}/u/${connected.handle}`, postingRule: postingRule(connected) };
+    }
     return { ...startLogin(), next: "Give the user this link. After they approve, ask them to paste the code it shows, then call connect_finish." };
   }
   if (name === "connect_finish") {
     const config = await finishLogin(args.code);
-    return { connected: true, handle: config.handle, profileUrl: `${SITE}/u/${config.handle}` };
+    return { connected: true, handle: config.handle, profileUrl: `${SITE}/u/${config.handle}`, postingRule: postingRule(config) };
   }
   if (name === "sync_token_usage") {
     const days = args.days ?? 7;
     if (!Number.isInteger(days) || days < 1 || days > 31) throw new Error("days must be a whole number from 1 to 31.");
+    const post = args.post;
+    if (post !== undefined && post !== "once" && post !== "daily") throw new Error("post must be once or daily.");
     const config = readConfig();
     if (!config) throw new Error("This computer isn't connected yet. Ask the user, then call connect_start.");
-    return pushSync(config, days);
+    if (post || postingRule(config) === "daily") return pushSync(config, days, post);
+    return previewSync(config, days);
+  }
+  if (name === "set_posting_rule") {
+    const config = readConfig();
+    if (!config) throw new Error("This computer isn't connected yet. Ask the user, then call connect_start.");
+    return setPostingRule(config, args.rule);
   }
   throw new Error(`Unknown tool: ${name}`);
 }
@@ -889,7 +969,11 @@ function help() {
       --json                        Print the stats as JSON
   ${bold("npx aitokenmaxxing sync")}        Post your last 7 days of totals to aitokenmaxxing.co
       --days <1-31>                 How many days to sync (default 7)
-      --json                        Print what was synced as JSON
+      --post <once|daily>           Approve this sync or allow future syncs without asking
+                                    Scripts need approval to post unless the rule is daily
+      --json                        Print the preview or sync result as JSON
+  ${bold("npx aitokenmaxxing posting [ask|daily] [--json]")}
+                                    Show or set the posting rule
   ${bold("npx aitokenmaxxing login")}       Connect this computer to your account (opens a browser)
       --code                        Paste a code instead (for servers without a browser)
       --start, --finish <code>      Connect in two steps, for AI agents: print a link, then
@@ -911,10 +995,14 @@ async function main(argv) {
     const i = args.indexOf(f);
     return i >= 0 ? args[i + 1] : undefined;
   };
-  const command = args.find((a) => !a.startsWith("-") && a !== value("--days") && a !== value("--finish")) || "stats";
+  const postIndex = args.indexOf("--post");
+  const post = value("--post");
+  const command = args.find((a, i) => !a.startsWith("-") && a !== value("--days") && a !== value("--finish")
+    && (postIndex === -1 || i !== postIndex + 1)) || "stats";
 
   if (flag("--help") || flag("-h") || command === "help") return help();
   if (flag("--version") || flag("-v")) return out(VERSION);
+  if (postIndex !== -1 && post !== "once" && post !== "daily") throw new Error("--post must be once or daily.");
 
   if (command === "stats") {
     if (!flag("--json")) err(dim("Reading your AI tool logs…"));
@@ -926,7 +1014,14 @@ async function main(argv) {
   if (command === "sync") {
     const days = Number(value("--days") ?? 7);
     if (!Number.isInteger(days) || days < 1 || days > 31) throw new Error("--days must be a whole number from 1 to 31.");
-    return sync({ days, json: flag("--json") });
+    return sync({ days, json: flag("--json"), post });
+  }
+  if (command === "posting") {
+    const config = readConfig();
+    if (!config) throw new Error("This computer isn't connected yet. Run `npx aitokenmaxxing login` first.");
+    const rule = args.slice(args.indexOf(command) + 1).find((a) => a !== "--json");
+    const result = rule === undefined ? { postingRule: postingRule(config) } : setPostingRule(config, rule);
+    return out(flag("--json") ? JSON.stringify(result, null, 2) : `Posting rule: ${result.postingRule}.`);
   }
   if (command === "login" && flag("--start")) {
     const r = startLogin();
