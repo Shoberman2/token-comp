@@ -103,8 +103,8 @@ const FAQ = [
   },
 ];
 
-const th = "px-4 py-3 text-left text-[15px] font-semibold text-bone";
-const td = "px-4 py-3 align-top text-[15px] leading-relaxed text-fog";
+const th = "px-3 py-3 text-left text-[15px] font-semibold text-bone md:px-4";
+const td = "px-3 py-3 align-top text-[15px] leading-relaxed text-fog md:px-4";
 
 export default function ComparePage() {
   return (
@@ -138,7 +138,7 @@ export default function ComparePage() {
       <section className="flex flex-col gap-4">
         <h2 className="font-display text-2xl font-bold tracking-tight">Side By Side</h2>
         <div className="-mx-5 overflow-x-auto px-5">
-          <table className="w-full min-w-[720px] border-collapse overflow-hidden rounded-card bg-panel-2">
+          <table className="w-full min-w-[680px] border-collapse md:min-w-0 overflow-hidden rounded-card bg-panel-2">
             <thead>
               <tr className="border-b border-line">
                 <th className={th} scope="col">
