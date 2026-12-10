@@ -87,6 +87,7 @@ const FOOTER: { title: string; links: { label: string; href: string }[] }[] = [
       { label: "Guides", href: "/guides" },
       { label: "What is tokenmaxxing?", href: "/guides/what-is-tokenmaxxing" },
       { label: "For developers", href: "/developers" },
+      { label: "Compare trackers", href: "/compare" },
       { label: "Support", href: "/support" },
       { label: "npm package", href: "https://www.npmjs.com/package/aitokenmaxxing" },
       { label: "Product Hunt", href: "https://www.producthunt.com/products/burnt-2" },
