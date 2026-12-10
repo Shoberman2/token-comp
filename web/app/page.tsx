@@ -110,8 +110,7 @@ export default async function Home() {
             Burn Together
           </h2>
           <p className={lead}>
-            Tokens are more fun with people to beat. Follow friends, see what they&apos;re building with, and keep each
-            other going.
+            Follow your friends and keep each other going.
           </p>
         </div>
         <ul className="bleed hide-scroll flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 text-left md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:pb-0">
