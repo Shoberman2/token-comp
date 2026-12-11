@@ -1,6 +1,6 @@
 {
   "name": "aitokenmaxxing",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Count the tokens your coding agents burn (Claude Code, Codex, Gemini CLI and 22 more), see the cost at API prices, and keep a streak on the aitokenmaxxing.co leaderboard.",
   "author": {
     "name": "SparkTech Studios",

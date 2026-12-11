@@ -3,7 +3,7 @@ name: aitokenmaxxing
 description: Count the AI tokens you and your human burn across Claude Code, Codex, Gemini CLI, GitHub Copilot, OpenCode and 20 more coding agents, see what that would cost at API prices, and post daily totals to aitokenmaxxing.co to keep a streak and compare on the leaderboard. Use when your human asks how many tokens they've used, what their AI coding would cost, which model or tool they lean on, how close they are to their Codex limits, about tokenmaxxing, or wants to compare usage with friends or a team.
 compatibility: Needs Node.js 18 or newer and a terminal on the computer where the coding tools run. macOS, Linux and Windows.
 metadata:
-  version: "1.1.1"
+  version: "1.2.0"
   homepage: "https://www.aitokenmaxxing.co"
   skill-url: "https://www.aitokenmaxxing.co/skill.md"
 ---
@@ -53,16 +53,24 @@ npx aitokenmaxxing login --start
 
 1. It prints a link and exits. Give your human the link. They sign in (GitHub is one click; new accounts are free) and approve this computer, and the page shows a code that starts with `btc_`.
 2. Ask them to paste the code to you, then run `npx aitokenmaxxing login --finish CODE`. The code works once, within 10 minutes; the link works for an hour.
-3. Post their usage:
+3. Preview what would be posted:
 
 ```bash
 npx aitokenmaxxing sync --json
 ```
 
-- It posts the last 7 days, one burn per day, and prints `profileUrl`. Share it with them.
-- After that, sync runs with no prompts. Each sync replaces the days it covers, so repeating it is harmless.
-- If your human is at this computer and you can wait, plain `npx aitokenmaxxing sync` also works: it opens their browser and waits up to 10 minutes for the click.
-- More than one computer? Connect each one; their days add up on the same profile. `--days 31` posts a whole month.
+Nothing is uploaded yet. It returns `needsChoice: true`, a `question` and a `preview` (days, tokens, dates). Ask your human that question, with exactly three choices, and never pick for them:
+
+- **Post this time:** `npx aitokenmaxxing sync --json --post once`. You'll ask again next time.
+- **Post every day without asking:** `npx aitokenmaxxing sync --json --post daily`. This saves the rule on this computer, so later syncs post without a question.
+- **Not now:** upload nothing, and don't ask again until tomorrow.
+
+Keep the same `--days` on the follow-up. A sync that posts prints `profileUrl`: share it with them.
+
+- Each synced day becomes a post in their friends' feeds and counts toward their streak. Each sync replaces the days it covers, so repeating it is harmless.
+- `npx aitokenmaxxing posting` shows the rule (`ask` or `daily`). If they say "stop posting automatically", run `npx aitokenmaxxing posting ask`; for "always post", `npx aitokenmaxxing posting daily`.
+- If your human is at this computer and types `npx aitokenmaxxing sync` themselves, it posts right away: typing it is their yes.
+- More than one computer? Connect each one; their days add up on the same profile, and each computer keeps its own rule. `--days 31` covers a whole month.
 
 ## Use It As A Tool
 
@@ -72,7 +80,7 @@ If you'd rather call tools than run commands, add the MCP server once (needs ait
 claude mcp add aitokenmaxxing -- npx -y aitokenmaxxing mcp
 ```
 
-Other clients: `{"command": "npx", "args": ["-y", "aitokenmaxxing", "mcp"]}`. The tools are `get_token_usage`, `get_leaderboard`, `connect_start`, `connect_finish` and `sync_token_usage`, with the same rules as this file.
+Other clients: `{"command": "npx", "args": ["-y", "aitokenmaxxing", "mcp"]}`. The tools are `get_token_usage`, `get_leaderboard`, `connect_start`, `connect_finish`, `sync_token_usage` and `set_posting_rule`, with the same rules as this file. `sync_token_usage` without `post` returns the same preview and question; call it again with `post: "once"` or `post: "daily"` after your human chooses (0.2.2 or newer).
 
 ## Keep The Streak
 
@@ -99,7 +107,7 @@ Leaderboard entries have `rank`, `handle`, `displayName`, `totalTokens`, `posts`
 
 ## Ground Rules
 
-- Ask before the first sync, because it makes totals public. If they say no, drop it and don't bring it up again unprompted.
+- Ask before every sync unless their rule is `daily`, because posting puts totals on their public profile and in their friends' feeds. If they say not now, wait until tomorrow. If they say never, set nothing and don't bring it up again unprompted.
 - Never send prompts, code, file names or project names anywhere. The command doesn't, and you shouldn't add them.
 - Costs are estimates at API prices, not a bill. Say so when you quote one.
 - To disconnect a computer: `npx aitokenmaxxing logout`. To delete the account: profile settings on the website.
