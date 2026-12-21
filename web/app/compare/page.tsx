@@ -185,7 +185,7 @@ export default function ComparePage() {
           follow you, a team gets its own board, and a streak counts the days in a row you sync. Your coding agent can
           set it up from one line, and nothing is uploaded until you sync.
         </p>
-        <CopyCommand command="npx aitokenmaxxing" />
+        <CopyCommand command="npx aitokenmaxxing@latest" />
         <p className="text-[16px] leading-relaxed text-fog">
           See <Link href="/tools" className="text-bone underline underline-offset-4">every tool it reads</Link>,{" "}
           <Link href="/guides/how-tokens-and-cost-are-counted" className="text-bone underline underline-offset-4">

@@ -20,6 +20,8 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ id:
   const { id } = await params;
   const burn = await getBurn(id);
   const model = burn?.model || "Other models";
+  // A person's own words belong on their link. A synced day's caption is written by the command.
+  const caption = burn && !burn.imageUrl.includes("/api/burn-card/") ? burn.caption : undefined;
   const [card] = walletCards({ day: "", tokens: 1, models: [{ name: model, tokens: 1 }] });
 
   return new ImageResponse(
@@ -41,8 +43,11 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ id:
           <path key={`f${layer}`} d={d} fill={face} stroke={edge} strokeWidth={1.15} />,
         ])}
       </svg>
-      <div style={{ position: "absolute", left: 64, top: 52, display: "flex", fontSize: 50, fontWeight: 600, letterSpacing: -1.8 }}>
-        {burn?.model ?? ""}
+      <div style={{ position: "absolute", left: 64, top: 52, width: 690, display: "flex", flexDirection: "column" }}>
+        <div style={{ display: "block", fontSize: 50, fontWeight: 600, letterSpacing: -1.8, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {burn?.model ?? ""}
+        </div>
+        {caption ? <div style={{ display: "block", marginTop: 12, fontSize: 30, lineHeight: 1.3, lineClamp: 2 }}>{caption}</div> : null}
       </div>
       <div
         style={{
@@ -60,8 +65,9 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ id:
           color: "#fafafa",
         }}
       >
-        <div style={{ display: "flex", fontSize: burn ? 148 : 72, fontWeight: 600, lineHeight: 1, letterSpacing: burn ? -5 : -3 }}>
+        <div style={{ display: "flex", alignItems: "flex-end", fontSize: burn ? 148 : 72, fontWeight: 600, lineHeight: 1, letterSpacing: burn ? -5 : -3 }}>
           {burn ? compactTokens(burn.tokens) : "This burn has gone cold."}
+          {burn ? <span style={{ marginLeft: 24, paddingBottom: 12, fontSize: 52, letterSpacing: -1.6 }}>tokens</span> : null}
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", marginTop: 22, color: "#a7a7ad", fontSize: 32 }}>
           <span>{burn ? `@${burn.handle}` : ""}</span>

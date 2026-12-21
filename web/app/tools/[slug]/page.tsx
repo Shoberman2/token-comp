@@ -44,7 +44,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
     },
     {
       q: `How do I compare my ${tool.name} usage with friends?`,
-      a: `Run npx aitokenmaxxing sync to post your daily totals to your aitokenmaxxing profile, then follow your friends. Your ${tool.name} tokens count toward the leaderboard together with every other tool you use.`,
+      a: `Run npx aitokenmaxxing@latest sync to post your daily totals to your aitokenmaxxing profile, then follow your friends. Your ${tool.name} tokens count toward the leaderboard together with every other tool you use.`,
     },
     {
       q: `Does aitokenmaxxing read my ${tool.name} prompts or code?`,
@@ -73,7 +73,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
           See how many tokens you burn in {tool.name} by {tool.maker}, what they&apos;d cost at API prices, and how
           your usage compares with your friends.
         </p>
-        <CopyCommand command="npx aitokenmaxxing" />
+        <CopyCommand command="npx aitokenmaxxing@latest" />
       </header>
 
       {week ? (

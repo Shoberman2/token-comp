@@ -63,10 +63,10 @@ export const GUIDES: Guide[] = [
       },
       {
         heading: "See Your Own Number",
-        command: "npx aitokenmaxxing",
+        command: "npx aitokenmaxxing@latest",
         paragraphs: [
           `aitokenmaxxing is a free tracker named after the trend. The command reads the usage logs ${toolCount} AI coding tools keep on your computer and shows your tokens, what they'd cost at API prices, your cache share and your model split, without posting anything.`,
-          "Run `npx aitokenmaxxing sync` to post your daily totals to a public profile, follow friends and see where you land on the [leaderboard](/leaderboard). Prompts, code, file names and project names never leave your computer.",
+          "Run `npx aitokenmaxxing@latest sync` to post your daily totals to a public profile, follow friends and see where you land on the [leaderboard](/leaderboard). Prompts, code, file names and project names never leave your computer.",
         ],
       },
     ],
@@ -97,7 +97,7 @@ export const GUIDES: Guide[] = [
       "See every token Claude Code has used, what it would cost at API prices and how much came from cache, with one command. Works on Pro, Max and API plans.",
     answer:
       "Run `npx aitokenmaxxing` in a terminal. It reads the logs Claude Code keeps in ~/.claude/projects and shows your tokens for today, the last 7 and 30 days and all time, what they'd cost at API prices, your cache share and your split by model. Your usage stays local unless you sync. The CLI may download public prices from GitHub.",
-    command: "npx aitokenmaxxing",
+    command: "npx aitokenmaxxing@latest",
     published: "2026-12-09",
     updated: "2026-12-09",
     tool: "claude-code",
@@ -131,7 +131,7 @@ export const GUIDES: Guide[] = [
       },
       {
         heading: "Compare With Friends",
-        command: "npx aitokenmaxxing sync",
+        command: "npx aitokenmaxxing@latest sync",
         paragraphs: [
           "Review your last 7 days, decide whether to post and approve the computer in your browser on first use. Follow friends and your Claude Code tokens count toward the [leaderboard](/leaderboard) with every other tool you use.",
         ],
@@ -162,7 +162,7 @@ export const GUIDES: Guide[] = [
       "See your Codex tokens by day and model, what they'd cost at API prices, and your 5-hour and weekly limits, with one command and no sign-up.",
     answer:
       "Run `npx aitokenmaxxing` in a terminal. It reads the session logs Codex keeps in ~/.codex/sessions and archived_sessions and shows your tokens by day and model, what they'd cost at API prices, your cache share, and your 5-hour and weekly limits as of your last Codex turn.",
-    command: "npx aitokenmaxxing",
+    command: "npx aitokenmaxxing@latest",
     published: "2026-12-09",
     updated: "2026-12-09",
     tool: "codex",
@@ -182,7 +182,7 @@ export const GUIDES: Guide[] = [
       },
       {
         heading: "Compare With Friends",
-        command: "npx aitokenmaxxing sync",
+        command: "npx aitokenmaxxing@latest sync",
         paragraphs: [
           "Sync posts your daily totals to your profile, one burn per day. Your Codex tokens count toward the [leaderboard](/leaderboard) together with Claude Code, Gemini CLI and every other tool you use.",
         ],
@@ -288,7 +288,7 @@ export const GUIDES: Guide[] = [
       {
         heading: "What Leaves Your Computer",
         paragraphs: [
-          "Nothing, until you run `npx aitokenmaxxing sync`. Then, for each day: total tokens per tool, the top models with their tokens and estimated cost, the cache share, the number of sessions and the time of the last activity. Never prompts, code, file names or project names. Databases are opened read-only. The command's source is public on [GitHub](https://github.com/Shoberman2/token-comp).",
+          "Nothing, until you run `npx aitokenmaxxing@latest sync`. Then, for each day: total tokens per tool, the top models with their tokens and estimated cost, the cache share, the number of sessions and the time of the last activity. Never prompts, code, file names or project names. Databases are opened read-only. The command's source is public on [GitHub](https://github.com/Shoberman2/token-comp).",
         ],
       },
     ],

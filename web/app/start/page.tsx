@@ -8,19 +8,19 @@ import { TOOLS } from "@/lib/tools";
 export const metadata = pageMeta({
   title: "Sync Your AI Token Usage",
   description:
-    `Track Claude Code, Codex, Gemini CLI and ${TOOLS.length - 3} more AI coding tools with one command: npx aitokenmaxxing sync. See what's sent and how to keep your streak.`,
+    `Track Claude Code, Codex, Gemini CLI and ${TOOLS.length - 3} more AI coding tools with one command: npx aitokenmaxxing@latest sync. See what's sent and how to keep your streak.`,
   path: "/start",
 });
 
 const sections = [
   {
     title: "See Your Usage First",
-    command: "npx aitokenmaxxing",
+    command: "npx aitokenmaxxing@latest",
     body: "Your tokens and cost at API prices for today, the week, the month and all time, split by tool and model, with your cache share, busiest hour and hungriest project. Usage stays local. The CLI may download public prices from GitHub.",
   },
   {
     title: "Post It To Your Profile",
-    command: "npx aitokenmaxxing sync",
+    command: "npx aitokenmaxxing@latest sync",
     body: "Review your last 7 days. Choose to post once, post every day or skip. The first time you post, approve this computer in your browser. Each day updates in place.",
   },
 ];
@@ -62,16 +62,16 @@ export default function StartPage() {
           Sync asks each time by default. On a connected Mac, you can also get a reminder at 9 PM.
           Press Post once or skip the day.
         </p>
-        <CopyCommand command="npx aitokenmaxxing posting remind" />
+        <CopyCommand command="npx aitokenmaxxing@latest posting remind" />
         <details>
           <summary className="cursor-pointer font-semibold">Automatic posting and other settings</summary>
           <div className="mt-4 flex flex-col gap-4 text-fog">
             <p>Daily makes your usage public without asking. On Mac it runs at 9 PM and includes late activity from the day before. Linux and Windows need a daily agent or scheduled sync.</p>
-            <CopyCommand command="npx aitokenmaxxing posting daily" />
+            <CopyCommand command="npx aitokenmaxxing@latest posting daily" />
             <p>Turn off automatic posts and reminders on this computer.</p>
-            <CopyCommand command="npx aitokenmaxxing posting ask" />
+            <CopyCommand command="npx aitokenmaxxing@latest posting ask" />
             <p>Check your current rule and schedule.</p>
-            <CopyCommand command="npx aitokenmaxxing posting" />
+            <CopyCommand command="npx aitokenmaxxing@latest posting" />
           </div>
         </details>
         <Link href="/profile" className="w-fit font-semibold underline underline-offset-4">View your token wallet</Link>

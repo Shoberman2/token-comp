@@ -128,7 +128,7 @@ export default function DevelopersPage() {
           <code className={code}>npx aitokenmaxxing login --start</code> prints a link and exits. You open it, approve
           the computer and paste the code it shows back to your agent, which finishes with{" "}
           <code className={code}>login --finish</code>. Nothing waits in between, so it works over SSH and in
-          containers too. Then <code className={code}>npx aitokenmaxxing sync --json</code> previews your days unless you have opted into daily posting.
+          containers too. Then <code className={code}>npx aitokenmaxxing@latest sync --json</code> previews your days unless you have opted into daily posting.
         </p>
       </section>
 

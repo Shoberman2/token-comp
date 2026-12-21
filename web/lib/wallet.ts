@@ -13,20 +13,35 @@ export function styleIndex(name: string) {
   if (/claude|opus|sonnet|haiku|fable/i.test(name)) return 3;
   if (/gpt|codex|openai/i.test(name)) return 2;
   if (/gemini|gemma/i.test(name)) return 1;
-  if (/grok|other models/i.test(name)) return 0;
+  if (/grok|^other (models|tools)$/i.test(name)) return 0;
   return Array.from(name).reduce((n, c) => n + c.charCodeAt(0), 0) % palette.length;
 }
 
-// Smaller cards sit behind the lead model. The CLI reports only the top six
-// models, so account for the remainder without attributing it to a named model.
-export function walletCards(day: WalletDay) {
+// Splits a day into at most `max` parts, biggest first, that always add up to its total. Counts
+// per model arrive separately from the total and cover only the top six, so whatever they leave
+// out becomes one more part and whatever they claim beyond the total is cut.
+export function splitDay(total: number, counts: { name: string; tokens: number }[], max = Infinity, other = "Other models") {
   const sums = new Map<string, number>();
-  for (const { name, tokens } of day.models) {
+  for (const { name, tokens } of counts) {
     if (tokens > 0) sums.set(name, (sums.get(name) ?? 0) + tokens);
   }
-  const rest = day.tokens - Array.from(sums.values()).reduce((a, b) => a + b, 0);
-  if (rest > 0) sums.set("Other models", (sums.get("Other models") ?? 0) + rest);
-  return [...sums]
+  const ranked = [...sums].sort((a, b) => b[1] - a[1]);
+  const named = ranked.reduce((sum, [, tokens]) => sum + tokens, 0);
+  const fits = ranked.length < max || (ranked.length === max && named >= total);
+  const parts = new Map<string, number>();
+  let left = total;
+  for (const [name, tokens] of fits ? ranked : ranked.slice(0, max - 1)) {
+    const kept = Math.min(tokens, left);
+    if (kept > 0) parts.set(name, kept);
+    left -= kept;
+  }
+  if (left > 0) parts.set(other, (parts.get(other) ?? 0) + left);
+  return [...parts].sort((a, b) => b[1] - a[1]);
+}
+
+// Smaller cards sit behind the lead model.
+export function walletCards(day: WalletDay) {
+  return splitDay(day.tokens, day.models)
     .sort((a, b) => a[1] - b[1])
     .map(([name, tokens]) => {
       const index = styleIndex(name);

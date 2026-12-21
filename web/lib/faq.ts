@@ -12,11 +12,11 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Can I get a reminder to post?",
-    a: "Yes. On a Mac with version 0.3.0 or later, run npx aitokenmaxxing posting remind for a 9 PM reminder. You can review the totals and post once or skip. If you ignore the reminder, nothing gets posted.",
+    a: "Yes. On a Mac, run npx aitokenmaxxing@latest posting remind for a 9 PM reminder. You can review the totals and post once or skip. If you ignore the reminder, nothing gets posted.",
   },
   {
     q: "How do I track my Claude Code token usage?",
-    a: "Run npx aitokenmaxxing in a terminal to see your tokens, cost at API prices, cache share and busiest day, without posting anything. Run npx aitokenmaxxing sync to post your last 7 days to your profile. It reads the logs Claude Code keeps in ~/.claude/projects.",
+    a: "Run npx aitokenmaxxing in a terminal to see your tokens, cost at API prices, cache share and busiest day, without posting anything. Run npx aitokenmaxxing@latest sync to post your last 7 days to your profile. It reads the logs Claude Code keeps in ~/.claude/projects.",
   },
   {
     q: "Which AI coding tools does it support?",

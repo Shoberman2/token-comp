@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { geistFonts } from "@/lib/og-fonts";
 import { createPublicSupabaseClient } from "@/lib/supabase/server";
-import { palette, styleIndex } from "@/lib/wallet";
+import { palette, splitDay, styleIndex } from "@/lib/wallet";
 
 export const runtime = "nodejs";
 
@@ -17,13 +17,12 @@ const FIRST = 150; // the 4:3 crop hides everything above this
 type Row = { name: string; tokens: number };
 
 // The database builds breakdown, but read it as untrusted anyway.
-function rows(value: unknown, limit: number): Row[] {
+function rows(value: unknown): Row[] {
   if (!Array.isArray(value)) return [];
   return value
     .filter((r): r is { name: unknown; tokens: unknown } => typeof r === "object" && r !== null)
-    .map((r) => ({ name: typeof r.name === "string" ? r.name.slice(0, 60) : "", tokens: Number(r.tokens) }))
-    .filter((r) => r.name && Number.isFinite(r.tokens) && r.tokens > 0)
-    .slice(0, limit);
+    .map((r) => ({ name: typeof r.name === "string" ? r.name.slice(0, 60) : "", tokens: typeof r.tokens === "number" ? r.tokens : 0 }))
+    .filter((r) => r.name && r.tokens > 0);
 }
 
 function compact(value: number) {
@@ -59,15 +58,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       ? (burn.breakdown as Record<string, unknown>)
       : {};
   const inset = new URL(request.url).searchParams.get("fit") === "web" ? 72 : 170;
-  const total = Number(burn.tokens);
-  const named = rows(breakdown.models, 20);
-  const all = named.length > 0 ? named : rows(breakdown.tools, 20);
-  const shown = all.slice(0, all.length > 4 ? 3 : 4);
-  const rest = total - shown.reduce((sum, r) => sum + r.tokens, 0);
+  const models = rows(breakdown.models);
+  const parts = models.length
+    ? splitDay(Number(burn.tokens), models, 4)
+    : splitDay(Number(burn.tokens), rows(breakdown.tools), 4, "Other tools");
   // Biggest in front, like the wallet on a profile.
-  const cards = [...shown, ...(rest > 0 && shown.length < 4 ? [{ name: "Other models", tokens: rest }] : [])]
-    .sort((a, b) => a.tokens - b.tokens)
-    .map((card) => ({ ...card, stock: palette[styleIndex(card.name)] }));
+  const cards = parts.reverse().map(([name, tokens]) => ({ name, tokens, stock: palette[styleIndex(name)] }));
   const lip = (POCKET - FIRST) / Math.max(1, cards.length);
   const front = cards.at(-1)?.stock.paper ?? palette[0].paper;
 

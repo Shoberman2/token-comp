@@ -32,7 +32,9 @@ const most = Math.max(...friends.map((f) => f.total));
 /** Three friends' wallets. The more someone burned, the higher their cards stand. */
 export function FriendWallets() {
   const ref = usePlayOnce<HTMLDivElement>();
-  const label = friends.map((f) => `${f.name}, ${withCommas(f.total)} tokens`).join(", ");
+  const label = friends
+    .map((f) => `${f.name}, ${withCommas(f.total)} tokens: ${f.models.map((m) => `${m.name} ${compact(m.tokens)}`).join(", ")}`)
+    .join(". ");
   return (
     <div ref={ref} role="img" aria-label={label} className={styles.wallets}>
       {friends.map((f, n) => (

@@ -60,7 +60,7 @@ export default async function LeaderboardPage() {
       <PageHeader title="Leaderboard" sub="Ranked by synced tokens" />
       <p className="max-w-[60ch] text-[16px] leading-relaxed text-fog">
         People ranked by the AI coding tokens they sync from Claude Code, Codex, Gemini CLI and {TOOLS.length - 3} more
-        tools with <code className="font-mono text-bone">npx aitokenmaxxing sync</code>.
+        tools with <code className="font-mono text-bone">npx aitokenmaxxing@latest sync</code>.
         {week && week.totalTokens > 0 ? (
           <>
             {" "}

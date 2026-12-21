@@ -47,7 +47,7 @@ export function UsageInsights({
           </p>
           {isSelf ? (
             <>
-              <CopyCommand command="npx aitokenmaxxing sync" />
+              <CopyCommand command="npx aitokenmaxxing@latest sync" />
               <p className="text-[16px] leading-relaxed text-fog">
                 Run it in a terminal to review your last 7 days. You decide whether to post. The first time, approve this computer in your browser.{" "}
                 <Link href="/start" className="font-semibold text-bone underline underline-offset-4">
