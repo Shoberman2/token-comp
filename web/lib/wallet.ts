@@ -2,14 +2,14 @@ import type { SyncDay } from "./insights";
 
 export type WalletDay = Pick<SyncDay, "day" | "tokens" | "models">;
 
-const palette = [
+export const palette = [
   { paper: "#242528", ink: "#fafafa", high: "#f5f5f5", low: "#050607", mid: "#747779" },
   { paper: "#a7d5ff", ink: "#0b2339", high: "#eefaff", low: "#065598", mid: "#489de6" },
   { paper: "#a3e6ca", ink: "#0b3028", high: "#edfff3", low: "#084f45", mid: "#21ab83" },
   { paper: "#ff926d", ink: "#33190f", high: "#ffdfb0", low: "#982a0d", mid: "#f15724" },
 ];
 
-function styleIndex(name: string) {
+export function styleIndex(name: string) {
   if (/claude|opus|sonnet|haiku|fable/i.test(name)) return 3;
   if (/gpt|codex|openai/i.test(name)) return 2;
   if (/gemini|gemma/i.test(name)) return 1;
@@ -68,7 +68,7 @@ export function walletWeek(today: string) {
   });
 }
 
-const blend = (a: string, b: string, f: number) => {
+export const blend = (a: string, b: string, f: number) => {
   const p = (s: string) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
   const x = p(a),
     y = p(b);

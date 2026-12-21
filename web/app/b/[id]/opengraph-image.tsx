@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { geistFonts } from "@/lib/og-fonts";
 import { getBurn } from "@/lib/store";
+import { walletCards } from "@/lib/wallet";
 
 export const runtime = "nodejs";
 export const alt = "A daily AI usage post shared on aitokenmaxxing";
@@ -14,9 +15,12 @@ function compactTokens(value: number) {
   return String(value);
 }
 
+// The day's top model sticking out of a wallet, with the total on the pocket.
 export default async function OpenGraphImage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const burn = await getBurn(id);
+  const model = burn?.model || "Other models";
+  const [card] = walletCards({ day: "", tokens: 1, models: [{ name: model, tokens: 1 }] });
 
   return new ImageResponse(
     <div
@@ -26,90 +30,45 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ id:
         display: "flex",
         position: "relative",
         overflow: "hidden",
-        color: "#f4f1e8",
-        background: "#09090b",
+        background: card.stock.paper,
+        color: card.stock.ink,
         fontFamily: "Geist",
-        padding: 58,
       }}
     >
+      <svg viewBox="0 0 245 225" width={436} height={400} style={{ position: "absolute", right: -14, top: -34 }}>
+        {card.layers.flatMap(({ d, dx, dy, shadow, face, edge }, layer) => [
+          <path key={`s${layer}`} d={d} transform={`translate(${dx} ${dy})`} fill={shadow} />,
+          <path key={`f${layer}`} d={d} fill={face} stroke={edge} strokeWidth={1.15} />,
+        ])}
+      </svg>
+      <div style={{ position: "absolute", left: 64, top: 52, display: "flex", fontSize: 50, fontWeight: 600, letterSpacing: -1.8 }}>
+        {burn?.model ?? ""}
+      </div>
       <div
         style={{
           position: "absolute",
-          width: 620,
-          height: 620,
-          left: -180,
-          top: -320,
-          borderRadius: 999,
-          background: "radial-gradient(circle, rgba(255,255,255,.18), rgba(255,255,255,0) 70%)",
+          left: 0,
+          top: 288,
+          width: 1200,
+          height: 342,
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "flex-end",
+          padding: "0 64px 48px",
+          borderRadius: "56px 56px 0 0",
+          background: "#101014",
+          color: "#fafafa",
         }}
-      />
-      <div style={{ display: "flex", flexDirection: "column", width: "100%", justifyContent: "space-between" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", alignItems: "center", fontSize: 34, fontWeight: 800 }}>
-            <span
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                width: 42,
-                height: 42,
-                marginRight: 14,
-                border: "2px solid #8d8d94",
-                borderRadius: 12,
-                fontSize: 24,
-              }}
-            >
-              B
-            </span>
-            aitokenmaxxing
-          </div>
-          <div style={{ color: "#8d8d94", fontSize: 22, letterSpacing: 3 }}>DAILY AI USAGE</div>
+      >
+        <div style={{ display: "flex", fontSize: burn ? 148 : 72, fontWeight: 600, lineHeight: 1, letterSpacing: burn ? -5 : -3 }}>
+          {burn ? compactTokens(burn.tokens) : "This burn has gone cold."}
         </div>
-
-        {burn ? (
-          <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between" }}>
-            <div style={{ display: "flex", flexDirection: "column", maxWidth: 680 }}>
-              <div style={{ color: "#a7a7ad", fontSize: 27, marginBottom: 16 }}>
-                {`@${burn.handle} shared today's burn`}
-              </div>
-              <div
-                style={{
-                  fontSize: 116,
-                  fontWeight: 900,
-                  lineHeight: 0.9,
-                  letterSpacing: -3,
-                  background: "linear-gradient(110deg, #ffffff, #85858b)",
-                  backgroundClip: "text",
-                  color: "transparent",
-                }}
-              >
-                {compactTokens(burn.tokens)}
-              </div>
-              <div style={{ color: "#a7a7ad", fontSize: 30, marginTop: 18 }}>tokens burned</div>
-            </div>
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                width: 320,
-                minHeight: 200,
-                padding: 28,
-                border: "1px solid #34343a",
-                borderRadius: 30,
-                background: "linear-gradient(145deg, rgba(255,255,255,.1), rgba(255,255,255,.02))",
-              }}
-            >
-              <div style={{ color: "#8d8d94", fontSize: 18, letterSpacing: 2 }}>BUILT WITH</div>
-              <div style={{ fontSize: 30, fontWeight: 700, marginTop: 12 }}>{burn.model || "AI"}</div>
-              <div style={{ color: "#a7a7ad", fontSize: 20, lineHeight: 1.35, marginTop: 28 }}>
-                {burn.caption || "What did you ship today?"}
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div style={{ display: "flex", fontSize: 64, fontWeight: 800 }}>This burn has gone cold.</div>
-        )}
+        <div style={{ display: "flex", justifyContent: "space-between", marginTop: 22, color: "#a7a7ad", fontSize: 32 }}>
+          <span>{burn ? `@${burn.handle}` : ""}</span>
+          <span style={{ color: "#fafafa", fontWeight: 600 }}>aitokenmaxxing</span>
+        </div>
       </div>
+      <div style={{ position: "absolute", left: 552, top: 240, width: 96, height: 96, display: "flex", borderRadius: 48, background: card.stock.paper }} />
     </div>,
     { ...size, fonts: await geistFonts() }
   );
