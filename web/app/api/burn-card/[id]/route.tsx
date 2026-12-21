@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { compact } from "@/lib/format";
 import { geistFonts } from "@/lib/og-fonts";
 import { createPublicSupabaseClient } from "@/lib/supabase/server";
 import { palette, splitDay, styleIndex } from "@/lib/wallet";
@@ -23,13 +24,6 @@ function rows(value: unknown): Row[] {
     .filter((r): r is { name: unknown; tokens: unknown } => typeof r === "object" && r !== null)
     .map((r) => ({ name: typeof r.name === "string" ? r.name.slice(0, 60) : "", tokens: typeof r.tokens === "number" ? r.tokens : 0 }))
     .filter((r) => r.name && r.tokens > 0);
-}
-
-function compact(value: number) {
-  if (value >= 1e9) return `${(value / 1e9).toFixed(value >= 1e10 ? 0 : 1).replace(/\.0$/, "")}B`;
-  if (value >= 1e6) return `${(value / 1e6).toFixed(value >= 1e7 ? 0 : 1).replace(/\.0$/, "")}M`;
-  if (value >= 1e3) return `${(value / 1e3).toFixed(value >= 1e4 ? 0 : 1).replace(/\.0$/, "")}K`;
-  return String(Math.round(value));
 }
 
 function dayLabel(day: string | null) {

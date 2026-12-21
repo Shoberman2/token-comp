@@ -167,7 +167,7 @@ export function WalletShare({ day, stamp, exact, night, front, onClose }: Snapsh
         <canvas
           ref={canvas}
           className="mx-auto max-h-[51dvh] max-w-full rounded-2xl ring-1 ring-line"
-          aria-label={`${stamp}, ${withCommas(day.tokens)} tokens. ${day.models.map((m) => m.name + " " + m.tokens).join(", ")}`}
+          aria-label={`${stamp}, ${withCommas(day.tokens)} tokens. ${walletCards(day).reverse().map((card) => card.name + " " + withCommas(card.tokens)).join(", ")}`}
         />
         <p role="status" className="text-center text-sm text-fog">
           {message || (file ? "Only what you see here goes in the image." : "Preparing your image…")}

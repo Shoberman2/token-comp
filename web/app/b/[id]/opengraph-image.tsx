@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { compact } from "@/lib/format";
 import { geistFonts } from "@/lib/og-fonts";
 import { getBurn } from "@/lib/store";
 import { walletCards } from "@/lib/wallet";
@@ -7,13 +8,6 @@ export const runtime = "nodejs";
 export const alt = "A daily AI usage post shared on aitokenmaxxing";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-
-function compactTokens(value: number) {
-  if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(1).replace(".0", "")}B`;
-  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1).replace(".0", "")}M`;
-  if (value >= 1_000) return `${(value / 1_000).toFixed(1).replace(".0", "")}K`;
-  return String(value);
-}
 
 // The day's top model sticking out of a wallet, with the total on the pocket.
 export default async function OpenGraphImage({ params }: { params: Promise<{ id: string }> }) {
@@ -66,7 +60,7 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ id:
         }}
       >
         <div style={{ display: "flex", alignItems: "flex-end", fontSize: burn ? 148 : 72, fontWeight: 600, lineHeight: 1, letterSpacing: burn ? -5 : -3 }}>
-          {burn ? compactTokens(burn.tokens) : "This burn has gone cold."}
+          {burn ? compact(burn.tokens) : "This burn has gone cold."}
           {burn ? <span style={{ marginLeft: 24, paddingBottom: 12, fontSize: 52, letterSpacing: -1.6 }}>tokens</span> : null}
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", marginTop: 22, color: "#a7a7ad", fontSize: 32 }}>

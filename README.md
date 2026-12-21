@@ -3,8 +3,8 @@
 **See how many tokens your AI coding agents burn, what that would cost, and where you rank.** One command reads the usage logs that Claude Code, Codex, Gemini CLI, GitHub Copilot, OpenCode and 20 more coding tools already keep on your computer. Sync your daily totals to [aitokenmaxxing.co](https://www.aitokenmaxxing.co) to keep a streak, follow friends, run a team board and climb the leaderboard.
 
 ```sh
-npx aitokenmaxxing          # show usage locally without posting it
-npx aitokenmaxxing sync     # review your last 7 days and choose whether to post
+npx aitokenmaxxing                 # show usage locally without posting it
+npx aitokenmaxxing@latest sync     # review your last 7 days and choose whether to post
 ```
 
 Free. Needs Node.js 18 or newer on macOS, Linux or Windows. [npm](https://www.npmjs.com/package/aitokenmaxxing) · [Website](https://www.aitokenmaxxing.co) · [For developers](https://www.aitokenmaxxing.co/developers)
@@ -18,7 +18,7 @@ Free. Needs Node.js 18 or newer on macOS, Linux or Windows. [npm](https://www.np
 
 ## Private By Design
 
-By default, sync asks each time. Choose once, daily or not now. On a connected Mac, `npx aitokenmaxxing posting remind` schedules a 9 PM confirmation, `posting daily` schedules automatic posting, and `posting ask` turns the schedule off. See the [CLI guide](cli/README.md) for other systems. Open your profile to flip through synced days, share a wallet image or invite a friend.
+By default, sync asks each time. Choose once, daily or not now. On a connected Mac, `npx aitokenmaxxing@latest posting remind` schedules a 9 PM confirmation, `posting daily` schedules automatic posting, and `posting ask` turns the schedule off. See the [CLI guide](cli/README.md) for other systems. Open your profile to flip through synced days, share a wallet image or invite a friend.
 
 The command reads local logs and opens databases read-only. `npx aitokenmaxxing` keeps your usage on your computer. It can download LiteLLM’s public price list from GitHub to estimate costs. This request contains no usage logs. `sync` sends, for each day, tokens per tool, the top models with their tokens and estimated cost, the cache share, the number of sessions and the time of the last activity. Never prompts, code, file names or project names. Details: [how tokens and cost are counted](https://www.aitokenmaxxing.co/guides/how-tokens-and-cost-are-counted).
 

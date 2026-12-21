@@ -56,20 +56,20 @@ npx aitokenmaxxing login --start
 3. Preview what would be posted:
 
 ```bash
-npx aitokenmaxxing sync --json
+npx aitokenmaxxing@latest sync --json
 ```
 
 Nothing is uploaded yet. It returns `needsChoice: true`, a `question` and a `preview` (days, tokens, dates). Ask your human that question, with exactly three choices, and never pick for them:
 
-- **Post this time:** `npx aitokenmaxxing sync --json --post once`. You'll ask again next time.
-- **Post every day without asking:** `npx aitokenmaxxing sync --json --post daily`. Explain before they choose that this schedules a 9 PM local job on a Mac and lets later syncs post without asking. Other systems need a daily agent or script.
+- **Post this time:** `npx aitokenmaxxing@latest sync --json --post once`. You'll ask again next time.
+- **Post every day without asking:** `npx aitokenmaxxing@latest sync --json --post daily`. Explain before they choose that this schedules a 9 PM local job on a Mac and lets later syncs post without asking. Other systems need a daily agent or script.
 - **Not now:** upload nothing, and don't ask again until tomorrow.
 
 Keep the same `--days` on the follow-up. A sync that posts prints `profileUrl`: share it with them.
 
 - Each synced day becomes a post in their friends' feeds and counts toward their streak. Each sync replaces the days it covers, so repeating it is harmless.
-- `npx aitokenmaxxing posting` shows the rule (`ask` or `daily`). If they say "stop posting automatically", run `npx aitokenmaxxing posting ask`; for "always post", `npx aitokenmaxxing posting daily`.
-- In CLI 0.3.0 and later, terminal sync asks too. On a Mac, offer `npx aitokenmaxxing posting remind` only if they want a daily 9 PM confirmation. Use `posting ask` to stop the schedule.
+- `npx aitokenmaxxing@latest posting` shows the rule (`ask` or `daily`). If they say "stop posting automatically", run `npx aitokenmaxxing@latest posting ask`; for "always post", `npx aitokenmaxxing@latest posting daily`.
+- In CLI 0.3.0 and later, terminal sync asks too. On a Mac, offer `npx aitokenmaxxing@latest posting remind` only if they want a daily 9 PM confirmation. Use `posting ask` to stop the schedule.
 - More than one computer? Connect each one; their days add up on the same profile, and each computer keeps its own rule. `--days 31` covers a whole month.
 
 ## Use It As A Tool

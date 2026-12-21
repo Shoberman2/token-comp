@@ -146,7 +146,7 @@ export default async function Home() {
           Get Your Daily Wallet
         </h2>
         <p className="max-w-[30rem] text-balance text-[17px] leading-relaxed text-fog">
-          It asks before it posts. Your prompts, code and project names stay on your computer.
+          It asks before it posts, unless you turn on daily posts. Your prompts, code and project names stay on your computer.
         </p>
         <CopyCommand onPanel />
         <Link href="/login" className="btn btn-primary btn-lg">
