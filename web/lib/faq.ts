@@ -8,11 +8,15 @@ const toolList = `${toolNames.slice(0, -1).join(", ")} and ${toolNames[toolNames
 export const FAQ: { q: string; a: string }[] = [
   {
     q: "What is aitokenmaxxing?",
-    a: `aitokenmaxxing is a free tracker and leaderboard for AI coding tokens. One command reads the usage logs your AI coding tools keep on your computer, posts your daily totals to your profile, and lets you compare your burn with friends and everyone else.`,
+    a: `aitokenmaxxing is a free tracker and leaderboard for AI coding tokens. It reads the usage logs on your computer to show your tokens by model in a daily wallet. Share it as an image or compare your totals with friends and the wider community.`,
+  },
+  {
+    q: "Can I get a reminder to post?",
+    a: "Yes. On a Mac with version 0.3.0 or later, run npx aitokenmaxxing posting remind for a 9 PM reminder. You can review the totals and post once or skip. If you ignore the reminder, nothing gets posted.",
   },
   {
     q: "How do I track my Claude Code token usage?",
-    a: "Run npx aitokenmaxxing in a terminal to see your tokens, cost at API prices, cache share and busiest day, without sending anything. Run npx aitokenmaxxing sync to post your last 7 days to your profile. It reads the logs Claude Code keeps in ~/.claude/projects.",
+    a: "Run npx aitokenmaxxing in a terminal to see your tokens, cost at API prices, cache share and busiest day, without posting anything. Run npx aitokenmaxxing sync to post your last 7 days to your profile. It reads the logs Claude Code keeps in ~/.claude/projects.",
   },
   {
     q: "Which AI coding tools does it support?",

@@ -68,7 +68,11 @@ export function Nav() {
       <header className="sticky top-0 z-40 bg-ink/85 backdrop-blur-xl backdrop-saturate-150">
         {/* Full width: the name in the left corner, the page links centered across the whole
             window, and the account buttons in the right corner. */}
-        <div className="flex h-16 w-full items-center justify-between gap-4 px-5 md:grid md:h-[72px] md:grid-cols-[1fr_auto_1fr] md:px-8 xl:px-10">
+        <div
+          className={`flex h-16 w-full items-center justify-between gap-4 px-5 md:grid md:h-[72px] md:grid-cols-[1fr_auto_1fr] md:px-8 xl:px-10 ${
+            isHome ? "max-[380px]:gap-1 max-[380px]:px-2 max-[380px]:[&_.font-display]:text-base!" : ""
+          }`}
+        >
           <Link href="/" aria-label="aitokenmaxxing home" className="justify-self-start">
             <Logo size={22} />
           </Link>

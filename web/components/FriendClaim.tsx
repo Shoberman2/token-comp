@@ -33,6 +33,7 @@ export function FriendClaim({ code }: { code: string }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Could not accept the invite.");
+      if (!data.friend?.handle) throw new Error("This invite is unavailable. Ask your friend for a new link.");
       setFriend(data.friend);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not accept the invite.");
@@ -74,9 +75,9 @@ export function FriendClaim({ code }: { code: string }) {
       ) : (
         <>
           <div>
-            <h1 className="font-display text-xl font-bold">Friend invite</h1>
+            <h1 className="font-display text-xl font-bold">What’s your top model today?</h1>
             <p className="mt-1 text-sm text-fog">
-              Accept to follow each other and share your daily burns.
+              Accept to follow each other and compare daily token wallets. You choose when to post.
             </p>
           </div>
           <button

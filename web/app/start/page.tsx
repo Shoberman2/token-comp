@@ -21,7 +21,7 @@ const sections = [
   {
     title: "Post It To Your Profile",
     command: "npx aitokenmaxxing sync",
-    body: "The first time, a browser page opens so you can approve this computer. Then your last 7 days post to your profile, one burn per day. Sync again any time: each day updates in place.",
+    body: "Review your last 7 days. Choose to post once, post every day or skip. The first time you post, approve this computer in your browser. Each day updates in place.",
   },
 ];
 
@@ -43,7 +43,7 @@ export default function StartPage() {
           Sync Your AI Tokens
         </h1>
         <p className="text-[17px] leading-relaxed text-fog">
-          One command reads the usage logs your AI coding tools already keep and posts your daily totals. It needs
+          One command reads the usage logs your AI coding tools already keep and asks before posting unless you choose daily posts. It needs
           Node.js 18 or newer and works on macOS, Linux and Windows.
         </p>
       </header>
@@ -55,6 +55,27 @@ export default function StartPage() {
           <p className="text-[16px] leading-relaxed text-fog">{s.body}</p>
         </section>
       ))}
+
+      <section className="flex flex-col gap-4">
+        <h2 className="font-display text-2xl font-bold tracking-tight">Choose when to post</h2>
+        <p className="text-[17px] leading-relaxed text-fog">
+          Sync asks each time by default. On a connected Mac, you can also get a reminder at 9 PM.
+          Press Post once or skip the day.
+        </p>
+        <CopyCommand command="npx aitokenmaxxing posting remind" />
+        <details>
+          <summary className="cursor-pointer font-semibold">Automatic posting and other settings</summary>
+          <div className="mt-4 flex flex-col gap-4 text-fog">
+            <p>Daily makes your usage public without asking. On Mac it runs at 9 PM and includes late activity from the day before. Linux and Windows need a daily agent or scheduled sync.</p>
+            <CopyCommand command="npx aitokenmaxxing posting daily" />
+            <p>Turn off automatic posts and reminders on this computer.</p>
+            <CopyCommand command="npx aitokenmaxxing posting ask" />
+            <p>Check your current rule and schedule.</p>
+            <CopyCommand command="npx aitokenmaxxing posting" />
+          </div>
+        </details>
+        <Link href="/profile" className="w-fit font-semibold underline underline-offset-4">View your token wallet</Link>
+      </section>
 
       <section className="flex flex-col gap-4">
         <h2 className="font-display text-2xl font-bold tracking-tight">Keep Your Streak</h2>

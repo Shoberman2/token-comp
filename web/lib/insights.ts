@@ -18,6 +18,7 @@ export type SyncDay = {
 };
 
 export type Insights = {
+  wallet: Pick<SyncDay, "day" | "tokens" | "models">[];
   activeDays: number;
   firstDay: string;
   totalTokens: number;
@@ -213,6 +214,7 @@ export function buildInsights(input: SyncDay[], todayKey: string, peers?: Map<st
   }
 
   return {
+    wallet: days.slice(-9).map(({ day, tokens, models }) => ({ day, tokens, models })),
     activeDays: days.length,
     firstDay: days[0].day,
     totalTokens,

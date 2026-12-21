@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DailyWallet } from "./DailyWallet";
 import { CopyCommand } from "./CopyCommand";
 import { compact, usd, withCommas } from "@/lib/format";
 import type { Insights, Share } from "@/lib/insights";
@@ -48,7 +49,7 @@ export function UsageInsights({
             <>
               <CopyCommand command="npx aitokenmaxxing sync" />
               <p className="text-[16px] leading-relaxed text-fog">
-                Run it in a terminal. A browser page opens to approve this computer, then your last 7 days post here.{" "}
+                Run it in a terminal to review your last 7 days. You decide whether to post. The first time, approve this computer in your browser.{" "}
                 <Link href="/start" className="font-semibold text-bone underline underline-offset-4">
                   How syncing works
                 </Link>
@@ -80,6 +81,7 @@ export function UsageInsights({
 
   return (
     <div className="flex flex-col gap-14">
+      {isSelf ? <DailyWallet days={i.wallet} todayKey={i.heat[i.heat.length - 1].day} /> : null}
       <section aria-labelledby="stats-title" className="flex flex-col gap-6">
         <h2 id="stats-title" className="sr-only">
           Token Stats

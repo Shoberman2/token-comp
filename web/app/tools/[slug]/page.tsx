@@ -40,7 +40,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
   const faq = [
     {
       q: `How do I see my ${tool.name} token usage?`,
-      a: `Run npx aitokenmaxxing in a terminal. It reads ${tool.name}'s usage logs from ${tool.where} and shows your tokens, cost at API prices and models for today, the week, the month and all time, without sending anything.`,
+      a: `Run npx aitokenmaxxing in a terminal. It reads ${tool.name}'s usage logs from ${tool.where} and shows your tokens, cost at API prices and models for today, the week, the month and all time, without posting anything.`,
     },
     {
       q: `How do I compare my ${tool.name} usage with friends?`,

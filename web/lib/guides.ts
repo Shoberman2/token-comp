@@ -65,7 +65,7 @@ export const GUIDES: Guide[] = [
         heading: "See Your Own Number",
         command: "npx aitokenmaxxing",
         paragraphs: [
-          `aitokenmaxxing is a free tracker named after the trend. The command reads the usage logs ${toolCount} AI coding tools keep on your computer and shows your tokens, what they'd cost at API prices, your cache share and your model split, without sending anything.`,
+          `aitokenmaxxing is a free tracker named after the trend. The command reads the usage logs ${toolCount} AI coding tools keep on your computer and shows your tokens, what they'd cost at API prices, your cache share and your model split, without posting anything.`,
           "Run `npx aitokenmaxxing sync` to post your daily totals to a public profile, follow friends and see where you land on the [leaderboard](/leaderboard). Prompts, code, file names and project names never leave your computer.",
         ],
       },
@@ -81,7 +81,7 @@ export const GUIDES: Guide[] = [
       },
       {
         q: "How do I track my own tokens?",
-        a: `Run npx aitokenmaxxing in a terminal. It reads the local usage logs of ${toolCount} AI coding tools, including Claude Code, Codex and Gemini CLI, and shows your totals without sending anything. Add sync to post daily totals to your profile.`,
+        a: `Run npx aitokenmaxxing in a terminal. It reads the local usage logs of ${toolCount} AI coding tools, including Claude Code, Codex and Gemini CLI, and shows your totals without posting anything. Add sync to post daily totals to your profile.`,
       },
     ],
     sources: [
@@ -133,7 +133,7 @@ export const GUIDES: Guide[] = [
         heading: "Compare With Friends",
         command: "npx aitokenmaxxing sync",
         paragraphs: [
-          "The first sync opens a browser page to approve this computer, then posts your last 7 days, one burn per day. Follow friends and your Claude Code tokens count toward the [leaderboard](/leaderboard) with every other tool you use.",
+          "Review your last 7 days, decide whether to post and approve the computer in your browser on first use. Follow friends and your Claude Code tokens count toward the [leaderboard](/leaderboard) with every other tool you use.",
         ],
       },
     ],

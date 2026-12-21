@@ -171,7 +171,8 @@ export function AuthForm({
         });
 
         if (signInError) throw signInError;
-        window.location.href = cleanedNext;
+        // Existing accounts need the same explicit acceptance as signed-in visitors.
+        window.location.href = joinCode ? `/join/${encodeURIComponent(joinCode)}` : cleanedNext;
         return;
       }
     } catch (caught) {
@@ -206,8 +207,8 @@ export function AuthForm({
         <p className="text-[16px] leading-relaxed text-fog">{connecting ? copy.connectSub : copy.sub}</p>
         {joinCode ? (
           <p className="text-[16px] leading-relaxed text-fog">
-            You&apos;re joining from invite <span className="font-mono text-bone">{joinCode}</span>, so you&apos;ll be
-            friends right away.
+            {isSignUp ? "Join to become friends and compare your daily token wallets." :
+              "Sign in to continue with your friend invite."}
           </p>
         ) : null}
       </div>

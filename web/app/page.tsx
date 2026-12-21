@@ -25,7 +25,7 @@ const lead = "mx-auto mt-5 max-w-[36rem] text-[17px] leading-relaxed text-fog md
 const friends = [
   {
     title: "A feed of your friends",
-    body: "Follow people and their daily burn shows up in your feed, with the tools and models behind it.",
+    body: "See how many tokens your friends used today and which models they picked.",
     shot: "feed",
     alt: "The feed, showing a friend's daily burn with its token total",
   },
@@ -37,7 +37,7 @@ const friends = [
   },
   {
     title: "Invite links and teams",
-    body: "Your invite link makes you friends the moment someone joins. Make a team page to rank your whole company.",
+    body: "Send a friend a challenge with your invite link, or start a team leaderboard at work.",
     shot: "invite",
     alt: "Your invite link and team section in profile settings",
   },
@@ -70,6 +70,7 @@ export default async function Home() {
               `Reads local usage logs from ${TOOLS.length} AI coding tools: ${TOOLS.map((t) => t.name).join(", ")}`,
               "Tokens and cost at API prices for today, the last 7 and 30 days and all time",
               "Split by tool and model, cache share and thinking share",
+              "Daily wallet with token totals by model and an image you can share",
               "Daily sync to a public profile, friends feed, streaks and leaderboard",
               "Never sends prompts, code, file names or project names",
             ],
@@ -108,9 +109,9 @@ export default async function Home() {
       <section aria-labelledby="spend-title" className="flex flex-col items-center gap-10 text-center">
         <div>
           <h2 id="spend-title" className={h2}>
-            See Your Spend On Every Model
+            What Would It Cost?
           </h2>
-          <p className={lead}>Tokens and estimated cost for each model you use, at API prices.</p>
+          <p className={lead}>See what each model would cost at API rates, even if you pay a flat monthly fee.</p>
         </div>
         {snapshot && snapshot.spend.length >= 2 ? <SpendBoard snapshot={snapshot} /> : null}
         <Link href="/start" className="btn btn-soft btn-lg">
@@ -121,10 +122,10 @@ export default async function Home() {
       <section aria-labelledby="friends-title" className="flex flex-col items-center gap-10 text-center">
         <div>
           <h2 id="friends-title" className={h2}>
-            Burn Together
+            Who Burned The Most Tokens Today?
           </h2>
           <p className={lead}>
-            Follow your friends and keep each other going.
+            Share a picture of your wallet and see how your day compares with a friend’s.
           </p>
         </div>
         <ul className="bleed hide-scroll flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 text-left md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:pb-0">
@@ -170,11 +171,13 @@ export default async function Home() {
         className="bleed flex flex-col items-center gap-7 rounded-[36px] bg-panel-2 px-5 py-20 text-center md:py-32"
       >
         <h2 id="track-title" className={`${h2} max-w-[16ch]`}>
-          Track Every AI Token You Burn
+          Get Your Daily Wallet
         </h2>
         <p className="max-w-[32rem] text-[17px] leading-relaxed text-fog">
-          One command shows your usage, then posts daily totals to your profile. Never your prompts, code or project
-          names.
+          Run this command in your terminal to sync your usage. Your prompts, code and project names stay on your computer.
+        </p>
+        <p className="max-w-[27rem] text-[16px] leading-relaxed text-fog">
+          Version 0.3.0 and later ask before posting unless you turn on daily posts. Older versions may post immediately.
         </p>
         <CopyCommand onPanel />
         <Link href="/login" className="btn btn-primary btn-lg">

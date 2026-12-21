@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Check, Loader2, X } from "lucide-react";
+import { Check, Loader2, Shuffle, X } from "lucide-react";
 
 /** Opens the invite pop-up from anywhere on the page (the nav listens for it). */
 export const OPEN_INVITE_EVENT = "atm-open-invite";
@@ -110,29 +110,72 @@ function useOrigin() {
   return useSyncExternalStore(noSubscribe, () => window.location.origin, () => "");
 }
 
+const challenges = [
+  { question: "What’s your top model today?", color: "#ff926d", ink: "#33190f" },
+  { question: "Who burned more tokens today?", color: "#a3e6ca", ink: "#0b3028" },
+  { question: "Can we both keep a 7-day streak?", color: "#a7d5ff", ink: "#0b2339" },
+];
+
 function FriendsPanel({ joinCode, handle }: { joinCode?: string; handle: string }) {
   const origin = useOrigin();
-  const joinUrl = joinCode && origin ? `${origin}/join/${joinCode}` : "";
+  const joinUrl = joinCode && origin ? `${origin}/join/${encodeURIComponent(joinCode)}` : "";
   const profileUrl = origin ? `${origin}/u/${handle}` : "";
-  // Phones have a share sheet; most computers don't, so the button shows only where it works.
   const canShare = useSyncExternalStore(noSubscribe, () => typeof navigator.share === "function", () => false);
+  const [index, setIndex] = useState(0);
+  const [result, setResult] = useState("");
+  const challenge = challenges[index];
+  const invite = `${challenge.question} Compare token wallets with me on aitokenmaxxing. Join to become friends with @${handle}.`;
+
+  async function share() {
+    setResult("");
+    try {
+      if (canShare) await navigator.share({ title: "Join me on aitokenmaxxing", text: invite, url: joinUrl });
+      else {
+        await navigator.clipboard.writeText(invite + " " + joinUrl);
+        setResult("Invite copied");
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      setResult("Select the invitation below to copy it.");
+    }
+  }
 
   return (
-    <div className="flex flex-col gap-6">
-      <p className="text-[16px] leading-relaxed text-fog">
-        Anyone who joins with your link becomes your friend right away. You follow each other and can nudge each other
-        to sync.
-      </p>
-      <LinkField label="Your invite link" value={joinUrl} />
-      {canShare && joinUrl ? (
-        <button
-          type="button"
-          onClick={() => navigator.share({ title: "Join me on aitokenmaxxing", url: joinUrl }).catch(() => {})}
-          className="btn btn-primary btn-md w-full"
-        >
-          Share invite
-        </button>
-      ) : null}
+    <div className="flex flex-col gap-5">
+      {joinUrl ? (
+        <>
+          <div className="relative mt-3 isolate">
+            {[2, 1].map((offset) => (
+              <div key={offset} aria-hidden className="absolute inset-0 -z-10 rounded-[22px]"
+                style={{ background: challenges[(index + offset) % challenges.length].color,
+                  transform: `translateY(-${offset * 8}px) scaleX(${1 - offset * .045})` }} />
+            ))}
+            <div style={{ background: challenge.color, color: challenge.ink }}
+              className="flex flex-col gap-6 rounded-[22px] p-5 shadow-[0_-2px_10px_#0001]">
+              <div className="flex items-center justify-between gap-3">
+                <span className="truncate font-semibold tracking-tight">@{handle}</span>
+                <button type="button" onClick={() => { setIndex((index + 1) % challenges.length); setResult(""); }}
+                  className="-my-2 flex min-h-11 shrink-0 items-center gap-2 rounded-full px-2 text-sm font-semibold hover:bg-black/5">
+                  <Shuffle size={16} aria-hidden /> Shuffle
+                </button>
+              </div>
+              <p aria-live="polite" className="max-w-[15ch] text-[30px] leading-[1.05] font-semibold tracking-[-.055em]">
+                {challenge.question}
+              </p>
+            </div>
+          </div>
+          <p className="text-[15px] leading-relaxed text-fog">
+            Anyone who joins with this link becomes your friend. You’ll follow each other and can nudge each other to sync.
+          </p>
+          <button type="button" onClick={share} className="btn btn-primary btn-md w-full">
+            {canShare ? "Share invite" : "Copy invite"}
+          </button>
+          {result && <p role="status" className="text-sm">{result}</p>}
+          {result.startsWith("Select") && <textarea readOnly aria-label="Invitation" className="h-28 select-all text-sm"
+            onFocus={(e) => e.target.select()} value={invite + " " + joinUrl} />}
+          <LinkField label="Your invite link" value={joinUrl} />
+        </>
+      ) : <p role="status">Your invite link is unavailable. Refresh the page to try again.</p>}
       <LinkField label="Your public profile" value={profileUrl} />
     </div>
   );
@@ -141,9 +184,19 @@ function FriendsPanel({ joinCode, handle }: { joinCode?: string; handle: string 
 /** A read-only link with its Copy button filling the end of the field. */
 function LinkField({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
+  const [manual, setManual] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
   async function copy() {
     if (!value) return;
-    await navigator.clipboard.writeText(value).catch(() => {});
+    try {
+      await navigator.clipboard.writeText(value);
+      setManual(false);
+    } catch {
+      setCopied(false);
+      setManual(true);
+      field.current?.select();
+      return;
+    }
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
   }
@@ -151,9 +204,9 @@ function LinkField({ label, value }: { label: string; value: string }) {
     <div className="flex flex-col gap-2">
       <span className="text-[15px] font-medium text-fog">{label}</span>
       <div className="flex h-12 items-stretch overflow-hidden rounded-full bg-panel-2">
-        <span className="min-w-0 flex-1 self-center truncate pl-5 pr-3 font-mono text-[14px] text-bone">
-          {value ? value.replace(/^https?:\/\/(www\.)?/, "") : "Loading…"}
-        </span>
+        <input ref={field} readOnly aria-label={label} value={value} placeholder="Loading…"
+          onFocus={(e) => e.target.select()}
+          className="min-w-0 flex-1 self-center truncate pl-5 pr-3 font-mono text-[14px] text-bone" />
         <button
           type="button"
           disabled={!value}
@@ -170,6 +223,7 @@ function LinkField({ label, value }: { label: string; value: string }) {
           )}
         </button>
       </div>
+      {manual && <span role="status" className="text-sm">Copy the selected link manually.</span>}
     </div>
   );
 }

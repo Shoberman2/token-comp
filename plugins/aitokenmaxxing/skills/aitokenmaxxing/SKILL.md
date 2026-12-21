@@ -3,7 +3,7 @@ name: aitokenmaxxing
 description: Count the AI tokens you and your human burn across Claude Code, Codex, Gemini CLI, GitHub Copilot, OpenCode and 20 more coding agents, see what that would cost at API prices, and post daily totals to aitokenmaxxing.co to keep a streak and compare on the leaderboard. Use when your human asks how many tokens they've used, what their AI coding would cost, which model or tool they lean on, how close they are to their Codex limits, about tokenmaxxing, or wants to compare usage with friends or a team.
 compatibility: Needs Node.js 18 or newer and a terminal on the computer where the coding tools run. macOS, Linux and Windows.
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
   homepage: "https://www.aitokenmaxxing.co"
   skill-url: "https://www.aitokenmaxxing.co/skill.md"
 ---
@@ -62,14 +62,14 @@ npx aitokenmaxxing sync --json
 Nothing is uploaded yet. It returns `needsChoice: true`, a `question` and a `preview` (days, tokens, dates). Ask your human that question, with exactly three choices, and never pick for them:
 
 - **Post this time:** `npx aitokenmaxxing sync --json --post once`. You'll ask again next time.
-- **Post every day without asking:** `npx aitokenmaxxing sync --json --post daily`. This saves the rule on this computer, so later syncs post without a question.
+- **Post every day without asking:** `npx aitokenmaxxing sync --json --post daily`. Explain before they choose that this schedules a 9 PM local job on a Mac and lets later syncs post without asking. Other systems need a daily agent or script.
 - **Not now:** upload nothing, and don't ask again until tomorrow.
 
 Keep the same `--days` on the follow-up. A sync that posts prints `profileUrl`: share it with them.
 
 - Each synced day becomes a post in their friends' feeds and counts toward their streak. Each sync replaces the days it covers, so repeating it is harmless.
 - `npx aitokenmaxxing posting` shows the rule (`ask` or `daily`). If they say "stop posting automatically", run `npx aitokenmaxxing posting ask`; for "always post", `npx aitokenmaxxing posting daily`.
-- If your human is at this computer and types `npx aitokenmaxxing sync` themselves, it posts right away: typing it is their yes.
+- In CLI 0.3.0 and later, terminal sync asks too. On a Mac, offer `npx aitokenmaxxing posting remind` only if they want a daily 9 PM confirmation. Use `posting ask` to stop the schedule.
 - More than one computer? Connect each one; their days add up on the same profile, and each computer keeps its own rule. `--days 31` covers a whole month.
 
 ## Use It As A Tool
@@ -84,7 +84,7 @@ Other clients: `{"command": "npx", "args": ["-y", "aitokenmaxxing", "mcp"]}`. Th
 
 ## Keep The Streak
 
-A streak counts the days in a row they've synced. If you have a heartbeat or another routine that runs on a schedule, add this to it:
+A streak counts the days in a row they've synced. If they want a daily check and no built-in schedule is active, use their existing heartbeat:
 
 ```markdown
 ## aitokenmaxxing (once a day)

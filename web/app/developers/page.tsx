@@ -43,7 +43,7 @@ const FILES = [
 const FAQ = [
   {
     q: "Will my agent post my usage without asking?",
-    a: "No. The skill tells agents to ask you before the first sync, because syncing makes your daily totals public, and to drop it if you say no. Connecting a computer also needs you to approve it in your browser, so an agent can't sign you up on its own.",
+    a: "Only if you choose daily posts. The default is to ask before each sync because it makes your totals public. Connecting a computer also needs you to approve it in your browser, so an agent can't sign you up on its own.",
   },
   {
     q: "Which agents can use the skill?",
@@ -128,8 +128,7 @@ export default function DevelopersPage() {
           <code className={code}>npx aitokenmaxxing login --start</code> prints a link and exits. You open it, approve
           the computer and paste the code it shows back to your agent, which finishes with{" "}
           <code className={code}>login --finish</code>. Nothing waits in between, so it works over SSH and in
-          containers too. Then <code className={code}>npx aitokenmaxxing sync --json</code> posts your days and returns
-          your profile link.
+          containers too. Then <code className={code}>npx aitokenmaxxing sync --json</code> previews your days unless you have opted into daily posting.
         </p>
       </section>
 
