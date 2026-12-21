@@ -528,12 +528,18 @@ function writeConfig(c) {
 function changeConfig(change) {
   fs.mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
   const owner = `${process.pid}-${crypto.randomUUID()}`;
+  const ready = `${LOCK_FILE}.${owner}.new`;
   const deadline = Date.now() + 5000;
-  while (!takeLock(owner)) {
-    if (Date.now() > deadline)
-      throw new Error(`Another aitokenmaxxing command is changing these settings. Try again. If this keeps happening, delete ${LOCK_FILE}`);
-    clearEndedLock();
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+  try {
+    fs.writeFileSync(ready, owner, { flag: "wx", mode: 0o600 });
+    while (!takeLock(ready)) {
+      if (Date.now() > deadline)
+        throw new Error(`Another aitokenmaxxing command is changing these settings. Try again. If this keeps happening, delete ${LOCK_FILE}`);
+      clearEndedLock();
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+    }
+  } finally {
+    fs.rmSync(ready, { force: true });
   }
   try {
     return change(readConfig());
@@ -542,24 +548,23 @@ function changeConfig(change) {
   }
 }
 
-function takeLock(owner) {
-  let file;
+// Linking a finished file means the lock always names its owner, even if this command is killed.
+function takeLock(ready) {
   try {
-    file = fs.openSync(LOCK_FILE, "wx", 0o600);
+    fs.linkSync(ready, LOCK_FILE);
+    return true;
+  } catch (error) {
+    if (error.code === "EEXIST") return false;
+  }
+  // Some disks have no hard links.
+  try {
+    fs.copyFileSync(ready, LOCK_FILE, fs.constants.COPYFILE_EXCL);
+    return true;
   } catch (error) {
     // Windows reports EPERM while another command's lock is being deleted.
     if (error.code === "EEXIST" || (error.code === "EPERM" && process.platform === "win32")) return false;
     throw error;
   }
-  try {
-    fs.writeSync(file, owner);
-  } catch (error) {
-    fs.closeSync(file);
-    fs.rmSync(LOCK_FILE, { force: true });
-    throw error;
-  }
-  fs.closeSync(file);
-  return true;
 }
 
 // A command killed inside that step leaves its lock behind. Only the one process that claims an
@@ -818,16 +823,20 @@ async function logout({ force = false } = {}) {
   if (!res.ok && !force) {
     // Asking to leave ends scheduled posting even when the server can't be reached.
     // Read the settings again: a login or posting choice may have been saved during the request.
-    const latest = readConfig();
-    const connected = latest?.token === config.token;
-    const scheduled = connected && (latest.schedule || postingRule(latest) === "daily");
+    const automatic = () => {
+      const latest = readConfig();
+      return latest?.token === config.token && Boolean(latest.schedule || postingRule(latest) === "daily");
+    };
+    const wasAutomatic = automatic();
     // Save the choice even over ask, so an upload already under way can't turn daily posting on.
-    // A job that fails to unload can't upload: the saved consent is already gone.
-    if (connected) try { setPostingRule(latest, "ask"); } catch (error) { err(error.message); }
+    if (readConfig()?.token === config.token) try { setPostingRule(config, "ask"); } catch (error) { err(error.message); }
+    // A job that failed to unload can't upload: only the saved consent counts.
+    const posting = automatic()
+      ? "Automatic posting is still on. To stop it, run `npx aitokenmaxxing posting ask`. "
+      : wasAutomatic ? "Automatic posting and reminders are off. " : "";
     throw new Error(
       `Could not reach aitokenmaxxing to disconnect (${res.data?.error || `HTTP ${res.status}`}). This computer is still connected. ` +
-        (scheduled ? "Automatic posting and reminders are off. " : "") +
-        "Try again, or run `npx aitokenmaxxing logout --force` to forget it here only."
+        posting + "Try again, or run `npx aitokenmaxxing logout --force` to forget it here only."
     );
   }
   forget(config);
@@ -865,16 +874,30 @@ function noUsage(days) {
   return `No AI coding tool usage in the last ${days} days, so nothing to sync.`;
 }
 
-// One pending interactive choice per stdio server. Retain only the daily
+// Previews waiting for an answer in this MCP server, by id. Retain only the daily
 // aggregates that could be posted, never raw events or project information.
-let pendingPreview;
+const pendingPreviews = new Map();
 
 async function previewSync(config, days) {
   const { stats } = await collect({ localOnly: true });
   const now = Date.now();
   const payload = syncPayload(stats, days, now);
-  pendingPreview = payload.length ? { token: config.token, days, now, payload } : undefined;
-  return preview(config, days, payload);
+  const result = preview(config, days, payload);
+  if (!payload.length) return result;
+  const previewId = crypto.randomBytes(6).toString("hex");
+  pendingPreviews.set(previewId, { token: config.token, days, now, payload });
+  if (pendingPreviews.size > 20) pendingPreviews.delete(pendingPreviews.keys().next().value);
+  return { ...result, previewId };
+}
+
+// The preview an approval is about. Without an id it has to be the only one it could mean.
+function approvedPreview(config, days, id) {
+  const open = [...pendingPreviews].filter(([key, p]) =>
+    (id === undefined || key === id) && p.token === config.token && p.days === days && Date.now() - p.now <= 3600000);
+  if (!open.length) throw new Error("Preview expired or changed. Preview again and ask before posting.");
+  if (new Set(open.map(([, p]) => JSON.stringify(p.payload))).size > 1)
+    throw new Error("More than one preview is waiting. Pass the previewId of the one the user approved.");
+  return open.at(-1);
 }
 
 function preview(config, days, payload) {
@@ -1037,7 +1060,7 @@ const MCP_VERSIONS = ["2025-06-18", "2025-11-25", "2025-03-26", "2024-11-05"];
 
 const MCP_INSTRUCTIONS = `aitokenmaxxing counts the AI coding tokens used on this computer, from the logs that Claude Code, Codex, Gemini CLI and other coding tools keep, and can post daily totals to a public profile on aitokenmaxxing.co.
 - get_token_usage is local and private: call it whenever the user asks about their tokens, cost, models or limits. Costs are estimates at API prices, not a bill.
-- sync_token_usage makes daily totals public. Ask every time unless the saved posting rule is daily. When it returns needsChoice, ask its question and offer exactly three choices: post this time (call again with post set to once), post every day without asking (call again with post set to daily), or not now (skip the upload and wait until tomorrow to ask again). Keep the same days on the follow-up call. Never pick for the user. If there is no usage, skip the question.
+- sync_token_usage makes daily totals public. Ask every time unless the saved posting rule is daily. When it returns needsChoice, ask its question and offer exactly three choices: post this time (call again with post set to once), post every day without asking (call again with post set to daily), or not now (skip the upload and wait until tomorrow to ask again). Keep the same days on the follow-up call and pass the previewId from that preview. Never pick for the user. If there is no usage, skip the question.
 - If this computer isn't connected, ask the user before connecting. Call connect_start, give the user the link, then call connect_finish with their code.
 - Use set_posting_rule to stop the schedule (ask), schedule a daily confirmation (remind, Mac only), or always post (daily). Explain before they choose that daily and remind install a 9 PM local job on a Mac. Other systems need an agent or system scheduler.
 - Never send prompts, code, file names or project names anywhere.
@@ -1097,6 +1120,7 @@ export const MCP_TOOLS = [
       properties: {
         days: { type: "integer", minimum: 1, maximum: 31, description: "How many days to sync (default 7)." },
         post: { type: "string", enum: ["once", "daily"], description: "Omit for a preview under the ask rule. Set this only after the user chooses how to post." },
+        previewId: { type: "string", description: "The previewId from the preview the user approved. Pass it with post." },
       },
       additionalProperties: false,
     },
@@ -1147,12 +1171,11 @@ async function mcpTool(name, args) {
     if (post !== undefined && post !== "once" && post !== "daily") throw new Error("post must be once or daily.");
     const config = readConfig();
     if (!config) throw new Error("This computer isn't connected yet. Ask the user, then call connect_start.");
-    if (post && pendingPreview) {
-      const snapshot = pendingPreview;
-      if (snapshot.token !== config.token || snapshot.days !== days || Date.now() - snapshot.now > 3600000)
-        throw new Error("Preview expired or changed. Preview again and ask before posting.");
-      pendingPreview = undefined;
-      return pushSync(config, days, post, snapshot);
+    if (post && (args.previewId !== undefined || pendingPreviews.size)) {
+      const [id, snapshot] = approvedPreview(config, days, args.previewId);
+      const result = await pushSync(config, days, post, snapshot);
+      pendingPreviews.delete(id);
+      return result;
     }
     if (post || postingRule(config) === "daily") return pushSync(config, days, post);
     return previewSync(config, days);
@@ -1160,7 +1183,7 @@ async function mcpTool(name, args) {
   if (name === "set_posting_rule") {
     const config = readConfig();
     if (!config) throw new Error("This computer isn't connected yet. Ask the user, then call connect_start.");
-    pendingPreview = undefined;
+    pendingPreviews.clear();
     return setPostingRule(config, args.rule);
   }
   throw new Error(`Unknown tool: ${name}`);

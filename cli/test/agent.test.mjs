@@ -284,7 +284,9 @@ test("cli: JSON and redirected sync preview, a terminal also needs explicit appr
   setupSync(t, config, { cachePrices: true });
   const preview = runCli(["sync", "--json"]);
   assert.equal(preview.status, 0, preview.stderr);
-  assert.deepEqual(JSON.parse(preview.stdout), await toolResult("sync_token_usage"));
+  const { previewId, ...sameAsMcp } = await toolResult("sync_token_usage");
+  assert.ok(previewId);
+  assert.deepEqual(JSON.parse(preview.stdout), sameAsMcp);
   const ttyJson = runCli(["sync", "--json"], { tty: true });
   assert.equal(ttyJson.status, 0, ttyJson.stderr);
   assert.deepEqual(JSON.parse(ttyJson.stdout), JSON.parse(preview.stdout));
@@ -603,4 +605,62 @@ test("a finished logout never removes a newer login", (t) => {
   `], { encoding: "utf8", env: process.env, timeout: 10_000 });
   assert.equal(left.status, 0, left.stderr);
   assert.deepEqual(JSON.parse(fs.readFileSync(configFile)), newer);
+});
+
+test("MCP approval posts the preview the person saw, never another one", async (t) => {
+  setupSync(t, config, { cachePrices: true });
+  const log = fs.readFileSync(logFile, "utf8");
+  const uploads = [];
+  stubFetch(t, async (url, options) => {
+    uploads.push(JSON.parse(options.body).days.reduce((sum, d) => sum + d.tools.reduce((a, x) => a + x.tokens, 0), 0));
+    return { ok: true, status: 200, json: async () => ({ handle: "tester" }) };
+  });
+  const first = await toolResult("sync_token_usage");
+  // Asked twice about the same usage: either answer covers it.
+  await toolResult("sync_token_usage");
+  assert.equal((await toolResult("sync_token_usage", { post: "once" })).tokens, 300);
+
+  fs.appendFileSync(logFile, log.replaceAll('"input_tokens":100', '"input_tokens":7'));
+  const second = await toolResult("sync_token_usage");
+  assert.notEqual(second.previewId, first.previewId);
+  assert.notEqual(second.preview.tokens, 300);
+  fs.writeFileSync(logFile, log);
+
+  const unclear = await callTool("sync_token_usage", { post: "once" });
+  assert.equal(unclear.result.isError, true);
+  assert.match(unclear.result.content[0].text, /previewId/);
+  assert.deepEqual(uploads, [300]);
+  await toolResult("sync_token_usage", { post: "once", previewId: first.previewId });
+  await toolResult("sync_token_usage", { post: "once", previewId: second.previewId });
+  assert.deepEqual(uploads, [300, 300, second.preview.tokens]);
+
+  for (const previewId of [first.previewId, "unknown"]) {
+    const used = await callTool("sync_token_usage", { post: "once", previewId });
+    assert.equal(used.result.isError, true);
+    assert.match(used.result.content[0].text, /Preview again and ask/);
+  }
+  assert.equal(uploads.length, 3);
+});
+
+test("MCP approval can be retried when the upload fails", async (t) => {
+  setupSync(t, config, { cachePrices: true });
+  let up = false;
+  stubFetch(t, async () => up
+    ? { ok: true, status: 200, json: async () => ({ handle: "tester" }) }
+    : { ok: false, status: 503, json: async () => ({}) });
+  const { previewId } = await toolResult("sync_token_usage");
+  assert.equal((await callTool("sync_token_usage", { post: "once", previewId })).result.isError, true);
+  up = true;
+  assert.equal((await toolResult("sync_token_usage", { post: "once", previewId })).tokens, 300);
+});
+
+test("a failed logout says so when automatic posting could not be turned off", (t) => {
+  setupSync(t, { ...config, posting: "daily" });
+  t.after(() => fs.rmSync(configFile + ".lock", { force: true }));
+  fs.writeFileSync(configFile + ".lock", `${process.pid}-working`);
+  const left = runCli(["logout"], { expectUpload: true });
+  assert.equal(left.status, 1);
+  assert.match(left.stderr, /Automatic posting is still on/);
+  assert.doesNotMatch(left.stderr, /are off/);
+  assert.equal(JSON.parse(fs.readFileSync(configFile)).posting, "daily");
 });
