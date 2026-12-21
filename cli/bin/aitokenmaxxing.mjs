@@ -726,9 +726,11 @@ async function logout({ force = false } = {}) {
   const res = await api("DELETE", "/api/sync", config.token).catch((e) => ({ ok: false, status: 0, data: { error: e.message } }));
   if (!res.ok && !force) {
     // Asking to leave ends scheduled posting even when the server can't be reached.
-    const scheduled = config.schedule || postingRule(config) === "daily";
+    // Read the settings again: a login or posting choice may have been saved during the request.
+    const latest = readConfig();
+    const scheduled = latest?.token === config.token && (latest.schedule || postingRule(latest) === "daily");
     // A job that fails to unload can't upload: the saved consent is already gone.
-    if (scheduled) try { setPostingRule(config, "ask"); } catch (error) { err(error.message); }
+    if (scheduled) try { setPostingRule(latest, "ask"); } catch (error) { err(error.message); }
     throw new Error(
       `Could not reach aitokenmaxxing to disconnect (${res.data?.error || `HTTP ${res.status}`}). This computer is still connected. ` +
         (scheduled ? "Automatic posting and reminders are off. " : "") +

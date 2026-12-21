@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import test, { after } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 // Point config at a fresh folder before the CLI module reads its paths.
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "aitokenmaxxing-agent-"));
@@ -473,4 +473,25 @@ test("a logout that can't reach the server still stops scheduled posting", (t) =
   assert.equal(saved.posting, "ask");
   assert.equal(saved.schedule, undefined);
   assert.equal(fs.existsSync(path.join(tmp, "fake-loaded")), false);
+});
+
+test("a failed logout never touches a newer login, and stops a rule saved meanwhile", async (t) => {
+  setupSync(t, { ...config, posting: "daily" });
+  const cli = pathToFileURL(cliFile).href;
+  const during = (body) => spawnSync(process.execPath, ["--input-type=module", "-e", `
+    import fs from "node:fs";
+    globalThis.fetch = async () => {
+      fs.writeFileSync(${JSON.stringify(configFile)}, ${JSON.stringify(JSON.stringify(body))});
+      return { ok: false, status: 503, json: async () => ({}) };
+    };
+    process.argv = [process.argv[0], ${JSON.stringify(cliFile)}, "logout"];
+    await import(${JSON.stringify(cli)});
+  `], { encoding: "utf8", env: process.env, timeout: 10_000 });
+  const newer = { ...config, token: "newer-token", handle: "other", posting: "ask" };
+  assert.equal(during(newer).status, 1);
+  assert.deepEqual(JSON.parse(fs.readFileSync(configFile)), newer);
+
+  writeJson(configFile, { ...config, posting: "ask" });
+  assert.equal(during({ ...config, posting: "daily" }).status, 1);
+  assert.equal(JSON.parse(fs.readFileSync(configFile)).posting, "ask");
 });
