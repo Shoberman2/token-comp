@@ -245,7 +245,25 @@ enum API {
         return try decode(AuthResponse.self, from: data)
     }
 
+    @MainActor private static var renewing: [String: Task<Void, Error>] = [:]
+    @MainActor private static var renewed: (from: String, to: String)?
+
+    /// Reads that expire together share one renewal, and one that arrives late uses its result.
     private static func refreshSession(_ refreshToken: String) async throws {
+        let renewal: Task<Void, Error>? = await MainActor.run {
+            if let renewed, renewed.from == refreshToken, SessionStore.load()?.refreshToken == renewed.to { return nil }
+            if let running = renewing[refreshToken] { return running }
+            let task = Task { @MainActor in
+                defer { renewing[refreshToken] = nil }
+                try await renewSession(refreshToken)
+            }
+            renewing[refreshToken] = task
+            return task
+        }
+        try await renewal?.value
+    }
+
+    private static func renewSession(_ refreshToken: String) async throws {
         let response = try await authenticate(AuthRequest(
             action: "refresh", email: nil, password: nil, handle: nil,
             displayName: nil, company: nil, joinCode: nil, refreshToken: refreshToken
@@ -257,6 +275,7 @@ enum API {
         try await MainActor.run {
             guard SessionStore.load()?.refreshToken == refreshToken else { throw CancellationError() }
             try SessionStore.save(authSession)
+            renewed = (from: refreshToken, to: authSession.refreshToken)
         }
     }
 

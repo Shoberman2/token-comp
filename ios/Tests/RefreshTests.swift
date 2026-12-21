@@ -74,5 +74,16 @@ private final class RefreshFixture: URLProtocol {
                          "Unexpected refresh result for \(result)")
             print("PASS", result)
         }
+
+        // Launch loads the account and the wallet together, so both can find the session expired.
+        RefreshFixture.result = .restored
+        SessionStore.saved = AuthSession(accessToken: "old", refreshToken: "first", expiresAt: nil)
+        async let one = try? API.usage()
+        async let two = try? API.usage()
+        async let three = try? API.usage()
+        let answers = await [one, two, three]
+        precondition(answers.allSatisfy { $0 != nil } && SessionStore.saved?.accessToken == "new",
+                     "Reads that renew the session together must all finish")
+        print("PASS together")
     }
 }
