@@ -80,7 +80,7 @@ If you'd rather call tools than run commands, add the MCP server once (needs ait
 claude mcp add aitokenmaxxing -- npx -y aitokenmaxxing mcp
 ```
 
-Other clients: `{"command": "npx", "args": ["-y", "aitokenmaxxing", "mcp"]}`. The tools are `get_token_usage`, `get_leaderboard`, `connect_start`, `connect_finish`, `sync_token_usage` and `set_posting_rule`, with the same rules as this file. `sync_token_usage` without `post` returns the same preview and question; call it again with `post: "once"` or `post: "daily"` after your human chooses (0.2.2 or newer).
+Other clients: `{"command": "npx", "args": ["-y", "aitokenmaxxing", "mcp"]}`. The tools are `get_token_usage`, `get_leaderboard`, `connect_start`, `connect_finish`, `sync_token_usage` and `set_posting_rule`, with the same rules as this file. `sync_token_usage` without `post` returns the same preview and question; call it again with `post: "once"` or `post: "daily"` after your human chooses (0.2.2 or newer). If the preview has a `previewId`, pass that too.
 
 ## Keep The Streak
 

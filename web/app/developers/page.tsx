@@ -86,7 +86,7 @@ export default function DevelopersPage() {
         </h1>
         <p className="text-[17px] leading-relaxed text-fog">
           Your coding agent can set aitokenmaxxing up for you. It reads your usage, tells you what you burned and what
-          it would cost, and asks before it posts anything.
+          it would cost, and asks before it posts, unless you choose daily posts.
         </p>
       </header>
 

@@ -49,7 +49,7 @@ export function UsageInsights({
             <>
               <CopyCommand command="npx aitokenmaxxing@latest sync" />
               <p className="text-[16px] leading-relaxed text-fog">
-                Run it in a terminal to review your last 7 days. You decide whether to post. The first time, approve this computer in your browser.{" "}
+                Run it in a terminal to review your last 7 days. It asks before it posts, unless you turned on daily posts. The first time, approve this computer in your browser.{" "}
                 <Link href="/start" className="font-semibold text-bone underline underline-offset-4">
                   How syncing works
                 </Link>

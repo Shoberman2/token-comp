@@ -13,7 +13,7 @@ export function styleIndex(name: string) {
   if (/claude|opus|sonnet|haiku|fable/i.test(name)) return 3;
   if (/gpt|codex|openai/i.test(name)) return 2;
   if (/gemini|gemma/i.test(name)) return 1;
-  if (/grok|^other (models|tools)$/i.test(name)) return 0;
+  if (/grok|^(other|all) (models|tools)$/i.test(name)) return 0;
   return Array.from(name).reduce((n, c) => n + c.charCodeAt(0), 0) % palette.length;
 }
 
@@ -25,7 +25,8 @@ export function splitDay(total: number, counts: { name: string; tokens: number }
   for (const { name, tokens } of counts) {
     if (tokens > 0) sums.set(name, (sums.get(name) ?? 0) + tokens);
   }
-  const ranked = [...sums].sort((a, b) => b[1] - a[1]);
+  // Ties go by name, so every app draws the same day the same way.
+  const ranked = [...sums].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
   const named = ranked.reduce((sum, [, tokens]) => sum + tokens, 0);
   const fits = ranked.length < max || (ranked.length === max && named >= total);
   const parts = new Map<string, number>();
@@ -35,7 +36,10 @@ export function splitDay(total: number, counts: { name: string; tokens: number }
     if (kept > 0) parts.set(name, kept);
     left -= kept;
   }
-  if (left > 0) parts.set(other, (parts.get(other) ?? 0) + left);
+  if (left > 0) {
+    const rest = parts.size ? other : other.replace("Other", "All");
+    parts.set(rest, (parts.get(rest) ?? 0) + left);
+  }
   return [...parts].sort((a, b) => b[1] - a[1]);
 }
 

@@ -42,7 +42,7 @@ export function GET() {
 
 - Website: ${SITE_URL}
 - Command: \`npx aitokenmaxxing\` (needs Node.js 18 or newer; macOS, Linux and Windows)
-- Sync: \`npx aitokenmaxxing@latest sync\` (reviews the last 7 days and asks before posting; \`--days 31\` for a month; \`login --code\` to connect without a browser)
+- Sync: \`npx aitokenmaxxing@latest sync\` (reviews the last 7 days and asks before posting, or posts right away if daily posts are on; \`--days 31\` for a month; \`login --code\` to connect without a browser)
 - Price: free
 - npm: https://www.npmjs.com/package/aitokenmaxxing
 - Source: https://github.com/Shoberman2/token-comp

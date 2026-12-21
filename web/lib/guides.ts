@@ -133,7 +133,7 @@ export const GUIDES: Guide[] = [
         heading: "Compare With Friends",
         command: "npx aitokenmaxxing@latest sync",
         paragraphs: [
-          "Review your last 7 days, decide whether to post and approve the computer in your browser on first use. Follow friends and your Claude Code tokens count toward the [leaderboard](/leaderboard) with every other tool you use.",
+          "Review your last 7 days. It asks before it posts, unless you turned on daily posts. The first time, approve the computer in your browser. Follow friends and your Claude Code tokens count toward the [leaderboard](/leaderboard) with every other tool you use.",
         ],
       },
     ],

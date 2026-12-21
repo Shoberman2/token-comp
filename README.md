@@ -30,7 +30,7 @@ Paste this into Claude Code, Codex, OpenClaw or any agent that can run commands:
 Read https://www.aitokenmaxxing.co/skill.md and follow it to show me my AI token usage.
 ```
 
-Or add it as a tool: `claude mcp add aitokenmaxxing -- npx -y aitokenmaxxing mcp` (listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.Shoberman2/aitokenmaxxing`). The agent asks before it posts anything.
+Or add it as a tool: `claude mcp add aitokenmaxxing -- npx -y aitokenmaxxing mcp` (listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.Shoberman2/aitokenmaxxing`). The agent asks before it posts, unless you choose daily posts.
 
 ## Development
 
