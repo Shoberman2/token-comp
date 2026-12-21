@@ -21,7 +21,29 @@ const configFile = path.join(path.dirname(loginFile), "config.json");
 const pricesFile = path.join(tmp, "cache", "aitokenmaxxing", "prices-v2.json");
 const logFile = path.join(tmp, "claude", "projects", "fixture", "session.jsonl");
 const cliFile = fileURLToPath(new URL("../bin/aitokenmaxxing.mjs", import.meta.url));
-const { MCP_TOOLS, daysBack, finishLogin, mcpHandle, startLogin } = await import("../bin/aitokenmaxxing.mjs");
+// Exercise the Mac installation path on any host. No call may reach launchctl or a real dialog.
+function fakeScheduler(fs, home, answer, fail) {
+  const file = home + "/fake-loaded";
+  return (command, args) => {
+    if (command === "/usr/bin/osascript") return { status: 0, stdout: answer };
+    if (command !== "/bin/launchctl") throw new Error("Unexpected subprocess");
+    if (args[0] === "bootstrap" && !fail) fs.writeFileSync(file, "1");
+    if (args[0] === "bootout") fs.rmSync(file, { force: true });
+    return { status: args[0] === "print" ? Number(!fs.existsSync(file)) : Number(!!fail && args[0] === "bootstrap") };
+  };
+}
+
+import childProcess from "node:child_process";
+import { syncBuiltinESMExports } from "node:module";
+const nativePlatform = process.platform;
+Object.defineProperty(process, "platform", { value: "darwin" });
+const originalSpawn = childProcess.spawnSync;
+childProcess.spawnSync = fakeScheduler(fs, tmp);
+syncBuiltinESMExports();
+const { MCP_TOOLS, daysBack, finishLogin, mcpHandle, startLogin, scheduledSlot, scheduledDays } = await import("../bin/aitokenmaxxing.mjs");
+Object.defineProperty(process, "platform", { value: nativePlatform });
+childProcess.spawnSync = originalSpawn;
+syncBuiltinESMExports();
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 const config = { site: process.env.AITOKENMAXXING_URL, token: "fixture-token", handle: "tester", connectedAt: "fixture", extra: "keep me" };
@@ -65,11 +87,18 @@ function stubFetch(t, fetch) {
   t.after(() => { globalThis.fetch = originalFetch; });
 }
 
-function runCli(args, { tty = false, expectUpload = false } = {}) {
+function runCli(args, { tty = false, expectUpload = false, input = "", answer = "", fail = false, file = cliFile } = {}) {
   return spawnSync(process.execPath, [
     "--input-type=module", "-e", `
       import assert from "node:assert/strict";
       import { pathToFileURL } from "node:url";
+      import childProcess from "node:child_process";
+      import fs from "node:fs";
+      import { syncBuiltinESMExports } from "node:module";
+      Object.defineProperty(process, "platform", { value: "darwin" });
+      childProcess.spawnSync = (${fakeScheduler.toString()})(fs, process.env.HOME, ${JSON.stringify(answer)}, ${fail});
+      syncBuiltinESMExports();
+      Object.defineProperty(process.stdin, "isTTY", { value: ${tty} });
       Object.defineProperty(process.stdout, "isTTY", { value: ${tty} });
       let calls = 0;
       globalThis.fetch = async (url, options) => {
@@ -80,8 +109,8 @@ function runCli(args, { tty = false, expectUpload = false } = {}) {
       };
       process.on("exit", () => assert.equal(calls, ${Number(expectUpload)}));
       await import(pathToFileURL(process.argv[1]).href);
-    `, "--", cliFile, ...args,
-  ], { encoding: "utf8", env: { ...process.env, NO_COLOR: "1" }, timeout: 10_000 });
+    `, "--", file, ...args,
+  ], { input, encoding: "utf8", env: { ...process.env, NO_COLOR: "1" }, timeout: 10_000 });
 }
 
 test("login --start saves a private verifier and links to the approval page", () => {
@@ -130,7 +159,7 @@ test("mcp: initialize, list tools, ignore notifications", async () => {
   assert.deepEqual(sync.inputSchema.properties.post.enum, ["once", "daily"]);
   assert.ok(!sync.inputSchema.required?.includes("post"));
   const set = list.result.tools.find((t) => t.name === "set_posting_rule");
-  assert.deepEqual(set.inputSchema.properties.rule.enum, ["ask", "daily"]);
+  assert.deepEqual(set.inputSchema.properties.rule.enum, ["ask", "daily", "remind"]);
   assert.deepEqual(set.inputSchema.required, ["rule"]);
   for (const t of MCP_TOOLS) assert.equal(t.inputSchema.type, "object");
   assert.equal(MCP_TOOLS.find((t) => t.name === "get_token_usage").annotations.readOnlyHint, true);
@@ -166,7 +195,7 @@ test("mcp: ask previews local usage without fetching or saving anything", async 
   assert.equal(fetches, 0);
 });
 
-test("mcp: once posts once and daily persists before uploading", async (t) => {
+test("mcp: once posts once and daily persists after successful upload", async (t) => {
   const { from, to } = setupSync(t, { ...config, posting: "ask" }, { cachePrices: true });
   const uploads = [];
   stubFetch(t, async (url, options) => {
@@ -174,7 +203,7 @@ test("mcp: once posts once and daily persists before uploading", async (t) => {
     assert.equal(options.method, "POST");
     assert.equal(options.headers.Authorization, `Bearer ${config.token}`);
     const saved = JSON.parse(fs.readFileSync(configFile, "utf8"));
-    assert.deepEqual(saved, { ...config, posting: uploads.length ? "daily" : "ask" });
+    assert.equal(saved.posting, uploads.length > 1 ? "daily" : "ask");
     uploads.push(JSON.parse(options.body));
     return { ok: true, status: 200, json: async () => ({ handle: config.handle }) };
   });
@@ -200,13 +229,15 @@ test("mcp: once posts once and daily persists before uploading", async (t) => {
 
 test("mcp: set_posting_rule round-trips and a fresh connection resets it", async (t) => {
   setupSync(t);
-  assert.deepEqual(await toolResult("set_posting_rule", { rule: "daily" }), { postingRule: "daily" });
+  assert.equal((await toolResult("set_posting_rule", { rule: "daily" })).schedule, "daily");
   const connected = await toolResult("connect_start");
   assert.equal(connected.alreadyConnected, true);
   assert.equal(connected.postingRule, "daily");
   assert.deepEqual(await toolResult("set_posting_rule", { rule: "ask" }), { postingRule: "ask" });
   assert.equal((await toolResult("connect_start")).postingRule, "ask");
-  assert.deepEqual(JSON.parse(fs.readFileSync(configFile, "utf8")), { ...config, posting: "ask" });
+  const { choiceId, ...saved } = JSON.parse(fs.readFileSync(configFile, "utf8"));
+  assert.ok(choiceId);
+  assert.deepEqual(saved, { ...config, posting: "ask" });
   if (process.platform !== "win32") assert.equal(fs.statSync(configFile).mode & 0o777, 0o600);
   assert.equal((await callTool("set_posting_rule")).result.isError, true);
 
@@ -228,9 +259,13 @@ test("cli: posting reads and sets the rule, and requires a connection", (t) => {
   for (const rule of ["daily", "ask"]) {
     const set = runCli(["posting", rule, "--json"]);
     assert.equal(set.status, 0, set.stderr);
-    assert.deepEqual(JSON.parse(set.stdout), { postingRule: rule });
-    assert.deepEqual(JSON.parse(runCli(["posting", "--json"]).stdout), { postingRule: rule });
-    assert.deepEqual(JSON.parse(fs.readFileSync(configFile, "utf8")), { ...config, posting: rule });
+    const status = JSON.parse(set.stdout);
+    assert.equal(status.postingRule, rule);
+    assert.equal(status.schedule, rule === "daily" ? "daily" : undefined);
+    assert.deepEqual(JSON.parse(runCli(["posting", "--json"]).stdout), status);
+    const saved = JSON.parse(fs.readFileSync(configFile, "utf8"));
+    assert.equal(saved.posting, rule);
+    assert.equal(saved.extra, config.extra);
   }
   fs.rmSync(configFile);
   const disconnected = runCli(["posting"]);
@@ -238,7 +273,7 @@ test("cli: posting reads and sets the rule, and requires a connection", (t) => {
   assert.match(disconnected.stderr, /isn't connected/);
 });
 
-test("cli: JSON and redirected sync preview, explicit approval and terminal sync post", async (t) => {
+test("cli: JSON and redirected sync preview, a terminal also needs explicit approval", async (t) => {
   setupSync(t, config, { cachePrices: true });
   const preview = runCli(["sync", "--json"]);
   assert.equal(preview.status, 0, preview.stderr);
@@ -253,7 +288,13 @@ test("cli: JSON and redirected sync preview, explicit approval and terminal sync
   assert.match(plain.stdout, /sync --days 5 --post once/);
   assert.match(plain.stdout, /sync --days 5 --post daily/);
 
-  const terminal = runCli(["sync"], { tty: true, expectUpload: true });
+  for (const input of ["", "\n", "3\n", "bogus\n"]) {
+    const skip = runCli(["sync"], { tty: true, input });
+    assert.equal(skip.status, 0, skip.stderr);
+    assert.match(skip.stdout, /Post this time/);
+    assert.match(skip.stdout, /Nothing posted/);
+  }
+  const terminal = runCli(["sync"], { tty: true, input: "1\n", expectUpload: true });
   assert.equal(terminal.status, 0, terminal.stderr);
   assert.match(terminal.stdout, /Synced 2 days/);
   for (const args of [["--post", "once", "sync"], ["sync", "--post", "daily"], ["sync"]]) {
@@ -290,4 +331,146 @@ test("mcp: errors come back as results or JSON-RPC errors, never thrown", async 
   assert.equal(unknownTool.error.code, -32602);
   const unknownMethod = await mcpHandle({ jsonrpc: "2.0", id: 8, method: "resources/list" });
   assert.equal(unknownMethod.error.code, -32601);
+});
+
+test("a failed upload or failed schedule installation never opts the user in", async (t) => {
+  setupSync(t, config, { cachePrices: true });
+  stubFetch(t, async () => ({ status: 500, ok: false, json: async () => ({ error: "oops" }) }));
+  assert.equal((await callTool("sync_token_usage", { post: "daily" })).result.isError, true);
+  assert.deepEqual(JSON.parse(fs.readFileSync(configFile)), config);
+  const failed = runCli(["posting", "daily"], { fail: true });
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr, /Could not schedule/);
+  assert.equal(JSON.parse(fs.readFileSync(configFile)).posting, "ask");
+});
+
+test("scheduled runner survives npx eviction, honors the mode, skips duplicates and stops on ask", (t) => {
+  setupSync(t, config, { cachePrices: true });
+  const now = new Date();
+  fs.appendFileSync(logFile, JSON.stringify({
+    type: "assistant", timestamp: now.toISOString(),
+    message: { model: "test-model", usage: { input_tokens: 100, output_tokens: 50 } },
+  }) + "\n");
+  const file = path.join(path.dirname(configFile), "runner", "bin", "aitokenmaxxing.mjs");
+  const plist = path.join(tmp, "Library", "LaunchAgents", "co.aitokenmaxxing.daily.plist");
+  const status = () => JSON.parse(runCli(["posting", "--json"]).stdout);
+  for (const [rule, answer, outcome] of [
+    ["remind", "Not now", "skipped"], ["remind", "Post once", "posted"], ["daily", "", "posted"],
+  ]) {
+    const result = runCli(["posting", rule]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(fs.readFileSync(plist, "utf8"), /scheduled-sync/);
+    assert.doesNotMatch(fs.readFileSync(plist, "utf8"), /fixture-token/);
+    assert.equal(status().postingRule, rule === "remind" ? "ask" : "daily");
+    const run = runCli(["scheduled-sync"], { file, answer, expectUpload: outcome === "posted" });
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(status().lastRun.outcome, outcome);
+    assert.equal(runCli(["scheduled-sync"], { file, answer }).status, 0);
+  }
+  assert.equal(runCli(["posting", "ask"]).status, 0);
+  assert.equal(fs.existsSync(plist), false);
+  assert.equal(runCli(["scheduled-sync"], { file }).status, 0);
+});
+
+
+test("an overnight wake does not suppress tonight's sync, even on a DST boundary", () => {
+  for (const month of [2, 10]) {
+    const morning = new Date(2026, month, 8, 8).getTime();
+    assert.equal(scheduledSlot(morning), daysBack(morning, 1));
+    assert.equal(scheduledSlot(new Date(2026, month, 8, 21).getTime()), daysBack(morning, 0));
+  }
+});
+
+test("changing consent during collection stops an automatic upload", async (t) => {
+  setupSync(t, { ...config, posting: "daily" });
+  stubFetch(t, async (url) => {
+    assert.match(url, /model_prices/);
+    writeJson(configFile, { ...config, posting: "ask" });
+    return { status: 200, ok: true, json: async () => ({}) };
+  });
+  const result = await callTool("sync_token_usage");
+  assert.equal(result.result.isError, true);
+  assert.match(result.result.content[0].text, /posting choice changed/);
+  assert.equal(JSON.parse(fs.readFileSync(configFile)).posting, "ask");
+});
+
+test("a missed weekend catches up from the last successful day and respects opt-in and API limits", () => {
+  const monday = new Date(2026, 2, 9, 9).getTime();
+  assert.equal(scheduledDays(monday, "2026-03-06"), 4);
+  assert.equal(scheduledDays(monday, "2026-02-10", "2026-03-06"), 4);
+  assert.equal(scheduledDays(monday, "2026-03-09", "2026-03-06"), 1);
+  assert.equal(scheduledDays(monday, "2025-11-01"), 31);
+});
+
+test("prefer the stable Homebrew alias only for the same Node, and report a vanished binary", async (t) => {
+  setupSync(t);
+  const { nodePath } = await import("../lib/schedule.mjs");
+  if (process.platform !== "win32") {
+    const exec = path.join(tmp, "Cellar/node@22/version/bin/node");
+    writeJson(exec, {});
+    fs.mkdirSync(path.join(tmp, "bin"), { recursive: true });
+    const alias = path.join(tmp, "bin/node");
+    fs.writeFileSync(alias, "");
+    assert.equal(nodePath(exec), exec);
+    fs.unlinkSync(alias);
+    fs.symlinkSync(exec, alias);
+    assert.equal(nodePath(exec), alias);
+  }
+  const enabled = runCli(["posting", "daily"]);
+  assert.equal(enabled.status, 0, enabled.stderr);
+  const saved = JSON.parse(fs.readFileSync(configFile));
+  assert.ok(saved.scheduleNode);
+  writeJson(configFile, { ...saved, scheduleNode: path.join(tmp, "missing-node") });
+  assert.equal(JSON.parse(runCli(["posting", "--json"]).stdout).schedule, "inactive");
+  assert.match(runCli(["posting"]).stdout, /to restore it, run npx aitokenmaxxing posting daily/i);
+  assert.equal(runCli(["posting", "ask"]).status, 0);
+});
+
+test("MCP post once keeps the previewed days and counts when the log grows", async (t) => {
+  const { from, to } = setupSync(t, config, {cachePrices: true});
+  const { preview } = await toolResult("sync_token_usage");
+  assert.equal(preview.tokens, 300);
+  fs.appendFileSync(logFile, [new Date(), new Date(to + "T13:00:00")].map(d => JSON.stringify({
+    type: "assistant", timestamp: d.toISOString(),
+    message: { model: "new-model", usage: { input_tokens: 2500, output_tokens: 50 } },
+  })).join("\n")+"\n");
+  const uploads = [];
+  stubFetch(t, async (url, options) => {
+    uploads.push(JSON.parse(options.body));
+    return { status: 200, ok: true, json: async () => ({handle: config.handle}) };
+  });
+  const mismatched = await callTool("sync_token_usage", {days: 1, post:"once"});
+  assert.equal(mismatched.result.isError, true);
+  assert.equal(uploads.length, 0);
+  const result = await toolResult("sync_token_usage", {post:"once"});
+  assert.equal(result.tokens, 300);
+  assert.deepEqual(uploads[0].days.map(d=>d.day), [from, to]);
+});
+
+test("turning posting off during the first daily upload keeps it off", async (t) => {
+  setupSync(t, { ...config, posting: "ask" }, { cachePrices: true });
+  stubFetch(t, async () => {
+    await toolResult("set_posting_rule", { rule: "ask" });
+    return { ok: true, status: 200, json: async () => ({ handle: "tester" }) };
+  });
+  const { result } = await callTool("sync_token_usage", { post: "daily" });
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /This sync was posted\. Daily setup failed/);
+  const saved = JSON.parse(fs.readFileSync(configFile));
+  assert.equal(saved.posting, "ask");
+  assert.equal(saved.schedule, undefined);
+});
+
+test("a logout that can't reach the server still stops scheduled posting", (t) => {
+  setupSync(t);
+  assert.equal(runCli(["posting", "daily"]).status, 0);
+  // The stub rejects anything but an upload, like a server that can't be reached.
+  const left = runCli(["logout"], { expectUpload: true });
+  assert.equal(left.status, 1);
+  assert.match(left.stderr, /still connected\. Automatic posting and reminders are off\./);
+  const saved = JSON.parse(fs.readFileSync(configFile));
+  assert.equal(saved.token, config.token);
+  assert.equal(saved.posting, "ask");
+  assert.equal(saved.schedule, undefined);
+  assert.equal(fs.existsSync(path.join(tmp, "fake-loaded")), false);
 });
