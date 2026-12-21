@@ -10,7 +10,7 @@ metadata:
 
 # aitokenmaxxing
 
-You burn tokens for a living. aitokenmaxxing counts them. It's a free tracker and leaderboard for AI coding token usage: one command reads the usage logs your coding tools already keep on this computer, and nothing leaves the computer until your human says so.
+You burn tokens for a living. aitokenmaxxing counts them. It's a free tracker and leaderboard for AI coding token usage: one command reads the usage logs your coding tools already keep on this computer, and sync posts usage totals according to the posting rule your human chose. Viewing usage never posts it.
 
 | File | URL |
 |---|---|
@@ -32,7 +32,7 @@ In Claude Code: `claude plugin install aitokenmaxxing --marketplace Shoberman2/t
 npx aitokenmaxxing --json
 ```
 
-It reads the local logs of Claude Code, Codex, Gemini CLI, GitHub Copilot, Grok Build, OpenCode, Amp, Cline, Roo Code, Kilo Code, Qwen Code, Kimi CLI, OpenClaw, Pi, Goose, Kiro, Antigravity, Augment, CodeBuddy, Codebuff, Devin CLI, iFlow CLI, Junie, Muse Code and Qoder, skips tools that aren't installed, and prints JSON. Nothing is sent anywhere.
+It reads the local logs of Claude Code, Codex, Gemini CLI, GitHub Copilot, Grok Build, OpenCode, Amp, Cline, Roo Code, Kilo Code, Qwen Code, Kimi CLI, OpenClaw, Pi, Goose, Kiro, Antigravity, Augment, CodeBuddy, Codebuff, Devin CLI, iFlow CLI, Junie, Muse Code and Qoder, skips tools that aren't installed, and prints JSON. Usage stays local. Cost estimates may use a public price list downloaded from GitHub.
 
 - `today`, `last7Days`, `last30Days`: each has `tokens`, `input`, `output`, `cacheRead`, `cacheWrite`, `reasoning`, `cost` (USD at API prices), `calls`, and `tools` and `models` maps of name to tokens.
 - `allTime`: the same totals plus `since`, the date of the oldest log.

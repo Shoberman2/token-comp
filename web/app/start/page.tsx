@@ -16,7 +16,7 @@ const sections = [
   {
     title: "See Your Usage First",
     command: "npx aitokenmaxxing",
-    body: "Your tokens and cost at API prices for today, the week, the month and all time, split by tool and model, with your cache share, busiest hour and hungriest project. Nothing leaves your computer.",
+    body: "Your tokens and cost at API prices for today, the week, the month and all time, split by tool and model, with your cache share, busiest hour and hungriest project. Usage stays local. The CLI may download public prices from GitHub.",
   },
   {
     title: "Post It To Your Profile",
