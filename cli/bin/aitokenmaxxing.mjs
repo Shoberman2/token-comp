@@ -796,7 +796,7 @@ export const MCP_TOOLS = [
     name: "get_token_usage",
     title: "Get token usage",
     description:
-      "Read this computer's AI coding token usage from local logs: totals for today, the last 7 and 30 days and all time, with input, output, cache reads and writes, reasoning, estimated cost at API prices, and tokens by tool and model, plus streak, best day, busiest hour and Codex limits. Nothing is sent anywhere.",
+      "Read this computer's AI coding token usage from local logs: totals for today, the last 7 and 30 days and all time, with input, output, cache reads and writes, reasoning, estimated cost at API prices, and tokens by tool and model, plus streak, best day, busiest hour and Codex limits. Usage stays local. Cost estimates may use a public price list downloaded from GitHub.",
     inputSchema: {
       type: "object",
       properties: { includeDaily: { type: "boolean", description: "Also return totals for every day (longer)." } },
@@ -965,7 +965,7 @@ async function mcp() {
 function help() {
   out(`${bold("aitokenmaxxing")} ${VERSION}: your token usage across AI coding tools, from the logs on this computer.
 
-  ${bold("npx aitokenmaxxing")}             Show your usage and stats. Nothing leaves this computer.
+  ${bold("npx aitokenmaxxing")}             Show your usage and stats. Usage stays local. The CLI may download public prices.
       --json                        Print the stats as JSON
   ${bold("npx aitokenmaxxing sync")}        Post your last 7 days of totals to aitokenmaxxing.co
       --days <1-31>                 How many days to sync (default 7)

@@ -137,7 +137,7 @@ export default function DevelopersPage() {
         <h2 className={h2}>Use The JSON</h2>
         <p className={body}>
           Add <code className={code}>--json</code> and the command prints everything as one JSON object instead of the
-          colorful report. Nothing leaves your computer.
+          colorful report. Usage stays local. The CLI may download public prices from GitHub.
         </p>
         <CopyCommand command="npx aitokenmaxxing --json" />
         <dl className="flex flex-col gap-3">

@@ -3,7 +3,7 @@
 See how many tokens you burn across your AI coding tools, with stats only your logs know. Post your real daily totals to [aitokenmaxxing](https://www.aitokenmaxxing.co) if you want to.
 
 ```sh
-npx aitokenmaxxing          # your usage and stats; nothing leaves your computer
+npx aitokenmaxxing          # show usage locally without posting it
 npx aitokenmaxxing sync     # post your last 7 days to your profile
 ```
 
@@ -11,7 +11,7 @@ npx aitokenmaxxing sync     # post your last 7 days to your profile
 
 Coding agents can read [aitokenmaxxing.co/skill.md](https://www.aitokenmaxxing.co/skill.md) and follow it. Everything has a form an agent can drive:
 
-- `npx aitokenmaxxing --json` prints your usage as JSON. Nothing is sent.
+- `npx aitokenmaxxing --json` prints your usage as JSON. Usage stays local. The CLI may download public prices from GitHub.
 - `npx aitokenmaxxing login --start` prints a link and exits. You approve it in your browser, and the page shows a code. The agent finishes with `npx aitokenmaxxing login --finish <code>`, so nothing waits in between.
 - Under the ask rule, `npx aitokenmaxxing sync --json` and the MCP tool `sync_token_usage` preview what would go on your public profile and in your friends' feeds. There is nothing to ask about if the window has no usage.
 - By default, agents ask each time. They offer post this time (`--post once` or `post: "once"`), post every day without asking (`--post daily` or `post: "daily"`), or not now. If you choose not now, they skip the upload and wait until tomorrow to ask again.

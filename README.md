@@ -3,7 +3,7 @@
 **See how many tokens your AI coding agents burn, what that would cost, and where you rank.** One command reads the usage logs that Claude Code, Codex, Gemini CLI, GitHub Copilot, OpenCode and 20 more coding tools already keep on your computer. Sync your daily totals to [aitokenmaxxing.co](https://www.aitokenmaxxing.co) to keep a streak, follow friends, run a team board and climb the leaderboard.
 
 ```sh
-npx aitokenmaxxing          # your usage and stats; nothing leaves your computer
+npx aitokenmaxxing          # show usage locally without posting it
 npx aitokenmaxxing sync     # post your last 7 days to your profile
 ```
 
@@ -18,7 +18,7 @@ Free. Needs Node.js 18 or newer on macOS, Linux or Windows. [npm](https://www.np
 
 ## Private By Design
 
-The command reads local logs and opens databases read-only. `npx aitokenmaxxing` sends nothing. `sync` sends, for each day, tokens per tool, the top models with their tokens and estimated cost, the cache share, the number of sessions and the time of the last activity. Never prompts, code, file names or project names. Details: [how tokens and cost are counted](https://www.aitokenmaxxing.co/guides/how-tokens-and-cost-are-counted).
+The command reads local logs and opens databases read-only. `npx aitokenmaxxing` keeps your usage on your computer. It can download LiteLLM’s public price list from GitHub to estimate costs. This request contains no usage logs. `sync` sends, for each day, tokens per tool, the top models with their tokens and estimated cost, the cache share, the number of sessions and the time of the last activity. Never prompts, code, file names or project names. Details: [how tokens and cost are counted](https://www.aitokenmaxxing.co/guides/how-tokens-and-cost-are-counted).
 
 ## Let Your Agent Set It Up
 
@@ -115,4 +115,4 @@ open Burnt.xcodeproj
 
 The iOS app uses the same account and API as the website. It includes secure Keychain session storage, automatic token refresh, sign-up/sign-in, profile editing, avatar upload, personalized feeds, posting, streaks, and leaderboards.
 
-The simulator defaults to `http://localhost:3111`; set the `burnt.baseURL` UserDefaults key to override it. Device builds use the production Burnt URL.
+The simulator defaults to `http://localhost:3111`; set the `burnt.baseURL` UserDefaults key to override it. Device builds use the production API at `burnt-delta.vercel.app`. The public website is [aitokenmaxxing](https://www.aitokenmaxxing.co).

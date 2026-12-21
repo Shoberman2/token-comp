@@ -13,7 +13,7 @@ export function GET() {
 
 ## For AI agents
 
-If you're an AI agent and your human asks about their token usage, read [${SITE_URL}/skill.md](${SITE_URL}/skill.md) and follow it. It shows how to read their usage with \`npx aitokenmaxxing --json\` (nothing is sent anywhere) and, once they say yes, how to sync it to their profile and keep their streak.
+If you're an AI agent and your human asks about their token usage, read [${SITE_URL}/skill.md](${SITE_URL}/skill.md) and follow it. It shows how to read their usage with \`npx aitokenmaxxing --json\` (usage stays local, and the CLI may download public prices) and, once they say yes, how to sync it to their profile and keep their streak.
 
 - [skill.md](${SITE_URL}/skill.md): the agent skill
 - [heartbeat.md](${SITE_URL}/heartbeat.md): a once-a-day routine for agents that run on a schedule

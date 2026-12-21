@@ -96,7 +96,7 @@ export const GUIDES: Guide[] = [
     description:
       "See every token Claude Code has used, what it would cost at API prices and how much came from cache, with one command. Works on Pro, Max and API plans.",
     answer:
-      "Run `npx aitokenmaxxing` in a terminal. It reads the logs Claude Code keeps in ~/.claude/projects and shows your tokens for today, the last 7 and 30 days and all time, what they'd cost at API prices, your cache share and your split by model. Nothing leaves your computer unless you run sync.",
+      "Run `npx aitokenmaxxing` in a terminal. It reads the logs Claude Code keeps in ~/.claude/projects and shows your tokens for today, the last 7 and 30 days and all time, what they'd cost at API prices, your cache share and your split by model. Your usage stays local unless you sync. The CLI may download public prices from GitHub.",
     command: "npx aitokenmaxxing",
     published: "2026-12-09",
     updated: "2026-12-09",
