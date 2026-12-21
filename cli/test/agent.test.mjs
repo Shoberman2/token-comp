@@ -28,6 +28,13 @@ function fakeScheduler(fs, home, answer, fail) {
     if (command === "/usr/bin/osascript") return { status: 0, stdout: answer };
     if (command !== "/bin/launchctl") throw new Error("Unexpected subprocess");
     if (args[0] === "bootstrap" && !fail) fs.writeFileSync(file, "1");
+    // Another command saving its own choice while this one installs the job.
+    const meanwhile = home + "/during-install.json";
+    if (args[0] === "bootstrap" && fs.existsSync(meanwhile)) {
+      const { to, body } = JSON.parse(fs.readFileSync(meanwhile, "utf8"));
+      fs.rmSync(meanwhile);
+      fs.writeFileSync(to, JSON.stringify(body));
+    }
     if (args[0] === "bootout") fs.rmSync(file, { force: true });
     return { status: args[0] === "print" ? Number(!fs.existsSync(file)) : Number(!!fail && args[0] === "bootstrap") };
   };
@@ -494,4 +501,34 @@ test("a failed logout never touches a newer login, and stops a rule saved meanwh
   writeJson(configFile, { ...config, posting: "ask" });
   assert.equal(during({ ...config, posting: "daily" }).status, 1);
   assert.equal(JSON.parse(fs.readFileSync(configFile)).posting, "ask");
+});
+
+test("a failed logout during the first daily upload keeps daily posting off", async (t) => {
+  setupSync(t, { ...config, posting: "ask" }, { cachePrices: true });
+  stubFetch(t, async () => {
+    // The stub rejects anything but an upload, like a server that can't be reached.
+    assert.equal(runCli(["logout"], { expectUpload: true }).status, 1);
+    return { ok: true, status: 200, json: async () => ({ handle: "tester" }) };
+  });
+  const { result } = await callTool("sync_token_usage", { post: "daily" });
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /This sync was posted\. Daily setup failed/);
+  const saved = JSON.parse(fs.readFileSync(configFile));
+  assert.equal(saved.token, config.token);
+  assert.equal(saved.posting, "ask");
+  assert.equal(saved.schedule, undefined);
+  assert.equal(fs.existsSync(path.join(tmp, "fake-loaded")), false);
+});
+
+test("a choice saved while the daily job installs wins", (t) => {
+  for (const rule of ["daily", "remind"]) {
+    setupSync(t);
+    const body = { ...config, posting: "ask", choiceId: "newer" };
+    writeJson(path.join(tmp, "during-install.json"), { to: configFile, body });
+    const set = runCli(["posting", rule]);
+    assert.equal(set.status, 1);
+    assert.match(set.stderr, /posting choice changed/);
+    assert.deepEqual(JSON.parse(fs.readFileSync(configFile)), body);
+    assert.equal(fs.existsSync(path.join(tmp, "fake-loaded")), false);
+  }
 });

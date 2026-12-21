@@ -557,6 +557,12 @@ function setPostingRule(config, rule) {
   } else {
     if (job.supported) {
       next.scheduleNode = job.install();
+      // Another command can change the choice while the job installs. The newer one wins.
+      const latest = readConfig();
+      if (latest?.choiceId !== next.choiceId) {
+        if (!latest?.schedule) job.stop();
+        throw new Error("Connection or posting choice changed.");
+      }
       next.scheduleId = crypto.randomUUID();
       next.schedule = rule;
       next.since = localDay(Date.now());
@@ -728,9 +734,11 @@ async function logout({ force = false } = {}) {
     // Asking to leave ends scheduled posting even when the server can't be reached.
     // Read the settings again: a login or posting choice may have been saved during the request.
     const latest = readConfig();
-    const scheduled = latest?.token === config.token && (latest.schedule || postingRule(latest) === "daily");
+    const connected = latest?.token === config.token;
+    const scheduled = connected && (latest.schedule || postingRule(latest) === "daily");
+    // Save the choice even over ask, so an upload already under way can't turn daily posting on.
     // A job that fails to unload can't upload: the saved consent is already gone.
-    if (scheduled) try { setPostingRule(latest, "ask"); } catch (error) { err(error.message); }
+    if (connected) try { setPostingRule(latest, "ask"); } catch (error) { err(error.message); }
     throw new Error(
       `Could not reach aitokenmaxxing to disconnect (${res.data?.error || `HTTP ${res.status}`}). This computer is still connected. ` +
         (scheduled ? "Automatic posting and reminders are off. " : "") +
