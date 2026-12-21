@@ -25,6 +25,7 @@ const job = dailyJob(CONFIG_DIR, SITE);
 const RECEIPT_FILE = path.join(CONFIG_DIR, "last-run.json");
 const DEVICE_FILE = path.join(CONFIG_DIR, "device.json");
 // A connection started with `login --start` and not finished yet.
+const LOCK_FILE = CONFIG_FILE + ".lock";
 const LOGIN_FILE = path.join(CONFIG_DIR, "login.json");
 const LOGIN_TTL_MS = 60 * 60_000;
 const CACHE_DIR = path.join(process.env.XDG_CACHE_HOME || path.join(HOME, ".cache"), "aitokenmaxxing");
@@ -520,6 +521,73 @@ function writeConfig(c) {
   }
 }
 
+// Commands can overlap: a sync still uploading, a job installing, a logout waiting for the server.
+// Each change to the saved settings re-reads them, checks them and writes them as one step, so
+// nothing is ever written back over a newer choice. The lock is held only for that step, never
+// while waiting for the network or launchctl.
+function changeConfig(change) {
+  fs.mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
+  const owner = `${process.pid}-${crypto.randomUUID()}`;
+  const deadline = Date.now() + 5000;
+  while (!takeLock(owner)) {
+    if (Date.now() > deadline)
+      throw new Error(`Another aitokenmaxxing command is changing these settings. Try again. If this keeps happening, delete ${LOCK_FILE}`);
+    clearEndedLock();
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+  }
+  try {
+    return change(readConfig());
+  } finally {
+    fs.rmSync(LOCK_FILE, { force: true });
+  }
+}
+
+function takeLock(owner) {
+  let file;
+  try {
+    file = fs.openSync(LOCK_FILE, "wx", 0o600);
+  } catch (error) {
+    // Windows reports EPERM while another command's lock is being deleted.
+    if (error.code === "EEXIST" || (error.code === "EPERM" && process.platform === "win32")) return false;
+    throw error;
+  }
+  try {
+    fs.writeSync(file, owner);
+  } catch (error) {
+    fs.closeSync(file);
+    fs.rmSync(LOCK_FILE, { force: true });
+    throw error;
+  }
+  fs.closeSync(file);
+  return true;
+}
+
+// A command killed inside that step leaves its lock behind. Only the one process that claims an
+// ended owner's lock may delete it, so a lock taken since is never deleted by mistake.
+function clearEndedLock() {
+  const read = () => { try { return fs.readFileSync(LOCK_FILE, "utf8"); } catch { return ""; } };
+  const owner = read();
+  const pid = Number(owner.match(/^(\d+)-[\w-]+$/)?.[1]);
+  if (!pid) return;
+  try {
+    process.kill(pid, 0);
+    return;
+  } catch (error) {
+    if (error.code !== "ESRCH") return;
+  }
+  const claim = `${LOCK_FILE}.${owner}`;
+  try { fs.writeFileSync(claim, "", { flag: "wx", mode: 0o600 }); } catch { return; }
+  try {
+    if (read() === owner) fs.rmSync(LOCK_FILE, { force: true });
+  } finally {
+    fs.rmSync(claim, { force: true });
+  }
+}
+
+function sameChoice(a, b) {
+  return a?.token === b.token && a.choiceId === b.choiceId && a.posting === b.posting && a.scheduleId === b.scheduleId;
+}
+
 function postingRule(config) {
   return config?.posting === "daily" ? "daily" : "ask";
 }
@@ -544,38 +612,54 @@ function postingStatus(config) {
   return status;
 }
 
+// `config` is what the person chose against. Turning posting on fails if that has changed since;
+// turning it off always goes through for the same connection.
 function setPostingRule(config, rule) {
   if (!["ask", "daily", "remind"].includes(rule)) throw new Error("The posting rule must be ask, remind or daily.");
   if (rule === "remind" && !job.supported) throw new Error("Daily reminders are available on macOS.");
+  const changed = "Connection or posting choice changed.";
+  // A new id per choice lets a setup or upload already under way notice it, even ask over ask.
+  const choiceId = crypto.randomUUID();
   // Revoke consent first. A stale job cannot upload even if launchctl fails to unload it.
-  const { schedule, since, scheduleId, scheduleNode, ...base } = config;
-  // A new id per choice lets an upload already under way notice it, even ask over ask.
-  const next = { ...base, posting: "ask", choiceId: crypto.randomUUID() };
-  writeConfig(next);
+  const { asking, scheduled } = changeConfig((latest) => {
+    if (rule === "ask" ? latest?.token !== config.token : !sameChoice(latest, config)) throw new Error(changed);
+    const { schedule, since, scheduleId, scheduleNode, ...base } = latest;
+    const asking = { ...base, posting: "ask", choiceId };
+    writeConfig(asking);
+    return { asking, scheduled: Boolean(schedule) };
+  });
   if (rule === "ask") {
-    if (schedule || job.active()) job.stop();
-  } else {
-    if (job.supported) {
-      next.scheduleNode = job.install();
-      // Another command can change the choice while the job installs. The newer one wins.
-      const latest = readConfig();
-      if (latest?.choiceId !== next.choiceId) {
-        if (!latest?.schedule) job.stop();
-        throw new Error("Connection or posting choice changed.");
-      }
-      next.scheduleId = crypto.randomUUID();
-      next.schedule = rule;
-      next.since = localDay(Date.now());
-    }
-    if (rule === "daily") next.posting = "daily";
-    writeConfig(next);
+    if (scheduled || job.active()) job.stop();
+    return postingStatus(asking);
   }
-  return postingStatus(next);
+  try {
+    const schedule = job.supported
+      ? { scheduleNode: job.install(), scheduleId: crypto.randomUUID(), schedule: rule, since: localDay(Date.now()) }
+      : {};
+    return postingStatus(changeConfig((latest) => {
+      if (latest?.choiceId !== choiceId) throw new Error(changed);
+      const next = { ...latest, ...schedule, posting: rule === "daily" ? "daily" : "ask" };
+      writeConfig(next);
+      return next;
+    }));
+  } catch (error) {
+    if (!readConfig()?.schedule) clearJob({ schedule: rule });
+    throw error;
+  }
 }
 
 function clearJob(config) {
   if (!config?.schedule) return;
   try { job.stop(); } catch (error) { err(error.message); }
+}
+
+// Forgets this connection here, unless a newer login has replaced it.
+function forget(config) {
+  clearJob(changeConfig((latest) => {
+    if (latest?.token !== config.token) return null;
+    fs.rmSync(CONFIG_FILE, { force: true });
+    return latest;
+  }));
 }
 
 function openBrowser(url) {
@@ -640,9 +724,10 @@ async function exchange(oneTimeCode, verifier, retry = "Run `npx aitokenmaxxing 
   const data = await res.json().catch(() => ({}));
   if (!res.ok || typeof data.token !== "string") throw new Error(data.error || `Could not connect (HTTP ${res.status}).`);
   const config = { site: SITE, token: data.token, handle: data.handle || null, connectedAt: new Date().toISOString() };
-  const previous = readConfig();
-  writeConfig(config);
-  clearJob(previous);
+  clearJob(changeConfig((previous) => {
+    writeConfig(config);
+    return previous;
+  }));
   return config;
 }
 
@@ -745,8 +830,7 @@ async function logout({ force = false } = {}) {
         "Try again, or run `npx aitokenmaxxing logout --force` to forget it here only."
     );
   }
-  fs.rmSync(CONFIG_FILE, { force: true });
-  clearJob(config);
+  forget(config);
   out(res.ok ? `Disconnected this computer from @${config.handle}.` : "Forgot the connection on this computer. It still works until revoked.");
 }
 
@@ -833,10 +917,7 @@ async function pushSync(config, days, post, snapshot, scheduled = false) {
   if (payload.length) {
     const res = await api("POST", "/api/sync", config.token, { client: CLIENT, device: deviceId(), days: payload });
     if (res.status === 401) {
-      if (readConfig()?.token === config.token) {
-        fs.rmSync(CONFIG_FILE, { force: true });
-        clearJob(current);
-      }
+      forget(config);
       throw new Error("This computer was disconnected. Run `npx aitokenmaxxing login`, then sync again.");
     }
     if (!res.ok) throw new Error(res.data.error || `Sync failed (HTTP ${res.status}).`);
@@ -847,11 +928,7 @@ async function pushSync(config, days, post, snapshot, scheduled = false) {
   }
   if (post === "daily") {
     try {
-      const latest = readConfig();
-      if (latest?.token !== config.token || latest.choiceId !== config.choiceId || latest.posting !== config.posting ||
-          latest.scheduleId !== config.scheduleId)
-        throw new Error("Connection or posting choice changed.");
-      return { ...result, ...setPostingRule(latest, "daily") };
+      return { ...result, ...setPostingRule(config, "daily") };
     } catch (error) {
       throw new Error((result.days ? "This sync was posted. " : "") + "Daily setup failed. " + error.message);
     }

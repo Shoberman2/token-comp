@@ -89,7 +89,12 @@ export function dailyJob(configDir, site, { platform = process.platform, run = s
     for (const dir of ["lib", "bin"]) {
       fs.cpSync(path.join(root, dir), path.join(runner, dir), { recursive: true });
     }
-    fs.writeFileSync(file, plist, { flag: "wx", mode: 0o600 });
+    try {
+      fs.writeFileSync(file, plist, { flag: "wx", mode: 0o600 });
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      throw new Error("Another aitokenmaxxing command is setting up the 9 PM schedule. Try again.");
+    }
     if (!ctl("bootstrap", domain, file) || !loaded()) {
       stop();
       throw new Error("Could not schedule daily sync. Check Login Items on this Mac and retry.");

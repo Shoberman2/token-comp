@@ -532,3 +532,75 @@ test("a choice saved while the daily job installs wins", (t) => {
     assert.equal(fs.existsSync(path.join(tmp, "fake-loaded")), false);
   }
 });
+
+test("turning posting off during the last write of a daily setup wins", async (t) => {
+  setupSync(t);
+  // Stop the setup right before it saves "daily", and let `posting ask` start there.
+  const child = (body) => ["--input-type=module", "-e", `
+    import childProcess from "node:child_process";
+    import fs from "node:fs";
+    import { syncBuiltinESMExports } from "node:module";
+    Object.defineProperty(process, "platform", { value: "darwin" });
+    const spawn = childProcess.spawn;
+    childProcess.spawnSync = (${fakeScheduler.toString()})(fs, process.env.HOME, "", false);
+    syncBuiltinESMExports();
+    ${body}
+    await import(${JSON.stringify(pathToFileURL(cliFile).href)});
+  `, "--"];
+  const off = [...child(""), cliFile, "posting", "ask"];
+  const setup = spawnSync(process.execPath, [...child(`
+    const rename = fs.renameSync;
+    fs.renameSync = (from, to) => {
+      if (JSON.parse(fs.readFileSync(from, "utf8")).posting === "daily") {
+        fs.renameSync = rename;
+        spawn(process.execPath, ${JSON.stringify(off)}, { stdio: "ignore" })
+          .on("exit", (code) => fs.writeFileSync(process.env.HOME + "/off-exit", String(code)));
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
+      }
+      rename(from, to);
+    };
+  `), cliFile, "posting", "daily"], { encoding: "utf8", env: { ...process.env, NO_COLOR: "1" }, timeout: 15_000 });
+  assert.equal(setup.status, 0, setup.stderr);
+  assert.equal(fs.readFileSync(path.join(tmp, "off-exit"), "utf8"), "0");
+  const saved = JSON.parse(fs.readFileSync(configFile));
+  assert.equal(saved.posting, "ask");
+  assert.equal(saved.schedule, undefined);
+  assert.equal(fs.existsSync(path.join(tmp, "fake-loaded")), false);
+  assert.deepEqual(fs.readdirSync(path.dirname(configFile)).filter((name) => name.startsWith("config.json.")), []);
+});
+
+test("a command that ended while changing settings doesn't block the next one", (t) => {
+  setupSync(t, { ...config, posting: "daily" });
+  const ended = spawnSync(process.execPath, ["-e", ""]).pid;
+  fs.writeFileSync(configFile + ".lock", `${ended}-left-behind`);
+  const off = runCli(["posting", "ask"]);
+  assert.equal(off.status, 0, off.stderr);
+  assert.equal(JSON.parse(fs.readFileSync(configFile)).posting, "ask");
+  assert.deepEqual(fs.readdirSync(path.dirname(configFile)).filter((name) => name.startsWith("config.json.")), []);
+});
+
+test("a command that is still changing settings is never pushed aside", (t) => {
+  setupSync(t, { ...config, posting: "daily" });
+  t.after(() => fs.rmSync(configFile + ".lock", { force: true }));
+  fs.writeFileSync(configFile + ".lock", `${process.pid}-working`);
+  const off = runCli(["posting", "ask"]);
+  assert.equal(off.status, 1);
+  assert.match(off.stderr, /Another aitokenmaxxing command is changing these settings/);
+  assert.equal(fs.readFileSync(configFile + ".lock", "utf8"), `${process.pid}-working`);
+});
+
+test("a finished logout never removes a newer login", (t) => {
+  setupSync(t);
+  const newer = { ...config, token: "newer-token", handle: "other" };
+  const left = spawnSync(process.execPath, ["--input-type=module", "-e", `
+    import fs from "node:fs";
+    globalThis.fetch = async () => {
+      fs.writeFileSync(${JSON.stringify(configFile)}, ${JSON.stringify(JSON.stringify(newer))});
+      return { ok: true, status: 200, json: async () => ({}) };
+    };
+    process.argv = [process.argv[0], ${JSON.stringify(cliFile)}, "logout"];
+    await import(${JSON.stringify(pathToFileURL(cliFile).href)});
+  `], { encoding: "utf8", env: process.env, timeout: 10_000 });
+  assert.equal(left.status, 0, left.stderr);
+  assert.deepEqual(JSON.parse(fs.readFileSync(configFile)), newer);
+});
