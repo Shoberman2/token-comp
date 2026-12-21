@@ -3,7 +3,8 @@ import SwiftUI
 import UIKit
 
 /// The command people run on their computer to fill this screen.
-let kSyncCommand = "npx aitokenmaxxing sync"
+/// @latest because npx prefers a copy already installed, and versions before 0.3.0 post without asking.
+let kSyncCommand = "npx aitokenmaxxing@latest sync"
 
 enum UsageRange: String, CaseIterable, Identifiable {
     case today, week, month, all
@@ -327,11 +328,14 @@ struct UsageView: View {
             Text(kSyncCommand)
                 .font(.geistMono(17, .medium))
                 .foregroundStyle(Palette.bone)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(.horizontal, 14)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
                 .background(Palette.panel2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .textSelection(.enabled)
-            Text("Older versions can post immediately. To check your totals privately, run npx aitokenmaxxing without sync.")
+            Text("To check your totals privately first, run it without sync.")
                 .font(.geist(16)).foregroundStyle(Palette.fog)
                 .multilineTextAlignment(.center)
             copyButton(primary: true)
@@ -423,23 +427,14 @@ struct WalletDay: Identifiable, Hashable {
         }
     }
 
-    /// The day's total; never less than what its models add up to.
-    var total: Int { max(tokens, models.reduce(0) { $0 + $1.tokens }) }
+    /// The day's total as it was synced, the same number as everywhere else.
+    var total: Int { tokens }
 
-    /// Show every named balance. Account for tokens beyond the CLI's model limit,
-    /// including small remainders that disappear when rounded to a percentage.
+    /// One card per model, adding up to the total.
     var passes: [WalletPass] {
         let total = self.total
         guard total > 0 else { return [] }
-        var rows = models.map { (name: $0.name, tokens: $0.tokens) }
-        let remainder = total - models.reduce(0) { $0 + $1.tokens }
-        if remainder > 0 {
-            if let i = rows.firstIndex(where: { $0.name == "Other models" }) {
-                rows[i].tokens += remainder
-            } else {
-                rows.append((name: models.isEmpty ? "All models" : "Other models", tokens: remainder))
-            }
-        }
+        let rows = splitDay(total, models)
 
         var used: Set<WalletTone> = []
         var spare = WalletTone.extras.makeIterator()
