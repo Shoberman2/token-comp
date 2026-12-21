@@ -19,7 +19,19 @@ enum AppConfig {
 
 struct APIError: LocalizedError {
     let message: String
+    var statusCode: Int?
     var errorDescription: String? { message }
+
+    // The mobile endpoint also wraps upstream outages in HTTP 400. Only discard
+    // credentials for an explicit rejection, never a timeout or an ambiguous error.
+    var rejectsRefresh: Bool {
+        if statusCode == 401 || statusCode == 403 { return true }
+        guard statusCode == 400 else { return false }
+        let detail = message.lowercased()
+        let invalidToken = detail.contains("refresh token") &&
+            ["invalid", "expired", "revoked", "not found", "already used", "required"].contains { detail.contains($0) }
+        return invalidToken || detail.contains("session has expired") || detail.contains("sign in again")
+    }
 }
 
 struct NewBurn {
@@ -239,9 +251,13 @@ enum API {
             displayName: nil, company: nil, joinCode: nil, refreshToken: refreshToken
         ))
         guard let authSession = response.session else {
-            throw APIError(message: "Your session has expired. Please sign in again.")
+            throw APIError(message: "Your session has expired. Please sign in again.", statusCode: 401)
         }
-        try SessionStore.save(authSession)
+        // A refresh that finished after sign-out cannot re-open the app on the next launch.
+        try await MainActor.run {
+            guard SessionStore.load()?.refreshToken == refreshToken else { throw CancellationError() }
+            try SessionStore.save(authSession)
+        }
     }
 
     private static func get(
@@ -289,16 +305,23 @@ enum API {
         if http.statusCode == 401, authorized, retryAfterRefresh, let refreshToken = authSession?.refreshToken {
             do {
                 try await refreshSession(refreshToken)
-                return try await perform(original, authorized: true, retryAfterRefresh: false)
-            } catch {
-                SessionStore.clear()
+            } catch let error as APIError where error.rejectsRefresh {
+                await MainActor.run {
+                    if SessionStore.load()?.refreshToken == refreshToken { SessionStore.clear() }
+                }
                 throw error
+            }
+            return try await perform(original, authorized: true, retryAfterRefresh: false)
+        }
+        if http.statusCode == 401, authorized, let authSession {
+            await MainActor.run {
+                if SessionStore.load()?.accessToken == authSession.accessToken { SessionStore.clear() }
             }
         }
 
         guard (200..<300).contains(http.statusCode) else {
             let message = (try? JSONDecoder().decode(APIMessage.self, from: data).error)
-            throw APIError(message: message ?? "Server error (\(http.statusCode)).")
+            throw APIError(message: message ?? "Server error (\(http.statusCode)).", statusCode: http.statusCode)
         }
         return data
     }

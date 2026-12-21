@@ -2,6 +2,7 @@ import Foundation
 import Security
 
 enum SessionStore {
+    static let didClear = Notification.Name("app.burnt.ios.sessionCleared")
     private static let service = "app.burnt.ios"
     private static let account = "supabase-session"
 
@@ -51,5 +52,6 @@ enum SessionStore {
             kSecAttrAccount as String: account,
         ]
         SecItemDelete(query as CFDictionary)
+        NotificationCenter.default.post(name: didClear, object: nil)
     }
 }

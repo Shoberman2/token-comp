@@ -253,9 +253,7 @@ struct PrimaryButton: ViewModifier {
             .foregroundStyle(Palette.ink)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 15)
-            .background(Palette.bone.opacity(enabled ? 1 : 0.3))
-            .clipShape(Capsule())
-            .shadow(color: Color.white.opacity(enabled ? 0.25 : 0), radius: 18, y: 8)
+            .controlGlass(in: Capsule(), tint: Palette.bone.opacity(enabled ? 1 : 0.3), interactive: enabled)
     }
 }
 

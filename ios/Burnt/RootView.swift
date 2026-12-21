@@ -1,8 +1,36 @@
+import Combine
 import SwiftUI
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
-    @State private var tab: Tab = SessionStore.load() != nil ? .usage : .feed
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        ZStack {
+            if model.isAuthenticated {
+                SignedInApp()
+            } else {
+                // The account screen is the entire signed-out app, including during restoration.
+                ZStack {
+                    AuroraBackground()
+                    AccountView()
+                }
+                .environment(\.colorScheme, UserDefaults.standard.object(forKey: "burnt.appearance") == nil ? .light : scheme)
+            }
+        }
+        .task { await model.loadAccount() }
+        .onReceive(NotificationCenter.default.publisher(for: SessionStore.didClear).receive(on: DispatchQueue.main)) { _ in
+            model.sessionDidEnd()
+        }
+    }
+}
+
+/// Removing this subtree also discards tabs, presented sheets and pending share previews.
+private struct SignedInApp: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var tabSelection
+    @State private var tab: Tab = .usage
     @State private var showPost = false
     @State private var shareBurn: Burn?
 
@@ -31,7 +59,7 @@ struct RootView: View {
 
                 Group {
                     switch tab {
-                    case .usage: UsageView(onSignIn: { tab = .profile })
+                    case .usage: UsageView()
                     case .feed: FeedView()
                     case .ranks: LeaderboardView()
                     case .profile: AccountView()
@@ -57,7 +85,7 @@ struct RootView: View {
             SharePreviewSheet(burn: burn)
         }
         .task {
-            await model.bootstrap()
+            await model.loadProduct()
             #if DEBUG
             if ProcessInfo.processInfo.environment["BURNT_PRESENT"] == "share" {
                 shareBurn = model.feed.first
@@ -67,17 +95,11 @@ struct RootView: View {
     }
 
     private var tabBar: some View {
-        HStack {
+        HStack(spacing: 0) {
             tabButton(.usage, system: "chart.bar.fill", label: "Usage")
-            Spacer()
             tabButton(.feed, system: "square.grid.2x2.fill", label: "Feed")
-            Spacer()
             Button {
-                if model.isAuthenticated {
-                    showPost = true
-                } else {
-                    tab = .profile
-                }
+                showPost = true
             } label: {
                 // Sits inside the bar, centered with the tabs.
                 Image(systemName: "plus")
@@ -86,15 +108,15 @@ struct RootView: View {
                     .frame(width: 50, height: 50)
                     .background(Palette.bone, in: Circle())
             }
+            .padding(.horizontal, 6)
             .accessibilityLabel("Post")
-            Spacer()
             tabButton(.ranks, system: "trophy.fill", label: "Ranks")
-            Spacer()
             tabButton(.profile, system: "person.crop.circle.fill", label: "Profile")
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 10)
-        .glass(radius: 999, stroke: true)
+        .padding(6)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: tab)
+        .controlGlass(in: Capsule(), interactive: false)
+        .frame(maxWidth: 460)
         .padding(.horizontal, 16)
         .padding(.bottom, 6)
     }
@@ -105,10 +127,18 @@ struct RootView: View {
         } label: {
             VStack(spacing: 3) {
                 Image(systemName: system).font(.system(size: 20)).frame(height: 24)
-                Text(label).font(.geist(10, .medium))
+                Text(label).font(.geist(11, .semibold))
             }
-            .foregroundStyle(tab == target ? Palette.bone : Palette.dim)
-            .frame(width: 56)
+            .foregroundStyle(tab == target ? Palette.bone : Palette.fog)
+            .frame(maxWidth: .infinity, minHeight: 58)
+            .background {
+                if tab == target {
+                    Capsule().fill(Palette.bone.opacity(0.1))
+                        .matchedGeometryEffect(id: "selectedTab", in: tabSelection)
+                }
+            }
+            .contentShape(Capsule())
         }
+        .accessibilityAddTraits(tab == target ? .isSelected : [])
     }
 }

@@ -159,3 +159,92 @@ extension Font {
         .custom(Geist.monoName(weight), fixedSize: size)
     }
 }
+
+// MARK: - Daily wallet
+
+/// The daily wallet's own surface: a white card in light, near-black in dark (approved wallet design).
+enum WalletInk {
+    static let paper = Color(light: 0xFFFFFF, dark: 0x0E0E10)
+    static let ink = Color(light: 0x101014, dark: 0xF5F5F3)
+    static let quiet = Color(light: 0x626269, dark: 0xB4B4B8)
+    static let well = Color(light: 0xF1F1F3, dark: 0x242428)
+    static let ground = Color(light: 0x0F1016, dark: 0x000000, lightAlpha: 0.13, darkAlpha: 0.32)
+    static let ring = Color(hex: 0x6C6D72, alpha: 0.16)
+    static let lift = Color(hex: 0x141418, alpha: 0.08)
+}
+
+/// One model card's paper, text and fold-art colors. The same in light and dark, like the design.
+struct WalletTone: Hashable {
+    let paper: UInt
+    let ink: UInt
+    let high: UInt
+    let low: UInt
+    let mid: UInt
+    /// Which folded-paper construction the card draws (0 prism, 1 swirl, 2 twist, 3 fan).
+    let shape: Int
+
+    static let grok = WalletTone(paper: 0x242528, ink: 0xFAFAFA, high: 0xF5F5F5, low: 0x050607, mid: 0x747779, shape: 0)
+    static let gemini = WalletTone(paper: 0xA7D5FF, ink: 0x0B2339, high: 0xEEFAFF, low: 0x065598, mid: 0x489DE6, shape: 1)
+    static let gpt = WalletTone(paper: 0xA3E6CA, ink: 0x0B3028, high: 0xEDFFF3, low: 0x084F45, mid: 0x21AB83, shape: 2)
+    static let claude = WalletTone(paper: 0xFF926D, ink: 0x33190F, high: 0xFFDFB0, low: 0x982A0D, mid: 0xF15724, shape: 3)
+    /// "Other models" and anything unattributed.
+    static let other = WalletTone(paper: 0xE6E2D9, ink: 0x26241F, high: 0xFCFBF8, low: 0x6B665B, mid: 0xB3AC9E, shape: 0)
+    /// Models outside the four families, and a second model from a family already shown.
+    static let extras = [
+        WalletTone(paper: 0xCDBDFF, ink: 0x22124A, high: 0xF5F0FF, low: 0x4A2BA8, mid: 0x8E6CF2, shape: 3),
+        WalletTone(paper: 0xFFD978, ink: 0x342604, high: 0xFFF6D6, low: 0x8C5A00, mid: 0xE5A01A, shape: 1),
+        WalletTone(paper: 0xFFB3D4, ink: 0x3B0F26, high: 0xFFF0F7, low: 0xA1225D, mid: 0xEC5B9B, shape: 2),
+    ]
+
+    static func family(_ name: String) -> WalletTone? {
+        let n = name.lowercased()
+        if ["claude", "opus", "sonnet", "haiku", "fable"].contains(where: { n.contains($0) }) { return .claude }
+        if n.contains("gpt") || n.contains("codex") || n.contains("openai") || n.hasPrefix("o3") || n.hasPrefix("o4") {
+            return .gpt
+        }
+        if n.contains("gemini") { return .gemini }
+        if n.contains("grok") { return .grok }
+        return nil
+    }
+
+    var paperColor: Color { Color(hex: paper) }
+    var inkColor: Color { Color(hex: ink) }
+}
+
+// MARK: - Glass controls
+
+/// Glass belongs on controls. Content and exported pictures supply their own surfaces.
+private struct ControlGlass<S: InsettableShape>: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let shape: S
+    let tint: Color?
+    let interactive: Bool
+
+    func body(content: Content) -> some View {
+        if solid {
+            content
+                .background(tint ?? WalletInk.well, in: shape)
+                .overlay { shape.strokeBorder(WalletInk.ring).allowsHitTesting(false) }
+        } else if #available(iOS 26.0, macOS 26.0, *) {
+            // Prominent actions need constant contrast when other content scrolls behind them.
+            content
+                .background(tint ?? .clear, in: shape)
+                .glassEffect(.regular.tint(tint).interactive(interactive && !reduceMotion), in: shape)
+        } else {
+            content.background {
+                shape.fill(.regularMaterial)
+                    .shadow(color: WalletInk.ground, radius: 4, y: 2)
+                    .overlay { shape.fill(tint ?? .clear) }
+                    .overlay { shape.strokeBorder(.white.opacity(0.28)) }
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+extension View {
+    func controlGlass<S: InsettableShape>(in shape: S, tint: Color? = nil, interactive: Bool = true) -> some View {
+        modifier(ControlGlass(shape: shape, tint: tint, interactive: interactive))
+    }
+}

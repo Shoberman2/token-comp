@@ -16,6 +16,9 @@ final class AppModel {
     /// Where the last 30 days rank among everyone who syncs (nil until 5 people do).
     var usageRank: PeerRank?
     var loadingUsage = false
+    var usageFailed = false
+    // A saved session with a temporarily unavailable profile is not a guest.
+    private(set) var hasStoredSession = SessionStore.load() != nil
 
     var loadingBoard = false
     var loadingFeed = false
@@ -28,19 +31,26 @@ final class AppModel {
     private var boardRequest = 0
 
 
-    var isAuthenticated: Bool { profile != nil }
+    private var accountGeneration = 0
+    var isAuthenticated: Bool { hasStoredSession && profile != nil }
 
-    func bootstrap() async {
-        await loadAccount()
+    /// The app shell owns this task. A signed-out launch never requests product data.
+    func loadProduct() async {
+        guard isAuthenticated else { return }
+        let generation = accountGeneration
         await loadUsage()
+        guard generation == accountGeneration else { return }
         await loadBoard()
+        guard generation == accountGeneration else { return }
         await loadFeed()
-        if let remoteModels = try? await API.models(), !remoteModels.isEmpty {
+        guard generation == accountGeneration else { return }
+        if let remoteModels = try? await API.models(), !remoteModels.isEmpty, generation == accountGeneration {
             models = remoteModels
         }
     }
 
     func loadBoard() async {
+        guard isAuthenticated else { return }
         boardRequest += 1
         let request = boardRequest
         loadingBoard = true
@@ -60,6 +70,7 @@ final class AppModel {
     }
 
     func loadFeed() async {
+        guard isAuthenticated else { return }
         feedRequest += 1
         let request = feedRequest
         loadingFeed = true
@@ -76,14 +87,15 @@ final class AppModel {
 
     /// The signed-in person's synced days, newest first.
     func loadUsage() async {
+        guard isAuthenticated else { return }
         guard SessionStore.load() != nil else {
-            usage = []
-            usageRank = nil
-            usageLoaded = false
+            sessionDidEnd()
             return
         }
+        let generation = accountGeneration
+        usageFailed = false
         loadingUsage = true
-        defer { loadingUsage = false }
+        defer { if generation == accountGeneration { loadingUsage = false } }
         do {
             #if DEBUG
             // QA in the Simulator: BURNT_DEBUG_USAGE={"days":[…]} shows those days instead of the
@@ -97,34 +109,46 @@ final class AppModel {
             }
             #endif
             let response = try await API.usage()
+            guard generation == accountGeneration else { return }
             usage = response.days
             usageRank = response.rank
             usageLoaded = true
         } catch {
-            if SessionStore.load() == nil { usage = [] }
-            loadError = friendly(error)
+            guard generation == accountGeneration else { return }
+            if SessionStore.load() == nil {
+                sessionDidEnd()
+            } else {
+                usageFailed = true
+                loadError = friendly(error)
+            }
         }
     }
 
     func loadAccount() async {
+        let generation = accountGeneration
         loadingAccount = true
-        defer { loadingAccount = false }
+        defer { if generation == accountGeneration { loadingAccount = false } }
         guard SessionStore.load() != nil else {
-            profile = nil
-            me = nil
+            if hasStoredSession || profile != nil { clearAccount() }
             return
         }
+        hasStoredSession = true
 
         do {
-            profile = try await API.profile()
-            me = try await API.me()
+            let current = try await API.profile()
+            guard generation == accountGeneration, SessionStore.load() != nil else { return }
+            profile = current
             authNotice = nil
+            let summary = try await API.me()
+            guard generation == accountGeneration else { return }
+            me = summary
         } catch {
+            guard generation == accountGeneration else { return }
             if SessionStore.load() == nil {
-                profile = nil
-                me = nil
+                sessionDidEnd()
+            } else {
+                loadError = friendly(error)
             }
-            loadError = friendly(error)
         }
     }
 
@@ -134,8 +158,6 @@ final class AppModel {
         defer { authBusy = false }
         try SessionStore.save(session)
         await loadAccount()
-        await loadUsage()
-        await loadFeed()
     }
 
     func signInWithApple(idToken: String, nonce: String, fullName: String?) async throws {
@@ -143,8 +165,6 @@ final class AppModel {
         defer { authBusy = false }
         try await API.signInWithApple(idToken: idToken, nonce: nonce, fullName: fullName)
         await loadAccount()
-        await loadUsage()
-        await loadFeed()
     }
 
     func signIn(email: String, password: String) async throws {
@@ -152,8 +172,6 @@ final class AppModel {
         defer { authBusy = false }
         try await API.signIn(email: email, password: password)
         await loadAccount()
-        await loadUsage()
-        await loadFeed()
     }
 
     func signUp(
@@ -176,16 +194,19 @@ final class AppModel {
             authNotice = "Check your email to confirm the account, then sign in here."
         } else {
             await loadAccount()
-            await loadUsage()
-            await loadFeed()
         }
     }
 
     func saveProfile(_ update: ProfileUpdate) async throws {
         authBusy = true
         defer { authBusy = false }
-        profile = try await API.updateProfile(update)
-        me = try? await API.me()
+        let generation = accountGeneration
+        let updated = try await API.updateProfile(update)
+        guard generation == accountGeneration else { return }
+        profile = updated
+        let summary = try? await API.me()
+        guard generation == accountGeneration else { return }
+        me = summary
     }
 
     func uploadAvatar(_ data: Data) async throws -> String {
@@ -196,13 +217,37 @@ final class AppModel {
 
     func signOut() {
         API.signOut()
+        clearAccount()
+    }
+
+    func sessionDidEnd() {
+        // A delayed notification from a previous account must not close a new session.
+        guard hasStoredSession, SessionStore.load() == nil else { return }
+        clearAccount()
+        authNotice = "Your session expired. Please sign in again."
+    }
+
+    private func clearAccount() {
+        accountGeneration += 1
+        feedRequest += 1
+        boardRequest += 1
+        hasStoredSession = false
         profile = nil
         me = nil
         usage = []
         usageRank = nil
         usageLoaded = false
+        usageFailed = false
+        feed = []
+        entries = []
+        stats = nil
+        loadingAccount = false
+        loadingUsage = false
+        loadingBoard = false
+        loadingFeed = false
+        moderationNotice = nil
         authNotice = nil
-        Task { await loadFeed() }
+        loadError = nil
     }
 
     func deleteAccount() async throws {
@@ -211,10 +256,6 @@ final class AppModel {
         try await API.deleteAccount()
         signOut()
         authNotice = "Your account was deleted."
-        feed = []
-        entries = []
-        moderationNotice = nil
-        await loadBoard()
     }
 
     func block(userId: String, handle: String) async throws {
@@ -231,9 +272,14 @@ final class AppModel {
     }
 
     func refreshAll() async {
+        guard isAuthenticated else { return }
+        let generation = accountGeneration
         await loadBoard()
+        guard generation == accountGeneration else { return }
         await loadFeed()
+        guard generation == accountGeneration else { return }
         await loadAccount()
+        guard generation == accountGeneration else { return }
         await loadUsage()
     }
 
