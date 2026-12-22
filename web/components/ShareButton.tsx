@@ -10,16 +10,13 @@ type ShareButtonProps = {
   className?: string;
 };
 
-export function ShareButton({
-  path,
-  title,
-  text,
-  label = "Share",
-  className = "",
-}: ShareButtonProps) {
+export function ShareButton({ path, title, text, label = "Share", className = "" }: ShareButtonProps) {
   const [copied, setCopied] = useState(false);
 
+  const [manual, setManual] = useState("");
+
   async function copy(url: string) {
+    setManual("");
     try {
       await navigator.clipboard.writeText(url);
     } catch {
@@ -29,8 +26,13 @@ export function ShareButton({
       input.style.opacity = "0";
       document.body.appendChild(input);
       input.select();
-      document.execCommand("copy");
-      input.remove();
+      try {
+        if (!document.execCommand("copy")) return setManual(url);
+      } catch {
+        return setManual(url);
+      } finally {
+        input.remove();
+      }
     }
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
@@ -50,13 +52,24 @@ export function ShareButton({
   }
 
   return (
-    <button
-      type="button"
-      onClick={share}
-      className={`btn btn-soft btn-sm ${className}`}
-      aria-label={`${label} this burn`}
-    >
-      {copied ? "Link copied" : label}
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={share}
+        className={`btn btn-soft btn-sm ${className}`}
+        aria-label={`${label} this burn`}
+      >
+        {copied ? "Link copied" : label}
+      </button>
+      {manual && (
+        <input
+          aria-label="Copy this link manually"
+          readOnly
+          value={manual}
+          className="w-36 select-all text-sm"
+          onFocus={(event) => event.target.select()}
+        />
+      )}
+    </>
   );
 }

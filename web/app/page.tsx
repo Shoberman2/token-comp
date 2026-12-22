@@ -1,7 +1,8 @@
-import Image from "next/image";
 import Link from "next/link";
 import { CopyCommand } from "@/components/CopyCommand";
+import { CostRibbon } from "@/components/CostRibbon";
 import { Faq } from "@/components/Faq";
+import { FriendWallets, InvitePicture, StreakPicture } from "@/components/HomeFriends";
 import { HomeHero } from "@/components/HomeHero";
 import { JsonLd } from "@/components/JsonLd";
 import { LiveBoard } from "@/components/LiveBoard";
@@ -20,28 +21,9 @@ export const metadata = {
 };
 
 const h2 = "font-display text-[36px] font-bold leading-[1.02] tracking-[-0.04em] md:text-[56px] lg:text-[64px]";
-const lead = "mx-auto mt-5 max-w-[36rem] text-[17px] leading-relaxed text-fog md:text-[19px]";
-
-const friends = [
-  {
-    title: "A feed of your friends",
-    body: "Follow people and their daily burn shows up in your feed, with the tools and models behind it.",
-    shot: "feed",
-    alt: "The feed, showing a friend's daily burn with its token total",
-  },
-  {
-    title: "Nudges and streaks",
-    body: "Sync every day to keep your streak. Nudge a friend who hasn't synced yet today.",
-    shot: "streak",
-    alt: "A friend's nudge to sync today, above a profile with its day streak",
-  },
-  {
-    title: "Invite links and teams",
-    body: "Your invite link makes you friends the moment someone joins. Make a team page to rank your whole company.",
-    shot: "invite",
-    alt: "Your invite link and team section in profile settings",
-  },
-];
+const h3 = "font-display text-[24px] font-bold leading-tight tracking-[-0.03em]";
+const body = "mt-2 text-balance text-[17px] leading-relaxed text-fog";
+const lead = "mx-auto mt-5 max-w-[36rem] text-balance text-[17px] leading-relaxed text-fog md:text-[19px]";
 
 export default async function Home() {
   const snapshot = await weekSnapshot().catch(() => null);
@@ -70,10 +52,11 @@ export default async function Home() {
               `Reads local usage logs from ${TOOLS.length} AI coding tools: ${TOOLS.map((t) => t.name).join(", ")}`,
               "Tokens and cost at API prices for today, the last 7 and 30 days and all time",
               "Split by tool and model, cache share and thinking share",
+              "Daily wallet with token totals by model and an image you can share",
               "Daily sync to a public profile, friends feed, streaks and leaderboard",
               "Never sends prompts, code, file names or project names",
             ],
-            screenshot: ["feed", "streak", "invite"].map((shot) => `${SITE_URL}/shots/${shot}-light.png`),
+            screenshot: ["wallet", "cost", "friends"].map((shot) => `${SITE_URL}/shots/${shot}.png`),
             publisher: { "@id": ORG_ID },
           },
         ]}
@@ -108,10 +91,11 @@ export default async function Home() {
       <section aria-labelledby="spend-title" className="flex flex-col items-center gap-10 text-center">
         <div>
           <h2 id="spend-title" className={h2}>
-            See Your Spend On Every Model
+            What Would It Cost?
           </h2>
-          <p className={lead}>Tokens and estimated cost for each model you use, at API prices.</p>
+          <p className={lead}>See what each model would cost at API rates, even if you pay a flat monthly fee.</p>
         </div>
+        <CostRibbon />
         {snapshot && snapshot.spend.length >= 2 ? <SpendBoard snapshot={snapshot} /> : null}
         <Link href="/start" className="btn btn-soft btn-lg">
           Check your spend
@@ -121,41 +105,30 @@ export default async function Home() {
       <section aria-labelledby="friends-title" className="flex flex-col items-center gap-10 text-center">
         <div>
           <h2 id="friends-title" className={h2}>
-            Burn Together
+            Who Burned The Most Tokens Today?
           </h2>
-          <p className={lead}>
-            Follow your friends and keep each other going.
-          </p>
+          <p className={lead}>See how much your friends used and which models they picked.</p>
         </div>
-        <ul className="bleed hide-scroll flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 text-left md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:pb-0">
-          {friends.map((f) => (
-            <li key={f.title} className="w-[80%] max-w-[340px] shrink-0 snap-center md:w-auto md:max-w-none">
-              <figure className="flex flex-col gap-4">
-                <div className="lit overflow-hidden rounded-[22px] bg-panel">
-                  {(["light", "dark"] as const).map((mode) => (
-                    <Image
-                      key={mode}
-                      src={`/shots/${f.shot}-${mode}.png`}
-                      alt={mode === "light" ? f.alt : ""}
-                      aria-hidden={mode === "dark" || undefined}
-                      width={800}
-                      height={1120}
-                      sizes="(min-width: 768px) 340px, 80vw"
-                      className={`block h-auto w-full ${mode === "light" ? "theme-light-only" : "theme-dark-only"}`}
-                    />
-                  ))}
-                </div>
-                <figcaption className="flex flex-col gap-1.5 px-1">
-                  <h3 className="font-display text-xl font-bold tracking-tight">{f.title}</h3>
-                  <p className="text-[16px] leading-relaxed text-fog">{f.body}</p>
-                </figcaption>
-              </figure>
-            </li>
-          ))}
-        </ul>
+        <FriendWallets />
         <Link href="/feed" className="btn btn-soft btn-lg">
           Browse the feed
         </Link>
+        <div className="mt-10 grid w-full max-w-[1000px] gap-16 text-left md:mt-20 md:grid-cols-2 md:gap-20">
+          <div className="flex flex-col gap-7">
+            <StreakPicture />
+            <div>
+              <h3 className={h3}>Keep Your Streak</h3>
+              <p className={body}>Sync every day. Nudge a friend who hasn’t yet.</p>
+            </div>
+          </div>
+          <div className="flex flex-col gap-7">
+            <InvitePicture />
+            <div>
+              <h3 className={h3}>Bring Your Team</h3>
+              <p className={body}>Challenge a friend with your link, or start a leaderboard at work.</p>
+            </div>
+          </div>
+        </div>
       </section>
 
       <section aria-labelledby="faq-title" className="mx-auto flex w-full max-w-3xl flex-col items-center gap-10">
@@ -170,11 +143,10 @@ export default async function Home() {
         className="bleed flex flex-col items-center gap-7 rounded-[36px] bg-panel-2 px-5 py-20 text-center md:py-32"
       >
         <h2 id="track-title" className={`${h2} max-w-[16ch]`}>
-          Track Every AI Token You Burn
+          Get Your Daily Wallet
         </h2>
-        <p className="max-w-[32rem] text-[17px] leading-relaxed text-fog">
-          One command shows your usage, then posts daily totals to your profile. Never your prompts, code or project
-          names.
+        <p className="max-w-[30rem] text-balance text-[17px] leading-relaxed text-fog">
+          It asks before it posts, unless you turn on daily posts. Your prompts, code and project names stay on your computer.
         </p>
         <CopyCommand onPanel />
         <Link href="/login" className="btn btn-primary btn-lg">

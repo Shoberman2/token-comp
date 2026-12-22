@@ -1,0 +1,166 @@
+.wallet {
+  width: 100%;
+  max-width: 1080px;
+  margin-top: clamp(36px, 6vh, 64px);
+  text-align: left;
+}
+
+.deck {
+  --radius: clamp(22px, 2.4vw, 30px);
+  --pad: clamp(17px, 2vw, 26px);
+  --overlap: 26px;
+  display: flex;
+  height: clamp(256px, min(26vw, 34vh), 314px);
+  isolation: isolate;
+}
+
+.pass {
+  position: relative;
+  overflow: hidden;
+  flex: 1 1 0;
+  min-width: 0;
+  border-radius: var(--radius);
+  box-shadow: -5px 1px 15px #10101812, 0 8px 20px #1010180d;
+  text-align: left;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: flex-grow 420ms cubic-bezier(.2, .8, .2, 1), transform 180ms ease;
+}
+
+.pass:not(:first-child) {
+  margin-left: calc(-1 * var(--overlap));
+}
+
+.pass[aria-expanded="true"] {
+  flex-grow: 1.9;
+}
+
+.pass:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: -6px;
+}
+
+.label {
+  position: absolute;
+  inset: var(--pad) var(--pad) auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  white-space: nowrap;
+  letter-spacing: -.04em;
+  line-height: 1.12;
+  font-size: clamp(17px, 1.72vw, 21px);
+}
+
+.label span:last-child {
+  font-size: 1.4em;
+  letter-spacing: -.055em;
+}
+
+.pass[aria-expanded="true"] .label {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.pass[aria-expanded="true"]:not(:last-child) .label {
+  right: calc(var(--pad) + var(--overlap));
+}
+
+.pass[aria-expanded="true"] .label span:last-child {
+  font-size: 1.1em;
+}
+
+.share {
+  position: absolute;
+  bottom: calc(var(--pad) - 6px);
+  left: var(--pad);
+  opacity: 0;
+  white-space: nowrap;
+  transition: opacity 100ms;
+  font-size: clamp(42px, 5.6vw, 70px);
+  letter-spacing: -.065em;
+  line-height: 1.1;
+  font-weight: 600;
+}
+
+.pass[aria-expanded="true"] .share {
+  opacity: 1;
+  transition-delay: 160ms;
+}
+
+.art {
+  position: absolute;
+  width: clamp(178px, min(20vw, 26vh), 246px);
+  right: -8%;
+  bottom: -7%;
+  transition: right 420ms ease, bottom 420ms ease;
+}
+
+.pass[aria-expanded="true"] .art {
+  right: -2%;
+  bottom: 2%;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pass[aria-expanded="false"]:hover { transform: translateY(-4px); }
+}
+
+@media (max-width: 1040px) {
+  .deck { --overlap: 20px; }
+  .label span:last-child { font-size: 1.22em; }
+}
+
+@media (max-width: 767px) {
+  .wallet { max-width: 436px; margin-top: 36px; }
+  .deck {
+    --radius: 22px;
+    --pad: clamp(14px, 4.6vw, 21px);
+    --lip: 60px;
+    height: auto;
+    flex-direction: column;
+  }
+
+  .pass,
+  .pass[aria-expanded="true"] {
+    flex: none;
+    height: var(--lip);
+    transition: height 420ms cubic-bezier(.2, .8, .2, 1);
+    box-shadow: 0 -4px 14px #10101812, 0 6px 16px #1010180d;
+  }
+
+  .pass:not(:first-child) { margin-left: 0; }
+  .pass:not(:last-child) { margin-bottom: calc(-1 * var(--radius)); }
+  .pass[aria-expanded="false"]:not(:last-child) { height: calc(var(--lip) + var(--radius)); }
+  .pass[aria-expanded="true"] { height: clamp(176px, 51vw, 220px); }
+  .pass[aria-expanded="true"]:not(:last-child) { height: calc(clamp(176px, 51vw, 220px) + var(--radius)); }
+  .pass:not(:last-child) .share { bottom: calc(var(--pad) + var(--radius) - 6px); }
+
+  .label,
+  .pass[aria-expanded="true"]:not(:last-child) .label {
+    inset: 0 var(--pad) auto;
+    height: var(--lip);
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    font-size: clamp(16px, 4.85vw, 21px);
+  }
+
+  .label span:last-child { font-size: 1.1em; }
+  .pass[aria-expanded="true"] .label { align-items: center; }
+  .pass[aria-expanded="false"] .art { opacity: 0; }
+  .art { width: 54%; max-height: calc(100% - var(--lip) + 4px); transition: opacity 160ms; }
+  .pass[aria-expanded="true"] .art { bottom: 0; right: -4%; }
+  .pass[aria-expanded="true"]:not(:last-child) .art {
+    bottom: var(--radius);
+    max-height: calc(100% - var(--lip) - var(--radius) + 4px);
+  }
+  .share { font-size: clamp(38px, 12vw, 56px); }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wallet * { transition: none !important; }
+  .pass[aria-expanded="false"]:hover { transform: none; }
+}

@@ -43,7 +43,7 @@ const FILES = [
 const FAQ = [
   {
     q: "Will my agent post my usage without asking?",
-    a: "No. The skill tells agents to ask you before the first sync, because syncing makes your daily totals public, and to drop it if you say no. Connecting a computer also needs you to approve it in your browser, so an agent can't sign you up on its own.",
+    a: "Only if you choose daily posts. The default is to ask before each sync because it makes your totals public. Connecting a computer also needs you to approve it in your browser, so an agent can't sign you up on its own.",
   },
   {
     q: "Which agents can use the skill?",
@@ -86,7 +86,7 @@ export default function DevelopersPage() {
         </h1>
         <p className="text-[17px] leading-relaxed text-fog">
           Your coding agent can set aitokenmaxxing up for you. It reads your usage, tells you what you burned and what
-          it would cost, and asks before it posts anything.
+          it would cost, and asks before it posts, unless you choose daily posts.
         </p>
       </header>
 
@@ -113,8 +113,8 @@ export default function DevelopersPage() {
           Run it as an MCP server and your agent gets six tools: <code className={code}>get_token_usage</code>,{" "}
           <code className={code}>get_leaderboard</code>, <code className={code}>connect_start</code>,{" "}
           <code className={code}>connect_finish</code>, <code className={code}>sync_token_usage</code> and{" "}
-          <code className={code}>set_posting_rule</code>. Before posting, the agent asks you: post this time, post every
-          day without asking, or not now.
+          <code className={code}>set_posting_rule</code>. Unless daily posts are on, the agent asks you
+          first: post this time, post every day without asking, or not now.
         </p>
         <CopyCommand command="claude mcp add aitokenmaxxing -- npx -y aitokenmaxxing mcp" wrap />
         <p className={body}>
@@ -128,8 +128,7 @@ export default function DevelopersPage() {
           <code className={code}>npx aitokenmaxxing login --start</code> prints a link and exits. You open it, approve
           the computer and paste the code it shows back to your agent, which finishes with{" "}
           <code className={code}>login --finish</code>. Nothing waits in between, so it works over SSH and in
-          containers too. Then <code className={code}>npx aitokenmaxxing sync --json</code> posts your days and returns
-          your profile link.
+          containers too. Then <code className={code}>npx aitokenmaxxing@latest sync --json</code> previews your days unless you have opted into daily posting.
         </p>
       </section>
 

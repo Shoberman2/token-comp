@@ -22,6 +22,9 @@ export function BurnCard({
   const [notice, setNotice] = useState("");
 
   const cost = burn.cost ?? estimateCost(burn.tokens);
+  // A synced day is drawn as a wallet whose pocket already holds the total; an upload is a photo.
+  const wallet = burn.imageUrl.includes("/api/burn-card/");
+  const image = wallet ? `${burn.imageUrl}${burn.imageUrl.includes("?") ? "&" : "?"}fit=web` : burn.imageUrl;
   return (
     <motion.article
       initial={{ opacity: 0, y: 16 }}
@@ -62,20 +65,22 @@ export function BurnCard({
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={burn.imageUrl}
+          src={image}
           alt={`${burn.displayName}'s token usage`}
-          className="aspect-[4/5] w-full object-cover sm:aspect-[4/3]"
+          className={`${wallet ? "aspect-square" : "aspect-[4/5]"} w-full object-cover sm:aspect-[4/3]`}
           loading="lazy"
         />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between p-4">
+        {wallet ? null : (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
+        )}
+        <div className={`absolute inset-x-0 bottom-0 flex items-end justify-between ${wallet ? "px-[6%] pb-[5%]" : "p-4"}`}>
           <div>
-            <div className="font-display text-[36px] font-bold leading-none silver drop-shadow">
+            <div className="font-display text-[36px] font-bold leading-none text-white">
               {compact(burn.tokens)}
             </div>
             <div className="mt-1 text-xs text-white/60">tokens · {usd(cost)}</div>
           </div>
-          {burn.model ? (
+          {burn.model && !wallet ? (
             <span className="max-w-[42%] truncate text-right text-[11px] font-medium text-white/65">
               {burn.model}
             </span>

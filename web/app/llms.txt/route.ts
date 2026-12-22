@@ -9,7 +9,7 @@ export const dynamic = "force-static";
 export function GET() {
   const body = `# aitokenmaxxing
 
-> aitokenmaxxing is a free tracker and leaderboard for AI coding token usage. The command \`npx aitokenmaxxing\` reads the usage logs that ${TOOLS.length} AI coding tools keep on your computer and shows tokens, cost at API prices, cache share and model split. \`npx aitokenmaxxing sync\` posts daily totals to a public profile so you can compare with friends and climb the leaderboard. Prompts, code, file names and project names never leave the computer.
+> aitokenmaxxing is a free tracker and leaderboard for AI coding token usage. The command \`npx aitokenmaxxing\` reads the usage logs that ${TOOLS.length} AI coding tools keep on your computer and shows tokens, cost at API prices, cache share and model split. \`npx aitokenmaxxing@latest sync\` posts daily totals to a public profile so you can compare with friends and climb the leaderboard. Prompts, code, file names and project names never leave the computer.
 
 ## For AI agents
 

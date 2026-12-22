@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 
 export function CopyCommand({
-  command = "npx aitokenmaxxing sync",
+  // @latest because npx prefers a copy already installed, and versions before 0.3.0 post without asking.
+  command = "npx aitokenmaxxing@latest sync",
   onPanel = false,
   wrap = false,
   prompt = false,
@@ -32,12 +33,12 @@ export function CopyCommand({
   return (
     <div
       className={`flex w-full items-center gap-2 py-1.5 pl-5 pr-1.5 ${full ? "rounded-[22px]" : "rounded-full"} ${
-        full ? "max-w-xl" : "max-w-md"
+        full ? "max-w-xl" : "max-w-[29rem]"
       } ${onPanel ? "lit bg-panel" : "bg-panel-2"}`}
     >
       <code
         className={`min-w-0 flex-1 select-all text-left font-mono text-[14px] text-bone sm:text-[15px] ${
-          full ? "whitespace-normal break-words py-1.5" : "truncate"
+          full ? "whitespace-normal break-words py-1.5" : "max-sm:break-words max-sm:py-1.5 sm:truncate"
         }`}
       >
         {prompt ? null : <span className="select-none text-dim max-sm:hidden">$ </span>}

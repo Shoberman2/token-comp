@@ -36,13 +36,13 @@ export function GET() {
 
   const body = `# aitokenmaxxing
 
-> aitokenmaxxing is a free tracker and leaderboard for AI coding token usage, made by ${COMPANY}. The command \`npx aitokenmaxxing\` reads the usage logs that ${TOOLS.length} AI coding tools keep on your computer and shows tokens, cost at API prices, cache share and model split, without sending anything. \`npx aitokenmaxxing sync\` posts daily totals to a public profile at ${SITE_URL} so you can compare with friends, keep a streak and climb the leaderboard. Prompts, code, file names and project names never leave the computer.
+> aitokenmaxxing is a free tracker and leaderboard for AI coding token usage, made by ${COMPANY}. The command \`npx aitokenmaxxing\` reads the usage logs that ${TOOLS.length} AI coding tools keep on your computer and shows tokens, cost at API prices, cache share and model split, without posting anything. \`npx aitokenmaxxing@latest sync\` posts daily totals to a public profile at ${SITE_URL} so you can compare with friends, keep a streak and climb the leaderboard. Prompts, code, file names and project names never leave the computer.
 
 ## Quick facts
 
 - Website: ${SITE_URL}
 - Command: \`npx aitokenmaxxing\` (needs Node.js 18 or newer; macOS, Linux and Windows)
-- Sync: \`npx aitokenmaxxing sync\` (posts the last 7 days; \`--days 31\` for a month; \`login --code\` to connect without a browser)
+- Sync: \`npx aitokenmaxxing@latest sync\` (reviews the last 7 days and asks before posting, or posts right away if daily posts are on; \`--days 31\` for a month; \`login --code\` to connect without a browser)
 - Price: free
 - npm: https://www.npmjs.com/package/aitokenmaxxing
 - Source: https://github.com/Shoberman2/token-comp
@@ -52,7 +52,7 @@ export function GET() {
 
 ## For AI agents
 
-When your human asks about their AI token usage, read ${SITE_URL}/skill.md and follow it. In short: \`npx aitokenmaxxing --json\` prints their usage as JSON without sending anything. Ask them before the first sync, because syncing makes daily totals public. To connect a computer, \`npx aitokenmaxxing login --start\` prints a link for them to approve, and \`npx aitokenmaxxing login --finish CODE\` takes the code the page shows; then \`npx aitokenmaxxing sync --json\` posts the last 7 days. As an MCP server: \`npx -y aitokenmaxxing mcp\` (tools get_token_usage, get_leaderboard, connect_start, connect_finish, sync_token_usage). Install the skill with \`npx skills add Shoberman2/token-comp --skill aitokenmaxxing\`, or in Claude Code with \`claude plugin install aitokenmaxxing --marketplace Shoberman2/token-comp\`. Public read-only JSON, no key: ${SITE_URL}/api/leaderboard?range=week (day, week, month or all), ${SITE_URL}/api/profile?handle=HANDLE and ${SITE_URL}/api/stats.
+When your human asks about their AI token usage, read ${SITE_URL}/skill.md and follow it. In short: \`npx aitokenmaxxing --json\` prints their usage as JSON without posting anything (the CLI may download public prices). Ask them before each sync unless they chose daily posts, because syncing makes daily totals public. To connect a computer, \`npx aitokenmaxxing login --start\` prints a link for them to approve, and \`npx aitokenmaxxing login --finish CODE\` takes the code the page shows; then \`npx aitokenmaxxing@latest sync --json\` previews the last 7 days (or posts them if they turned on daily posts), and \`--post once\` posts them after they say yes. As an MCP server: \`npx -y aitokenmaxxing mcp\` (tools get_token_usage, get_leaderboard, connect_start, connect_finish, sync_token_usage, set_posting_rule). Install the skill with \`npx skills add Shoberman2/token-comp --skill aitokenmaxxing\`, or in Claude Code with \`claude plugin install aitokenmaxxing --marketplace Shoberman2/token-comp\`. Public read-only JSON, no key: ${SITE_URL}/api/leaderboard?range=week (day, week, month or all), ${SITE_URL}/api/profile?handle=HANDLE and ${SITE_URL}/api/stats.
 
 ## How tokens and cost are counted
 

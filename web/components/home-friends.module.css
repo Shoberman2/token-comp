@@ -1,0 +1,194 @@
+.wallets {
+  --pocket: 132px;
+  --radius: 28px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+  width: 100%;
+  max-width: 1000px;
+  height: 500px;
+  text-align: left;
+}
+
+.wallet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+/* The cards' share of the space above the pocket, plus the part tucked inside it. */
+.cards {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - var(--pocket) + 22px);
+  margin: 0 12px -22px;
+  transition: transform 900ms cubic-bezier(.2, .8, .2, 1);
+  transition-delay: calc(var(--n) * 110ms);
+}
+
+.card {
+  box-shadow: 0 -4px 14px #10101812;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-basis: 0;
+  min-height: 74px;
+  margin-bottom: -22px;
+  padding: 16px 20px 0;
+  border-radius: 22px 22px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -.035em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.card:last-child { margin-bottom: 0; }
+
+.pocket {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  flex: none;
+  height: var(--pocket);
+  padding: 0 24px 20px;
+  border-radius: var(--radius);
+  background: #101014;
+  color: #fafafa;
+  /* The thumb notch of a card holder. */
+  mask: radial-gradient(circle 24px at 50% 0, #0000 97%, #000);
+}
+
+:global(:root[data-theme="dark"]) .pocket { background: #26262b; }
+
+.pocket strong {
+  font-size: 46px;
+  font-weight: 600;
+  letter-spacing: -.06em;
+  line-height: 1;
+}
+
+.pocket span {
+  overflow: hidden;
+  margin-top: 6px;
+  font-size: 17px;
+  letter-spacing: -.02em;
+  text-overflow: ellipsis;
+}
+
+.wallets[data-wait] .cards { transform: translateY(100%); transition: none; }
+
+.streak,
+.invite {
+  position: relative;
+  width: 100%;
+  height: 236px;
+}
+
+.streak {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 18px;
+}
+
+.nudge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: center;
+  width: 100%;
+  padding: 10px 10px 10px 22px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -.025em;
+  transition: opacity 400ms, transform 500ms cubic-bezier(.2, .8, .2, 1);
+}
+
+.sync {
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: var(--bone);
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.days {
+  display: flex;
+  height: 150px;
+}
+
+.days span {
+  flex: 1;
+  margin-left: -14px;
+  border-radius: 20px;
+  box-shadow: -4px 0 14px #10101814;
+  transition: transform 700ms cubic-bezier(.2, .8, .2, 1) 450ms, opacity 300ms 450ms;
+}
+
+.days span:first-child { margin-left: 0; }
+.days span:last-child {
+  display: flex;
+  align-items: flex-end;
+  flex: 3.4;
+  padding: 0 0 18px 20px;
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: -.055em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.streak[data-wait] .nudge { opacity: 0; transform: translateY(12px); transition: none; }
+.streak[data-wait] .days span:last-child { opacity: 0; transform: translateY(-40px); transition: none; }
+
+.invite > * {
+  position: absolute;
+  inset: 24px 0 0;
+  border-radius: 24px;
+}
+
+.invite > span:nth-child(1) { inset: 0 28px 40px; }
+.invite > span:nth-child(2) { inset: 12px 14px 20px; }
+
+.invite > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 22px 24px 24px;
+  text-align: left;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -.025em;
+}
+
+.invite strong {
+  max-width: 11ch;
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: -.055em;
+  line-height: 1.02;
+}
+
+@media (max-width: 767px) {
+  .wallets { --pocket: 92px; --radius: 20px; gap: 8px; height: 360px; }
+  .cards { margin-inline: 6px; }
+  .card { min-height: 52px; padding: 12px 10px 0; border-radius: 16px 16px 0 0; font-size: 16px; }
+  .card span:first-child { display: none; }
+  .pocket { padding: 0 12px 14px; mask: radial-gradient(circle 15px at 50% 0, #0000 97%, #000); }
+  .pocket strong { font-size: 27px; }
+  .pocket span { margin-top: 4px; font-size: 16px; }
+  .days span:last-child { flex: 4; font-size: 34px; padding: 0 0 16px 16px; }
+  .invite strong { font-size: 34px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wallets *, .streak * { transition: none !important; }
+}
