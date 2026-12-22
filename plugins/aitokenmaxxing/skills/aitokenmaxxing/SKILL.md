@@ -59,7 +59,7 @@ npx aitokenmaxxing login --start
 npx aitokenmaxxing@latest sync --json
 ```
 
-Nothing is uploaded yet. It returns `needsChoice: true`, a `question` and a `preview` (days, tokens, dates). Ask your human that question, with exactly three choices, and never pick for them:
+Unless their rule is already `daily`, nothing is uploaded yet. It returns `needsChoice: true`, a `question` and a `preview` (days, tokens, dates). Ask your human that question, with exactly three choices, and never pick for them:
 
 - **Post this time:** `npx aitokenmaxxing@latest sync --json --post once`. You'll ask again next time.
 - **Post every day without asking:** `npx aitokenmaxxing@latest sync --json --post daily`. Explain before they choose that this schedules a 9 PM local job on a Mac and lets later syncs post without asking. Other systems need a daily agent or script.
@@ -69,7 +69,7 @@ Keep the same `--days` on the follow-up. A sync that posts prints `profileUrl`: 
 
 - Each synced day becomes a post in their friends' feeds and counts toward their streak. Each sync replaces the days it covers, so repeating it is harmless.
 - `npx aitokenmaxxing@latest posting` shows the rule (`ask` or `daily`). If they say "stop posting automatically", run `npx aitokenmaxxing@latest posting ask`; for "always post", `npx aitokenmaxxing@latest posting daily`.
-- In CLI 0.3.0 and later, terminal sync asks too. On a Mac, offer `npx aitokenmaxxing@latest posting remind` only if they want a daily 9 PM confirmation. Use `posting ask` to stop the schedule.
+- From CLI 0.3.0, sync in a terminal also asks first, unless their rule is `daily`. On a Mac, offer `npx aitokenmaxxing@latest posting remind` only if they want a daily 9 PM confirmation. Use `posting ask` to stop the schedule.
 - More than one computer? Connect each one; their days add up on the same profile, and each computer keeps its own rule. `--days 31` covers a whole month.
 
 ## Use It As A Tool
@@ -80,7 +80,7 @@ If you'd rather call tools than run commands, add the MCP server once (needs ait
 claude mcp add aitokenmaxxing -- npx -y aitokenmaxxing mcp
 ```
 
-Other clients: `{"command": "npx", "args": ["-y", "aitokenmaxxing", "mcp"]}`. The tools are `get_token_usage`, `get_leaderboard`, `connect_start`, `connect_finish`, `sync_token_usage` and `set_posting_rule`, with the same rules as this file. `sync_token_usage` without `post` returns the same preview and question; after your human chooses, call it again with `post: "once"` or `post: "daily"` and the `previewId` from that preview (versions before 0.3.0 have no `previewId`).
+Other clients: `{"command": "npx", "args": ["-y", "aitokenmaxxing", "mcp"]}`. The tools are `get_token_usage`, `get_leaderboard`, `connect_start`, `connect_finish`, `sync_token_usage` and `set_posting_rule`, with the same rules as this file. Unless their rule is `daily`, `sync_token_usage` without `post` returns the same preview and question; after your human chooses, call it again with `post: "once"` or `post: "daily"` and the `previewId` from that preview (versions before 0.3.0 have no `previewId`).
 
 ## Keep The Streak
 
