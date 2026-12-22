@@ -101,7 +101,7 @@ struct LeaderboardView: View {
             }
         }
         .padding(4)
-        .glass(radius: 999)
+        .controlGlass(in: Capsule(), interactive: false)
     }
 
     private var emptyState: some View {

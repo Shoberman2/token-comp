@@ -182,6 +182,28 @@ struct UsageRow: Codable, Hashable {
     var cost: Double? = nil
 }
 
+/// Splits a day into its models, biggest first, so they always add up to its total. Counts per
+/// model arrive separately from the total and cover only the top models: whatever they leave out
+/// becomes one more row, and whatever they claim beyond the total is cut. The website draws the
+/// same day the same way (web/lib/wallet.ts).
+func splitDay(_ total: Int, _ models: [UsageRow]) -> [UsageRow] {
+    var left = max(0, total)
+    var rows: [UsageRow] = []
+    for model in models.sorted(by: { $0.tokens != $1.tokens ? $0.tokens > $1.tokens : $0.name < $1.name })
+    where model.tokens > 0 && left > 0 {
+        let kept = min(model.tokens, left)
+        rows.append(UsageRow(name: model.name, tokens: kept))
+        left -= kept
+    }
+    guard left > 0 else { return rows }
+    if let i = rows.firstIndex(where: { $0.name == "Other models" }) {
+        rows[i] = UsageRow(name: "Other models", tokens: rows[i].tokens + left)
+    } else {
+        rows.append(UsageRow(name: rows.isEmpty ? "All models" : "Other models", tokens: left))
+    }
+    return rows
+}
+
 struct UsageDay: Codable, Identifiable, Hashable {
     let id: String
     let day: String          // yyyy-MM-dd, the computer's local day

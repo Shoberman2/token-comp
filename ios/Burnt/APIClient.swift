@@ -19,7 +19,19 @@ enum AppConfig {
 
 struct APIError: LocalizedError {
     let message: String
+    var statusCode: Int?
     var errorDescription: String? { message }
+
+    // The mobile endpoint also wraps upstream outages in HTTP 400. Only discard
+    // credentials for an explicit rejection, never a timeout or an ambiguous error.
+    var rejectsRefresh: Bool {
+        if statusCode == 401 || statusCode == 403 { return true }
+        guard statusCode == 400 else { return false }
+        let detail = message.lowercased()
+        let invalidToken = detail.contains("refresh token") &&
+            ["invalid", "expired", "revoked", "not found", "already used", "required"].contains { detail.contains($0) }
+        return invalidToken || detail.contains("session has expired") || detail.contains("sign in again")
+    }
 }
 
 struct NewBurn {
@@ -233,15 +245,38 @@ enum API {
         return try decode(AuthResponse.self, from: data)
     }
 
+    @MainActor private static var renewing: [String: Task<Void, Error>] = [:]
+    @MainActor private static var renewed: (from: String, to: String)?
+
+    /// Reads that expire together share one renewal, and one that arrives late uses its result.
     private static func refreshSession(_ refreshToken: String) async throws {
+        let renewal: Task<Void, Error>? = await MainActor.run {
+            if let renewed, renewed.from == refreshToken, SessionStore.load()?.refreshToken == renewed.to { return nil }
+            if let running = renewing[refreshToken] { return running }
+            let task = Task { @MainActor in
+                defer { renewing[refreshToken] = nil }
+                try await renewSession(refreshToken)
+            }
+            renewing[refreshToken] = task
+            return task
+        }
+        try await renewal?.value
+    }
+
+    private static func renewSession(_ refreshToken: String) async throws {
         let response = try await authenticate(AuthRequest(
             action: "refresh", email: nil, password: nil, handle: nil,
             displayName: nil, company: nil, joinCode: nil, refreshToken: refreshToken
         ))
         guard let authSession = response.session else {
-            throw APIError(message: "Your session has expired. Please sign in again.")
+            throw APIError(message: "Your session has expired. Please sign in again.", statusCode: 401)
         }
-        try SessionStore.save(authSession)
+        // A refresh that finished after sign-out cannot re-open the app on the next launch.
+        try await MainActor.run {
+            guard SessionStore.load()?.refreshToken == refreshToken else { throw CancellationError() }
+            try SessionStore.save(authSession)
+            renewed = (from: refreshToken, to: authSession.refreshToken)
+        }
     }
 
     private static func get(
@@ -289,16 +324,23 @@ enum API {
         if http.statusCode == 401, authorized, retryAfterRefresh, let refreshToken = authSession?.refreshToken {
             do {
                 try await refreshSession(refreshToken)
-                return try await perform(original, authorized: true, retryAfterRefresh: false)
-            } catch {
-                SessionStore.clear()
+            } catch let error as APIError where error.rejectsRefresh {
+                await MainActor.run {
+                    if SessionStore.load()?.refreshToken == refreshToken { SessionStore.clear() }
+                }
                 throw error
+            }
+            return try await perform(original, authorized: true, retryAfterRefresh: false)
+        }
+        if http.statusCode == 401, authorized, let authSession {
+            await MainActor.run {
+                if SessionStore.load()?.accessToken == authSession.accessToken { SessionStore.clear() }
             }
         }
 
         guard (200..<300).contains(http.statusCode) else {
             let message = (try? JSONDecoder().decode(APIMessage.self, from: data).error)
-            throw APIError(message: message ?? "Server error (\(http.statusCode)).")
+            throw APIError(message: message ?? "Server error (\(http.statusCode)).", statusCode: http.statusCode)
         }
         return data
     }

@@ -6,40 +6,70 @@ struct AccountView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        if !model.hasStoredSession && model.profile == nil {
+            GeometryReader { viewport in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        AuthView()
+                        Spacer(minLength: 12)
+                        policies.foregroundStyle(Palette.fog)
+                    }
+                    .padding(.vertical, 16)
+                    .frame(maxWidth: 380, minHeight: viewport.size.height)
+                    .padding(.horizontal, 24)
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        } else {
+            account
+        }
+    }
+
+    private var account: some View {
         ScrollView {
             Group {
-                if model.loadingAccount {
-                    ProgressView().tint(Palette.bone).padding(.top, 80)
+                if model.loadingAccount && model.hasStoredSession {
+                    VStack(spacing: 12) {
+                        ProgressView("Checking your account…").tint(Palette.bone)
+                        if !model.isAuthenticated {
+                            Button("Sign out") { model.signOut() }.frame(minHeight: 44)
+                        }
+                    }
+                    .padding(.top, 80)
                 } else if let profile = model.profile {
                     AccountEditor(profile: profile)
-                } else if SessionStore.load() != nil {
+                } else if model.hasStoredSession {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Couldn’t load your account")
+                        Text("Couldn’t Load Your Account")
                             .font(.display(24, .bold)).foregroundStyle(Palette.bone)
                         Text(model.loadError ?? "Check your connection and try again.")
-                            .font(.geist(.subheadline)).foregroundStyle(Palette.fog)
+                            .font(.geist(.callout)).foregroundStyle(Palette.fog)
                         Button { Task { await model.loadAccount() } } label: {
                             Text("Try again").primaryButton()
                         }
-                        AccountDeletion()
+                        Button("Sign out and return to sign in") { model.signOut() }
+                            .frame(minHeight: 44)
                     }
                     .padding(16).glass(radius: 20)
-                } else {
-                    AuthView()
                 }
             }
-            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, model.isAuthenticated ? 16 : 24)
             .padding(.top, 8)
 
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 24) { policyLinks }
-                VStack(alignment: .leading) { policyLinks }
-            }
-            .foregroundStyle(Palette.bone)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            .padding(.bottom, 130)
+            policies
+                .foregroundStyle(Palette.bone)
+                .frame(maxWidth: .infinity, alignment: model.isAuthenticated ? .leading : .center)
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, model.isAuthenticated ? 130 : 20)
+        }
+    }
+
+    private var policies: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 24) { policyLinks }
+            VStack(alignment: .leading) { policyLinks }
         }
     }
 
@@ -52,7 +82,7 @@ struct AccountView: View {
 
 private struct AuthView: View {
     @Environment(AppModel.self) private var model
-    @State private var signingUp = true
+    @State private var signingUp = false
     @State private var email = ""
     @State private var password = ""
     @State private var handle = ""
@@ -60,6 +90,12 @@ private struct AuthView: View {
     @State private var company = ""
     @State private var error: String?
     @State private var appleNonce = ""
+    @FocusState private var focusedField: Field?
+    private enum Field { case email, password, handle, name, company }
+    private struct AppleButtonID: Hashable {
+        let signingUp: Bool
+        let scheme: ColorScheme
+    }
     @Environment(\.colorScheme) private var colorScheme
 
     private let signUpAgreement = try? AttributedString(
@@ -74,13 +110,27 @@ private struct AuthView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(signingUp ? "Create your account" : "Welcome back")
-                    .font(.display(28, .bold)).foregroundStyle(Palette.bone)
-                Text("One account keeps your profile, streak, and burns in sync with the web.")
-                    .font(.geist(.subheadline)).foregroundStyle(Palette.fog)
+        VStack(alignment: .leading, spacing: 22) {
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    wordmark
+                    Spacer(minLength: 12)
+                    switchMode
+                }
+                VStack(alignment: .leading, spacing: 12) {
+                    wordmark
+                    switchMode
+                }
             }
+
+            Text(signingUp ? "Create Account" : "Sign In")
+                .font(.geist(.largeTitle, .bold))
+                .tracking(-1.3)
+                .foregroundStyle(Palette.bone)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, 8)
+
+            if let notice = model.authNotice { message(notice) }
 
             VStack(spacing: 10) {
                 SignInWithAppleButton(signingUp ? .signUp : .signIn) { request in
@@ -91,46 +141,45 @@ private struct AuthView: View {
                     Task { await finishApple(result) }
                 }
                 .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-                .frame(height: 48)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-
-                Button { Task { await continueWithGitHub() } } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "chevron.left.forwardslash.chevron.right")
-                        Text("Continue with GitHub")
-                    }
-                    .font(.geist(16, .semibold))
-                    .foregroundStyle(Palette.bone)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(Palette.ink.opacity(0.7), in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.line))
-                }
+                // The native button can retain its initial title and appearance across mode changes.
+                .id(AppleButtonID(signingUp: signingUp, scheme: colorScheme))
+                .frame(height: 54)
+                .clipShape(Capsule())
                 .disabled(model.authBusy)
 
-                Text("or use email")
-                    .font(.geist(.caption)).foregroundStyle(Palette.dim)
-                    .padding(.top, 4)
+                Button { Task { await continueWithGitHub() } } label: {
+                    Text("Continue with GitHub")
+                        .font(.geist(.body, .semibold))
+                        .foregroundStyle(Palette.bone)
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .controlGlass(in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .disabled(model.authBusy)
             }
 
-            VStack(spacing: 12) {
-                field("Email") {
-                    TextField("you@example.com", text: $email)
+            VStack(spacing: 14) {
+                field("Email", .email) {
+                    TextField("Email", text: $email, prompt: Text(verbatim: "name@example.com").foregroundColor(Palette.fog))
+                        .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .keyboardType(.emailAddress)
                         .textContentType(.emailAddress)
                 }
-                field("Password") {
-                    SecureField("At least 6 characters", text: $password)
+                field("Password", .password) {
+                    SecureField("Password", text: $password, prompt: Text("At least 6 characters").foregroundColor(Palette.fog))
                         .textContentType(signingUp ? .newPassword : .password)
+                        .accessibilityHint("At least 6 characters")
                 }
 
                 if signingUp {
-                    field("Handle") {
+                    field("Handle", .handle) {
                         HStack(spacing: 2) {
-                            Text("@").foregroundStyle(Palette.fog)
-                            TextField("your_handle", text: $handle)
+                            if focusedField == .handle || !handle.isEmpty { Text("@").foregroundStyle(Palette.fog) }
+                            TextField("Handle", text: $handle, prompt: Text("3–24 characters").foregroundColor(Palette.fog))
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
+                                .accessibilityHint("3 to 24 characters")
                                 .onChange(of: handle) { _, value in
                                     handle = value.lowercased()
                                         .filter { $0.isLetter || $0.isNumber || $0 == "_" }
@@ -138,61 +187,100 @@ private struct AuthView: View {
                                 }
                         }
                     }
-                    field("Display name") {
-                        TextField("Your name", text: $displayName).textContentType(.name)
-                    }
-                    field("Company") {
-                        TextField("Optional", text: $company).textContentType(.organizationName)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .top, spacing: 12) { optionalFields }
+                        VStack(spacing: 14) { optionalFields }
                     }
                 }
+            }
 
-                if let notice = model.authNotice {
-                    message(notice)
-                }
-                if let error { message(error) }
+            if let error { message(error) }
 
-                if signingUp, let signUpAgreement {
-                    Text(signUpAgreement).foregroundStyle(Palette.fog).tint(Palette.bone)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+            if signingUp, let signUpAgreement {
+                Text(signUpAgreement).font(.geist(.callout)).foregroundStyle(Palette.fog).tint(Palette.bone)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
 
-                Button { Task { await submit() } } label: {
+            VStack(spacing: 8) {
+                Button {
+                    focusedField = nil
+                    Task { await submit() }
+                } label: {
                     HStack(spacing: 8) {
-                        if model.authBusy { ProgressView().tint(Palette.ink) }
+                        if model.authBusy { ProgressView().tint(Palette.fog) }
                         Text(signingUp ? "Create account" : "Sign in")
                     }
-                    .primaryButton(enabled: canSubmit)
+                    .font(.geist(.body, .semibold))
+                    .foregroundStyle(canSubmit ? Palette.ink : Palette.fog)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, minHeight: 54)
+                    .controlGlass(in: Capsule(), tint: canSubmit ? Palette.bone : Palette.ash, interactive: canSubmit)
                 }
                 .disabled(!canSubmit)
-            }
-            .padding(16)
-            .glass(radius: 20)
 
-            Button {
-                signingUp.toggle()
-                error = nil
-                model.authNotice = nil
-            } label: {
-                Text(signingUp ? "Already have an account? Sign in" : "New to aitokenmaxxing? Create an account")
-                    .font(.geist(14, .semibold))
-                    .foregroundStyle(Palette.bone)
-                    .underline()
+                Link("Reset password on web", destination: AppConfig.baseURL.appending(path: "login"))
+                    .font(.geist(.callout))
+                    .foregroundStyle(Palette.fog)
+                    .frame(minHeight: 44)
             }
-
-            Link("Forgot your password? Reset it on the web", destination: AppConfig.baseURL.appending(path: "login"))
-                .font(.geist(13)).foregroundStyle(Palette.fog).underline()
         }
     }
 
-    private func field<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(label.uppercased()).font(.geist(.caption)).tracking(1).foregroundStyle(Palette.dim)
-            content()
-                .font(.geist(15))
+    private var wordmark: some View {
+        TokenLogo(size: 21)
+            .fixedSize()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("aitokenmaxxing")
+    }
+
+    private var switchMode: some View {
+        Button {
+            focusedField = nil
+            signingUp.toggle()
+            error = nil
+            model.authNotice = nil
+        } label: {
+            Text(signingUp ? "Sign in" : "Sign up")
+                .font(.geist(.callout, .semibold))
                 .foregroundStyle(Palette.bone)
-                .padding(.horizontal, 13).padding(.vertical, 12)
-                .background(Palette.ink.opacity(0.7), in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.line))
+                .padding(.horizontal, 18)
+                .frame(minHeight: 44)
+                .controlGlass(in: Capsule())
+                .contentShape(Capsule())
+        }
+        .disabled(model.authBusy)
+    }
+
+    @ViewBuilder private var optionalFields: some View {
+        field("Display name", .name) {
+            TextField("Display name", text: $displayName, prompt: Text("Optional").foregroundColor(Palette.fog))
+                .textContentType(.name)
+        }
+        field("Company", .company) {
+            TextField("Company", text: $company, prompt: Text("Optional").foregroundColor(Palette.fog))
+                .textContentType(.organizationName)
+        }
+    }
+
+    private func field<Content: View>(_ label: String, _ field: Field, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label)
+                .font(.geist(.callout, .medium))
+                .foregroundStyle(Palette.bone)
+                .accessibilityHidden(true) // The input has its own persistent label.
+            content()
+                .focused($focusedField, equals: field)
+                .font(.geist(.body))
+                .foregroundStyle(Palette.bone)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .frame(minHeight: 52)
+                .background(Palette.panel2, in: RoundedRectangle(cornerRadius: 16))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 16)
+                        .strokeBorder(focusedField == field ? Palette.bone : .clear, lineWidth: 1.5)
+                        .allowsHitTesting(false)
+                }
         }
     }
 
@@ -249,6 +337,10 @@ private struct AuthView: View {
                     displayName: displayName.trimmingCharacters(in: .whitespaces),
                     company: company.trimmingCharacters(in: .whitespaces)
                 )
+                if model.authNotice != nil && !model.isAuthenticated {
+                    signingUp = false
+                    password = ""
+                }
             } else {
                 try await model.signIn(
                     email: email.trimmingCharacters(in: .whitespaces),
