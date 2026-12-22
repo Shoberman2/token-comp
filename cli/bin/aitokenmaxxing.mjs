@@ -11,17 +11,21 @@ import path from "node:path";
 import readline from "node:readline";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { dailyJob } from "../lib/schedule.mjs";
 import { SOURCES } from "../lib/sources/index.mjs";
 
-const VERSION = "0.2.2";
+const VERSION = "0.3.0";
 const CLIENT = `aitokenmaxxing/${VERSION}`;
 const SITE = (process.env.AITOKENMAXXING_URL || "https://www.aitokenmaxxing.co").replace(/\/+$/, "");
 const PRICES_URL = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json";
 const HOME = os.homedir();
 const CONFIG_DIR = path.join(process.env.XDG_CONFIG_HOME || path.join(HOME, ".config"), "aitokenmaxxing");
 const CONFIG_FILE = path.join(CONFIG_DIR, "config.json");
+const job = dailyJob(CONFIG_DIR, SITE);
+const RECEIPT_FILE = path.join(CONFIG_DIR, "last-run.json");
 const DEVICE_FILE = path.join(CONFIG_DIR, "device.json");
 // A connection started with `login --start` and not finished yet.
+const LOCK_FILE = CONFIG_FILE + ".lock";
 const LOGIN_FILE = path.join(CONFIG_DIR, "login.json");
 const LOGIN_TTL_MS = 60 * 60_000;
 const CACHE_DIR = path.join(process.env.XDG_CACHE_HOME || path.join(HOME, ".cache"), "aitokenmaxxing");
@@ -376,7 +380,7 @@ async function collect({ localOnly = false } = {}) {
   }
   const prices = await pricesPromise;
   const stats = aggregate(events, makePricer(prices));
-  return { stats, limits, prices: Boolean(prices), read, ms: Date.now() - started };
+  return { stats, events, limits, prices: Boolean(prices), read, ms: Date.now() - started };
 }
 
 function windowName(minutes) {
@@ -454,8 +458,8 @@ function printReport({ stats: s, limits, prices, read }) {
   }
 
   out();
-  out(dim(`  Costs are at standard API prices${prices ? "" : " (price list unavailable offline)"}. Nothing left this computer.`));
-  out(`  Post your real daily totals: ${fire("npx aitokenmaxxing sync")}`);
+  out(dim(`  Costs are at standard API prices${prices ? "" : " (price list unavailable offline)"}. Your usage stayed on this computer.`));
+  out(`  Post your real daily totals: ${fire("npx aitokenmaxxing@latest sync")}`);
   out();
 }
 
@@ -508,18 +512,160 @@ function readConfig() {
 
 function writeConfig(c) {
   fs.mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
-  fs.writeFileSync(CONFIG_FILE, JSON.stringify(c, null, 2), { mode: 0o600 });
-  fs.chmodSync(CONFIG_FILE, 0o600);
+  const temp = CONFIG_FILE + "." + crypto.randomUUID();
+  try {
+    fs.writeFileSync(temp, JSON.stringify(c, null, 2), { mode: 0o600, flag: "wx" });
+    fs.renameSync(temp, CONFIG_FILE);
+  } finally {
+    fs.rmSync(temp, { force: true });
+  }
+}
+
+// Commands can overlap: a sync still uploading, a job installing, a logout waiting for the server.
+// Each change to the saved settings re-reads them, checks them and writes them as one step, so
+// nothing is ever written back over a newer choice. The lock is held only for that step, never
+// while waiting for the network or launchctl.
+function changeConfig(change) {
+  fs.mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
+  const owner = `${process.pid}-${crypto.randomUUID()}`;
+  const ready = `${LOCK_FILE}.${owner}.new`;
+  const deadline = Date.now() + 5000;
+  try {
+    fs.writeFileSync(ready, owner, { flag: "wx", mode: 0o600 });
+    while (!takeLock(ready)) {
+      if (Date.now() > deadline)
+        throw new Error(`Another aitokenmaxxing command is changing these settings. Try again. If this keeps happening, delete ${LOCK_FILE}`);
+      clearEndedLock();
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+    }
+  } finally {
+    fs.rmSync(ready, { force: true });
+  }
+  try {
+    return change(readConfig());
+  } finally {
+    fs.rmSync(LOCK_FILE, { force: true });
+  }
+}
+
+// Linking a finished file means the lock always names its owner, even if this command is killed.
+function takeLock(ready) {
+  try {
+    fs.linkSync(ready, LOCK_FILE);
+    return true;
+  } catch (error) {
+    if (error.code === "EEXIST") return false;
+  }
+  // Some disks have no hard links.
+  try {
+    fs.copyFileSync(ready, LOCK_FILE, fs.constants.COPYFILE_EXCL);
+    return true;
+  } catch (error) {
+    // Windows reports EPERM while another command's lock is being deleted.
+    if (error.code === "EEXIST" || (error.code === "EPERM" && process.platform === "win32")) return false;
+    throw error;
+  }
+}
+
+// A command killed inside that step leaves its lock behind. Only the one process that claims an
+// ended owner's lock may delete it, so a lock taken since is never deleted by mistake.
+function clearEndedLock() {
+  const read = () => { try { return fs.readFileSync(LOCK_FILE, "utf8"); } catch { return ""; } };
+  const owner = read();
+  const pid = Number(owner.match(/^(\d+)-[\w-]+$/)?.[1]);
+  if (!pid) return;
+  try {
+    process.kill(pid, 0);
+    return;
+  } catch (error) {
+    if (error.code !== "ESRCH") return;
+  }
+  const claim = `${LOCK_FILE}.${owner}`;
+  try { fs.writeFileSync(claim, "", { flag: "wx", mode: 0o600 }); } catch { return; }
+  try {
+    if (read() === owner) fs.rmSync(LOCK_FILE, { force: true });
+  } finally {
+    fs.rmSync(claim, { force: true });
+  }
+}
+
+function sameChoice(a, b) {
+  return a?.token === b.token && a.choiceId === b.choiceId && a.posting === b.posting && a.scheduleId === b.scheduleId;
 }
 
 function postingRule(config) {
   return config?.posting === "daily" ? "daily" : "ask";
 }
 
+function lastRun(config) {
+  // Scheduled bookkeeping must never overwrite a newer opt-out or login.
+  try {
+    const result = JSON.parse(fs.readFileSync(RECEIPT_FILE, "utf8"));
+    if (config.scheduleId && config.scheduleId === result.scheduleId) return result.run;
+  } catch {}
+  return null;
+}
+
+function postingStatus(config) {
+  const rule = postingRule(config);
+  const status = { postingRule: rule };
+  if (config.schedule || rule === "daily") {
+    status.schedule = config.schedule && job.active(config.scheduleNode) ? config.schedule : "inactive";
+    status.lastRun = lastRun(config);
+    if (config.schedule && status.schedule === "inactive") status.repair = config.schedule;
+  }
+  return status;
+}
+
+// `config` is what the person chose against. Turning posting on fails if that has changed since;
+// turning it off always goes through for the same connection.
 function setPostingRule(config, rule) {
-  if (rule !== "ask" && rule !== "daily") throw new Error("The posting rule must be ask or daily.");
-  writeConfig({ ...config, posting: rule });
-  return { postingRule: rule };
+  if (!["ask", "daily", "remind"].includes(rule)) throw new Error("The posting rule must be ask, remind or daily.");
+  if (rule === "remind" && !job.supported) throw new Error("Daily reminders are available on macOS.");
+  const changed = "Connection or posting choice changed.";
+  // A new id per choice lets a setup or upload already under way notice it, even ask over ask.
+  const choiceId = crypto.randomUUID();
+  // Revoke consent first. A stale job cannot upload even if launchctl fails to unload it.
+  const { asking, scheduled } = changeConfig((latest) => {
+    if (rule === "ask" ? latest?.token !== config.token : !sameChoice(latest, config)) throw new Error(changed);
+    const { schedule, since, scheduleId, scheduleNode, ...base } = latest;
+    const asking = { ...base, posting: "ask", choiceId };
+    writeConfig(asking);
+    return { asking, scheduled: Boolean(schedule) };
+  });
+  // launchctl takes a moment, so report what is saved by then. A newer schedule keeps its job.
+  const saved = () => readConfig() ?? asking;
+  if (rule === "ask") {
+    if ((scheduled || job.active()) && !saved().schedule) job.stop();
+    return postingStatus(saved());
+  }
+  try {
+    const schedule = job.supported
+      ? { scheduleNode: job.install(), scheduleId: crypto.randomUUID(), schedule: rule, since: localDay(Date.now()) }
+      : {};
+    changeConfig((latest) => {
+      if (latest?.choiceId !== choiceId) throw new Error(changed);
+      writeConfig({ ...latest, ...schedule, posting: rule === "daily" ? "daily" : "ask" });
+    });
+    return postingStatus(saved());
+  } catch (error) {
+    if (!readConfig()?.schedule) clearJob({ schedule: rule });
+    throw error;
+  }
+}
+
+function clearJob(config) {
+  if (!config?.schedule) return;
+  try { job.stop(); } catch (error) { err(error.message); }
+}
+
+// Forgets this connection here, unless a newer login has replaced it.
+function forget(config) {
+  clearJob(changeConfig((latest) => {
+    if (latest?.token !== config.token) return null;
+    fs.rmSync(CONFIG_FILE, { force: true });
+    return latest;
+  }));
 }
 
 function openBrowser(url) {
@@ -547,9 +693,10 @@ async function api(method, pathname, token, body) {
 function askLine(question) {
   return new Promise((resolve) => {
     const rl = readline.createInterface({ input: process.stdin, output: process.stderr });
+    rl.once("close", () => resolve(""));
     rl.question(question, (answer) => {
-      rl.close();
       resolve(answer.trim());
+      rl.close();
     });
   });
 }
@@ -583,7 +730,10 @@ async function exchange(oneTimeCode, verifier, retry = "Run `npx aitokenmaxxing 
   const data = await res.json().catch(() => ({}));
   if (!res.ok || typeof data.token !== "string") throw new Error(data.error || `Could not connect (HTTP ${res.status}).`);
   const config = { site: SITE, token: data.token, handle: data.handle || null, connectedAt: new Date().toISOString() };
-  writeConfig(config);
+  clearJob(changeConfig((previous) => {
+    writeConfig(config);
+    return previous;
+  }));
   return config;
 }
 
@@ -672,20 +822,33 @@ async function logout({ force = false } = {}) {
   }
   const res = await api("DELETE", "/api/sync", config.token).catch((e) => ({ ok: false, status: 0, data: { error: e.message } }));
   if (!res.ok && !force) {
+    // Asking to leave ends scheduled posting even when the server can't be reached.
+    // Read the settings again: a login or posting choice may have been saved during the request.
+    const automatic = () => {
+      const latest = readConfig();
+      return latest?.token === config.token && Boolean(latest.schedule || postingRule(latest) === "daily");
+    };
+    const wasAutomatic = automatic();
+    // Save the choice even over ask, so an upload already under way can't turn daily posting on.
+    if (readConfig()?.token === config.token) try { setPostingRule(config, "ask"); } catch (error) { err(error.message); }
+    // A job that failed to unload can't upload: only the saved consent counts.
+    const posting = automatic()
+      ? "Automatic posting is still on. To stop it, run `npx aitokenmaxxing@latest posting ask`. "
+      : wasAutomatic ? "Automatic posting and reminders are off. " : "";
     throw new Error(
       `Could not reach aitokenmaxxing to disconnect (${res.data?.error || `HTTP ${res.status}`}). This computer is still connected. ` +
-        "Try again, or run `npx aitokenmaxxing logout --force` to forget it here only."
+        posting + "Try again, or run `npx aitokenmaxxing logout --force` to forget it here only."
     );
   }
-  fs.rmSync(CONFIG_FILE, { force: true });
+  forget(config);
   out(res.ok ? `Disconnected this computer from @${config.handle}.` : "Forgot the connection on this computer. It still works until revoked.");
 }
 
-function syncPayload(stats, days) {
-  const now = Date.now();
+function syncPayload(stats, days, now = Date.now(), since = "") {
   const payload = [];
   for (let i = days - 1; i >= 0; i--) {
     const day = daysBack(now, i);
+    if (day < since) continue;
     const d = stats.byDay.get(day);
     if (!d || !d.totals.tokens) continue;
     const read = d.totals.input + d.totals.cacheRead + d.totals.cacheWrite;
@@ -712,14 +875,28 @@ function noUsage(days) {
   return `No AI coding tool usage in the last ${days} days, so nothing to sync.`;
 }
 
+// Previews waiting for an answer in this MCP server, by id. Retain only the daily
+// aggregates that could be posted, never raw events or project information.
+const pendingPreviews = new Map();
+
 async function previewSync(config, days) {
   const { stats } = await collect({ localOnly: true });
-  const payload = syncPayload(stats, days);
+  const now = Date.now();
+  const payload = syncPayload(stats, days, now);
+  const result = preview(config, days, payload);
+  if (!payload.length) return result;
+  const previewId = crypto.randomBytes(6).toString("hex");
+  pendingPreviews.set(previewId, { config, days, now, payload });
+  if (pendingPreviews.size > 20) pendingPreviews.delete(pendingPreviews.keys().next().value);
+  return { ...result, previewId };
+}
+
+function preview(config, days, payload) {
   if (!payload.length) {
     return { handle: config?.handle ?? null, profileUrl: null, days: 0, tokens: 0, postingRule: "ask", message: noUsage(days) };
   }
   const tokens = syncTokens(payload);
-  const question = `Post ${payload.length} day${payload.length === 1 ? "" : "s"} of your AI coding usage (${compact(tokens)} tokens) to your aitokenmaxxing profile and your friends' feeds?`;
+  const question = `Post ${payload.length} day${payload.length === 1 ? "" : "s"} of your AI coding usage (${compact(tokens)} tokens) to your public aitokenmaxxing profile and your friends' feeds?`;
   return {
     needsChoice: true,
     postingRule: "ask",
@@ -727,53 +904,141 @@ async function previewSync(config, days) {
     question,
     choices: [
       { label: "Post this time", post: "once" },
-      { label: "Post every day without asking", post: "daily" },
+      { label: "Post every day without asking", post: "daily", description: job.supported ? "Schedule a 9 PM local job on this Mac." : "Needs a daily agent or script." },
       { label: "Not now", description: "Skip the upload and wait until tomorrow to ask again." },
     ],
   };
 }
 
-/** Posts the last `days` days for a connected computer and says what was posted. */
-async function pushSync(config, days, post) {
-  const rule = post === "daily" ? setPostingRule(config, "daily").postingRule : postingRule(config);
-  const { stats } = await collect();
-  const payload = syncPayload(stats, days);
-  if (!payload.length) return { handle: config.handle, profileUrl: null, days: 0, tokens: 0, postingRule: rule };
-
-  const res = await api("POST", "/api/sync", config.token, { client: CLIENT, device: deviceId(), days: payload });
-  if (res.status === 401) {
-    fs.rmSync(CONFIG_FILE, { force: true });
-    throw new Error("This computer was disconnected. Run `npx aitokenmaxxing login`, then sync again.");
+// An interactive approval covers the previewed events only, even across midnight.
+// Reprice that snapshot once approved instead of rescanning a moving log.
+async function pushSync(config, days, post, snapshot, scheduled = false) {
+  const stats = snapshot?.events ? aggregate(snapshot.events, makePricer(await loadPrices(false))) : (await collect()).stats;
+  let payload = syncPayload(stats, days, snapshot?.now, scheduled ? config.since : "");
+  if (snapshot?.payload) {
+    // Keep the approved values even when a new session or calendar day has
+    // arrived. Only enrich identical rows with newly fetched price estimates.
+    const usage = (day) => JSON.stringify(day, (key, value) => key === "cost" ? undefined : value);
+    payload = snapshot.payload.map((day) => payload.find((row) => usage(row) === usage(day)) ?? day);
   }
-  if (!res.ok) throw new Error(res.data.error || `Sync failed (HTTP ${res.status}).`);
+  const current = readConfig();
+  if (!sameChoice(current, config) || (scheduled && current.schedule !== config.schedule) ||
+      (!post && postingRule(current) !== "daily")) {
+    throw new Error("Connection or posting choice changed. Run sync again.");
+  }
+  let result = { handle: config.handle, profileUrl: null, days: 0, tokens: 0 };
+  if (payload.length) {
+    const res = await api("POST", "/api/sync", config.token, { client: CLIENT, device: deviceId(), days: payload });
+    if (res.status === 401) {
+      forget(config);
+      throw new Error("This computer was disconnected. Run `npx aitokenmaxxing login`, then sync again.");
+    }
+    if (!res.ok) throw new Error(res.data.error || `Sync failed (HTTP ${res.status}).`);
+    result = {
+      handle: res.data.handle, profileUrl: res.data.profileUrl || null,
+      days: res.data.burns?.length ?? payload.length, tokens: syncTokens(payload),
+    };
+  }
+  if (post === "daily") {
+    try {
+      return { ...result, ...setPostingRule(config, "daily") };
+    } catch (error) {
+      throw new Error((result.days ? "This sync was posted. " : "") + "Daily setup failed. " + error.message);
+    }
+  }
+  return { ...result, postingRule: postingRule(current) };
+}
 
-  return {
-    handle: res.data.handle,
-    profileUrl: res.data.profileUrl || null,
-    days: res.data.burns?.length ?? payload.length,
-    tokens: syncTokens(payload),
-    postingRule: rule,
+// A wake-up after midnight belongs to the missed evening. Keep the next
+// evening eligible even when launchd delivered the previous run this morning.
+export function scheduledSlot(now) {
+  return daysBack(now, new Date(now).getHours() < 21 ? 1 : 0);
+}
+
+// Include late activity on the last completed day. launchd coalesces missed
+// evenings, so a single wake may need to cover several local calendar days.
+export function scheduledDays(now, since, through) {
+  const start = through && through > since ? through : since;
+  for (let days = 1; days < 31; days++) {
+    if (daysBack(now, days - 1) <= start) return days;
+  }
+  return 31;
+}
+
+async function scheduledSync() {
+  const config = readConfig();
+  if (!config?.since || !config.scheduleId || !["remind", "daily"].includes(config.schedule) ||
+      (config.schedule === "daily" && postingRule(config) !== "daily")) return;
+  const now = Date.now();
+  const slot = scheduledSlot(now);
+  const previous = lastRun(config);
+  if (previous?.slot === slot && previous.outcome !== "failed") return;
+  const days = scheduledDays(now, config.since, previous?.through);
+  const record = (outcome) => {
+    const day = localDay(now);
+    const through = outcome === "failed" ? previous?.through : day;
+    const run = { day, slot, through, outcome };
+    fs.writeFileSync(RECEIPT_FILE, JSON.stringify({ scheduleId: config.scheduleId, run }), { mode: 0o600 });
   };
+  try {
+    const snapshot = { ...await collect({ localOnly: true }), now };
+    const payload = syncPayload(snapshot.stats, days, snapshot.now, config.since);
+    if (!payload.length) return record("empty");
+    const remind = config.schedule === "remind";
+    if (remind && !job.confirm(preview(config, days, payload).question +
+        `\n${payload[0].day} to ${payload.at(-1).day} · @${config.handle}\nIncludes tool and model totals, cost estimates, cache share, sessions and last activity.`))
+      return record("skipped");
+    await pushSync(config, days, remind ? "once" : undefined, snapshot, true);
+    record("posted");
+  } catch (error) {
+    record("failed");
+    throw error;
+  }
+}
+
+function scheduleMessage(result) {
+  if (!result.schedule) return "";
+  if (result.schedule === "inactive") return job.supported
+    ? ` No active Mac schedule. To restore it, run npx aitokenmaxxing@latest posting ${result.repair ?? "daily"}.`
+    : " No built-in schedule here. Use a daily agent or system scheduler.";
+  const last = result.lastRun;
+  return ` At 9 PM local time this Mac will ${result.schedule === "remind" ? "ask before posting" : "post automatically"}.` +
+    (last ? ` Last run on ${last.day} was ${last.outcome}.` : "");
 }
 
 async function sync({ days = 7, json = false, post } = {}) {
-  const approved = post || (process.stdout.isTTY && !json);
   let config = readConfig();
-  if (!config && approved) config = await login();
-
+  let snapshot;
+  let r;
   err(dim("Reading your AI tool logs…"));
-  const r = approved || postingRule(config) === "daily" ? await pushSync(config, days, post) : await previewSync(config, days);
-  if (json) return out(JSON.stringify(r, null, 2));
-  if (r.needsChoice) {
-    const window = days === 7 ? "" : ` --days ${days}`;
+  if (!post && postingRule(config) === "ask") {
+    const { stats, events } = await collect({ localOnly: true });
+    snapshot = { events, now: Date.now() };
+    r = preview(config, days, syncPayload(stats, days, snapshot.now));
+    if (json) return out(JSON.stringify(r, null, 2));
+    if (!r.needsChoice) return out(r.message);
     out(r.question);
     out(`Usage dates: ${r.preview.from} to ${r.preview.to}.`);
-    out(`  Post this time: npx aitokenmaxxing sync${window} --post once`);
-    out(`  Post every day: npx aitokenmaxxing sync${window} --post daily`);
-    return;
+    out("Includes tool and model totals, estimated costs, cache share, sessions and last activity.");
+    if (!process.stdout.isTTY || !process.stdin.isTTY) {
+      const window = days === 7 ? "" : ` --days ${days}`;
+      out(`  Post this time: npx aitokenmaxxing@latest sync${window} --post once`);
+      out(`  Post every day: npx aitokenmaxxing@latest sync${window} --post daily`);
+      return;
+    }
+    out("  1  Post this time");
+    out("  2  Post every day without asking" + (job.supported ? " (9 PM on this Mac)" : " (requires a daily agent or script)"));
+    out("  3  Not now");
+    const answer = (await askLine("Choose [3]: ")).toLowerCase();
+    if (["1", "once"].includes(answer)) post = "once";
+    else if (["2", "daily"].includes(answer)) post = "daily";
+    else return out("Nothing posted.");
   }
-  if (!r.days) return out(noUsage(days));
-  out(`Synced ${bold(`${r.days} day${r.days === 1 ? "" : "s"}`)} (${compact(r.tokens)} tokens) to ${bold(`@${r.handle}`)}.`);
+  if (!config) config = await login();
+  r = await pushSync(config, days, post, snapshot);
+  if (json) return out(JSON.stringify(r, null, 2));
+  if (!r.days) return out(noUsage(days) + scheduleMessage(r));
+  out(`Synced ${bold(`${r.days} day${r.days === 1 ? "" : "s"}`)} (${compact(r.tokens)} tokens) to ${bold(`@${r.handle}`)}.` + scheduleMessage(r));
   if (r.profileUrl) out(`  ${r.profileUrl}`);
 }
 
@@ -785,9 +1050,9 @@ const MCP_VERSIONS = ["2025-06-18", "2025-11-25", "2025-03-26", "2024-11-05"];
 
 const MCP_INSTRUCTIONS = `aitokenmaxxing counts the AI coding tokens used on this computer, from the logs that Claude Code, Codex, Gemini CLI and other coding tools keep, and can post daily totals to a public profile on aitokenmaxxing.co.
 - get_token_usage is local and private: call it whenever the user asks about their tokens, cost, models or limits. Costs are estimates at API prices, not a bill.
-- sync_token_usage makes daily totals public. Ask every time unless the saved posting rule is daily. When it returns needsChoice, ask its question and offer exactly three choices: post this time (call again with post set to once), post every day without asking (call again with post set to daily), or not now (skip the upload and wait until tomorrow to ask again). Keep the same days on the follow-up call. Never pick for the user. If there is no usage, skip the question.
+- sync_token_usage makes daily totals public. Ask every time unless the saved posting rule is daily. When it returns needsChoice, ask its question and offer exactly three choices: post this time (call again with post set to once), post every day without asking (call again with post set to daily), or not now (skip the upload and wait until tomorrow to ask again). Keep the same days on the follow-up call and pass the previewId from that preview. Never pick for the user. If there is no usage, skip the question.
 - If this computer isn't connected, ask the user before connecting. Call connect_start, give the user the link, then call connect_finish with their code.
-- Use set_posting_rule when the user asks to stop posting automatically (ask) or always post (daily).
+- Use set_posting_rule to stop the schedule (ask), schedule a daily confirmation (remind, Mac only), or always post (daily). Explain before they choose that daily and remind install a 9 PM local job on a Mac. Other systems need an agent or system scheduler.
 - Never send prompts, code, file names or project names anywhere.
 More: ${SITE}/skill.md`;
 
@@ -845,6 +1110,7 @@ export const MCP_TOOLS = [
       properties: {
         days: { type: "integer", minimum: 1, maximum: 31, description: "How many days to sync (default 7)." },
         post: { type: "string", enum: ["once", "daily"], description: "Omit for a preview under the ask rule. Set this only after the user chooses how to post." },
+        previewId: { type: "string", description: "The previewId of the preview the user approved. Needed with post, unless the saved rule is daily." },
       },
       additionalProperties: false,
     },
@@ -853,10 +1119,10 @@ export const MCP_TOOLS = [
   {
     name: "set_posting_rule",
     title: "Set posting rule",
-    description: "Set the posting rule on this connected computer. Use ask when the user wants to stop posting automatically, or daily when they want to always post.",
+    description: "Set the posting rule on this connected computer. Use ask when the user wants to stop posting automatically, daily for automatic posts, or remind for a daily Mac confirmation. Daily and remind schedule a local 9 PM job on macOS. Other platforms need a daily agent or script.",
     inputSchema: {
       type: "object",
-      properties: { rule: { type: "string", enum: ["ask", "daily"] } },
+      properties: { rule: { type: "string", enum: ["ask", "daily", "remind"] } },
       required: ["rule"],
       additionalProperties: false,
     },
@@ -895,12 +1161,24 @@ async function mcpTool(name, args) {
     if (post !== undefined && post !== "once" && post !== "daily") throw new Error("post must be once or daily.");
     const config = readConfig();
     if (!config) throw new Error("This computer isn't connected yet. Ask the user, then call connect_start.");
+    if (post && postingRule(config) !== "daily") {
+      // An approval covers one preview, under the connection and posting choice it was shown for.
+      const snapshot = pendingPreviews.get(args.previewId);
+      if (!snapshot)
+        throw new Error("Preview first: call sync_token_usage without post, ask the user, then pass the previewId of the preview they approved.");
+      if ((args.days ?? snapshot.days) !== snapshot.days || Date.now() - snapshot.now > 3600000 || !sameChoice(config, snapshot.config))
+        throw new Error("Preview expired or changed. Preview again and ask before posting.");
+      const result = await pushSync(snapshot.config, snapshot.days, post, snapshot);
+      pendingPreviews.delete(args.previewId);
+      return result;
+    }
     if (post || postingRule(config) === "daily") return pushSync(config, days, post);
     return previewSync(config, days);
   }
   if (name === "set_posting_rule") {
     const config = readConfig();
     if (!config) throw new Error("This computer isn't connected yet. Ask the user, then call connect_start.");
+    pendingPreviews.clear();
     return setPostingRule(config, args.rule);
   }
   throw new Error(`Unknown tool: ${name}`);
@@ -967,13 +1245,14 @@ function help() {
 
   ${bold("npx aitokenmaxxing")}             Show your usage and stats. Usage stays local. The CLI may download public prices.
       --json                        Print the stats as JSON
-  ${bold("npx aitokenmaxxing sync")}        Post your last 7 days of totals to aitokenmaxxing.co
+  ${bold("npx aitokenmaxxing@latest sync")}
+                                    Review your last 7 days before posting unless daily is on
       --days <1-31>                 How many days to sync (default 7)
       --post <once|daily>           Approve this sync or allow future syncs without asking
                                     Scripts need approval to post unless the rule is daily
       --json                        Print the preview or sync result as JSON
-  ${bold("npx aitokenmaxxing posting [ask|daily] [--json]")}
-                                    Show or set the posting rule
+  ${bold("npx aitokenmaxxing@latest posting [ask|remind|daily] [--json]")}
+                                    Show or set the posting rule (remind and daily schedule this Mac at 9 PM)
   ${bold("npx aitokenmaxxing login")}       Connect this computer to your account (opens a browser)
       --code                        Paste a code instead (for servers without a browser)
       --start, --finish <code>      Connect in two steps, for AI agents: print a link, then
@@ -1011,6 +1290,7 @@ async function main(argv) {
     else printReport(result);
     return;
   }
+  if (command === "scheduled-sync") return scheduledSync();
   if (command === "sync") {
     const days = Number(value("--days") ?? 7);
     if (!Number.isInteger(days) || days < 1 || days > 31) throw new Error("--days must be a whole number from 1 to 31.");
@@ -1020,8 +1300,8 @@ async function main(argv) {
     const config = readConfig();
     if (!config) throw new Error("This computer isn't connected yet. Run `npx aitokenmaxxing login` first.");
     const rule = args.slice(args.indexOf(command) + 1).find((a) => a !== "--json");
-    const result = rule === undefined ? { postingRule: postingRule(config) } : setPostingRule(config, rule);
-    return out(flag("--json") ? JSON.stringify(result, null, 2) : `Posting rule: ${result.postingRule}.`);
+    const result = rule === undefined ? postingStatus(config) : setPostingRule(config, rule);
+    return out(flag("--json") ? JSON.stringify(result, null, 2) : `Posting rule: ${result.postingRule}.${scheduleMessage(result)}`);
   }
   if (command === "login" && flag("--start")) {
     const r = startLogin();
@@ -1035,7 +1315,7 @@ async function main(argv) {
     if (!code || code.startsWith("-")) throw new Error("Add the code from the page: npx aitokenmaxxing login --finish <code>");
     const config = await finishLogin(code);
     if (flag("--json")) return out(JSON.stringify({ connected: true, handle: config.handle, profileUrl: `${SITE}/u/${config.handle}` }, null, 2));
-    out(`Connected as ${bold(`@${config.handle}`)}. Run ${bold("npx aitokenmaxxing sync")} to post your last 7 days.`);
+    out(`Connected as ${bold(`@${config.handle}`)}. Run ${bold("npx aitokenmaxxing@latest sync")} to post your last 7 days.`);
     return;
   }
   if (command === "login") return void (await login({ code: flag("--code") }));
