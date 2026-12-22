@@ -21,7 +21,7 @@ const sections = [
   {
     title: "Post It To Your Profile",
     command: "npx aitokenmaxxing@latest sync",
-    body: "Review your last 7 days. Choose to post once, post every day or skip. The first time you post, approve this computer in your browser. Each day updates in place.",
+    body: "Review your last 7 days, then post once, post every day or skip. If daily posts are on, it posts right away. The first time you post, approve this computer in your browser. Each day updates in place.",
   },
 ];
 

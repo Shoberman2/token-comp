@@ -4,7 +4,7 @@
 
 ```sh
 npx aitokenmaxxing                 # show usage locally without posting it
-npx aitokenmaxxing@latest sync     # review your last 7 days and choose whether to post
+npx aitokenmaxxing@latest sync     # post your last 7 days (asks first, unless daily posts are on)
 ```
 
 Free. Needs Node.js 18 or newer on macOS, Linux or Windows. [npm](https://www.npmjs.com/package/aitokenmaxxing) · [Website](https://www.aitokenmaxxing.co) · [For developers](https://www.aitokenmaxxing.co/developers)
