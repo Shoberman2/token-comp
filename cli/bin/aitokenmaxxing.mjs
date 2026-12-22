@@ -885,19 +885,9 @@ async function previewSync(config, days) {
   const result = preview(config, days, payload);
   if (!payload.length) return result;
   const previewId = crypto.randomBytes(6).toString("hex");
-  pendingPreviews.set(previewId, { token: config.token, days, now, payload });
+  pendingPreviews.set(previewId, { config, days, now, payload });
   if (pendingPreviews.size > 20) pendingPreviews.delete(pendingPreviews.keys().next().value);
   return { ...result, previewId };
-}
-
-// The preview an approval is about. Without an id it has to be the only one it could mean.
-function approvedPreview(config, days, id) {
-  const open = [...pendingPreviews].filter(([key, p]) =>
-    (id === undefined || key === id) && p.token === config.token && p.days === days && Date.now() - p.now <= 3600000);
-  if (!open.length) throw new Error("Preview expired or changed. Preview again and ask before posting.");
-  if (new Set(open.map(([, p]) => JSON.stringify(p.payload))).size > 1)
-    throw new Error("More than one preview is waiting. Pass the previewId of the one the user approved.");
-  return open.at(-1);
 }
 
 function preview(config, days, payload) {
@@ -931,8 +921,7 @@ async function pushSync(config, days, post, snapshot, scheduled = false) {
     payload = snapshot.payload.map((day) => payload.find((row) => usage(row) === usage(day)) ?? day);
   }
   const current = readConfig();
-  if (!current || current.token !== config.token ||
-      (scheduled && (current.schedule !== config.schedule || current.scheduleId !== config.scheduleId)) ||
+  if (!sameChoice(current, config) || (scheduled && current.schedule !== config.schedule) ||
       (!post && postingRule(current) !== "daily")) {
     throw new Error("Connection or posting choice changed. Run sync again.");
   }
@@ -1120,7 +1109,7 @@ export const MCP_TOOLS = [
       properties: {
         days: { type: "integer", minimum: 1, maximum: 31, description: "How many days to sync (default 7)." },
         post: { type: "string", enum: ["once", "daily"], description: "Omit for a preview under the ask rule. Set this only after the user chooses how to post." },
-        previewId: { type: "string", description: "The previewId from the preview the user approved. Pass it with post." },
+        previewId: { type: "string", description: "The previewId of the preview the user approved. Needed with post, unless the saved rule is daily." },
       },
       additionalProperties: false,
     },
@@ -1171,10 +1160,15 @@ async function mcpTool(name, args) {
     if (post !== undefined && post !== "once" && post !== "daily") throw new Error("post must be once or daily.");
     const config = readConfig();
     if (!config) throw new Error("This computer isn't connected yet. Ask the user, then call connect_start.");
-    if (post && (args.previewId !== undefined || pendingPreviews.size)) {
-      const [id, snapshot] = approvedPreview(config, days, args.previewId);
-      const result = await pushSync(config, days, post, snapshot);
-      pendingPreviews.delete(id);
+    if (post && postingRule(config) !== "daily") {
+      // An approval covers one preview, under the connection and posting choice it was shown for.
+      const snapshot = pendingPreviews.get(args.previewId);
+      if (!snapshot)
+        throw new Error("Preview first: call sync_token_usage without post, ask the user, then pass the previewId of the preview they approved.");
+      if ((args.days ?? snapshot.days) !== snapshot.days || Date.now() - snapshot.now > 3600000 || !sameChoice(config, snapshot.config))
+        throw new Error("Preview expired or changed. Preview again and ask before posting.");
+      const result = await pushSync(snapshot.config, snapshot.days, post, snapshot);
+      pendingPreviews.delete(args.previewId);
       return result;
     }
     if (post || postingRule(config) === "daily") return pushSync(config, days, post);

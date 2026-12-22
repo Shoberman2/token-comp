@@ -88,6 +88,12 @@ async function toolResult(name, args) {
   return JSON.parse(result.content[0].text);
 }
 
+// Approves the way an agent does: preview, ask, then name that preview.
+async function approve(post) {
+  const { previewId } = await toolResult("sync_token_usage");
+  return callTool("sync_token_usage", { post, previewId });
+}
+
 function stubFetch(t, fetch) {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = fetch;
@@ -215,7 +221,7 @@ test("mcp: once posts once and daily persists after successful upload", async (t
     return { ok: true, status: 200, json: async () => ({ handle: config.handle }) };
   });
 
-  const once = await toolResult("sync_token_usage", { post: "once" });
+  const once = JSON.parse((await approve("once")).result.content[0].text);
   assert.deepEqual(once, { handle: config.handle, profileUrl: null, days: 2, tokens: 300, postingRule: "ask" });
   assert.equal(uploads.length, 1);
   assert.deepEqual(uploads[0].days.map((day) => [day.day, day.tools]), [
@@ -223,7 +229,7 @@ test("mcp: once posts once and daily persists after successful upload", async (t
     [to, [{ name: "Claude Code", tokens: 150 }]],
   ]);
   assert.equal((await toolResult("sync_token_usage")).needsChoice, true);
-  assert.equal((await toolResult("sync_token_usage", { post: "daily" })).postingRule, "daily");
+  assert.equal(JSON.parse((await approve("daily")).result.content[0].text).postingRule, "daily");
   assert.equal((await toolResult("sync_token_usage")).postingRule, "daily");
   assert.equal(uploads.length, 3);
   assert.deepEqual(uploads[1], uploads[0]);
@@ -345,7 +351,9 @@ test("mcp: errors come back as results or JSON-RPC errors, never thrown", async 
 test("a failed upload or failed schedule installation never opts the user in", async (t) => {
   setupSync(t, config, { cachePrices: true });
   stubFetch(t, async () => ({ status: 500, ok: false, json: async () => ({ error: "oops" }) }));
-  assert.equal((await callTool("sync_token_usage", { post: "daily" })).result.isError, true);
+  const { result } = await approve("daily");
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /oops/);
   assert.deepEqual(JSON.parse(fs.readFileSync(configFile)), config);
   const failed = runCli(["posting", "daily"], { fail: true });
   assert.equal(failed.status, 1);
@@ -437,7 +445,7 @@ test("prefer the stable Homebrew alias only for the same Node, and report a vani
 
 test("MCP post once keeps the previewed days and counts when the log grows", async (t) => {
   const { from, to } = setupSync(t, config, {cachePrices: true});
-  const { preview } = await toolResult("sync_token_usage");
+  const { preview, previewId } = await toolResult("sync_token_usage");
   assert.equal(preview.tokens, 300);
   fs.appendFileSync(logFile, [new Date(), new Date(to + "T13:00:00")].map(d => JSON.stringify({
     type: "assistant", timestamp: d.toISOString(),
@@ -448,10 +456,10 @@ test("MCP post once keeps the previewed days and counts when the log grows", asy
     uploads.push(JSON.parse(options.body));
     return { status: 200, ok: true, json: async () => ({handle: config.handle}) };
   });
-  const mismatched = await callTool("sync_token_usage", {days: 1, post:"once"});
+  const mismatched = await callTool("sync_token_usage", {days: 1, post:"once", previewId});
   assert.equal(mismatched.result.isError, true);
   assert.equal(uploads.length, 0);
-  const result = await toolResult("sync_token_usage", {post:"once"});
+  const result = await toolResult("sync_token_usage", {post:"once", previewId});
   assert.equal(result.tokens, 300);
   assert.deepEqual(uploads[0].days.map(d=>d.day), [from, to]);
 });
@@ -462,7 +470,7 @@ test("turning posting off during the first daily upload keeps it off", async (t)
     await toolResult("set_posting_rule", { rule: "ask" });
     return { ok: true, status: 200, json: async () => ({ handle: "tester" }) };
   });
-  const { result } = await callTool("sync_token_usage", { post: "daily" });
+  const { result } = await approve("daily");
   assert.equal(result.isError, true);
   assert.match(result.content[0].text, /This sync was posted\. Daily setup failed/);
   const saved = JSON.parse(fs.readFileSync(configFile));
@@ -512,7 +520,7 @@ test("a failed logout during the first daily upload keeps daily posting off", as
     assert.equal(runCli(["logout"], { expectUpload: true }).status, 1);
     return { ok: true, status: 200, json: async () => ({ handle: "tester" }) };
   });
-  const { result } = await callTool("sync_token_usage", { post: "daily" });
+  const { result } = await approve("daily");
   assert.equal(result.isError, true);
   assert.match(result.content[0].text, /This sync was posted\. Daily setup failed/);
   const saved = JSON.parse(fs.readFileSync(configFile));
@@ -616,30 +624,57 @@ test("MCP approval posts the preview the person saw, never another one", async (
     return { ok: true, status: 200, json: async () => ({ handle: "tester" }) };
   });
   const first = await toolResult("sync_token_usage");
-  // Asked twice about the same usage: either answer covers it.
-  await toolResult("sync_token_usage");
-  assert.equal((await toolResult("sync_token_usage", { post: "once" })).tokens, 300);
-
   fs.appendFileSync(logFile, log.replaceAll('"input_tokens":100', '"input_tokens":7'));
   const second = await toolResult("sync_token_usage");
-  assert.notEqual(second.previewId, first.previewId);
   assert.notEqual(second.preview.tokens, 300);
   fs.writeFileSync(logFile, log);
 
-  const unclear = await callTool("sync_token_usage", { post: "once" });
-  assert.equal(unclear.result.isError, true);
-  assert.match(unclear.result.content[0].text, /previewId/);
-  assert.deepEqual(uploads, [300]);
-  await toolResult("sync_token_usage", { post: "once", previewId: first.previewId });
   await toolResult("sync_token_usage", { post: "once", previewId: second.previewId });
-  assert.deepEqual(uploads, [300, 300, second.preview.tokens]);
-
-  for (const previewId of [first.previewId, "unknown"]) {
-    const used = await callTool("sync_token_usage", { post: "once", previewId });
-    assert.equal(used.result.isError, true);
-    assert.match(used.result.content[0].text, /Preview again and ask/);
+  // An approval without its preview, with a used one or with a made-up one posts nothing.
+  for (const previewId of [undefined, second.previewId, "unknown"]) {
+    const { result } = await callTool("sync_token_usage", { post: "once", previewId });
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /previewId/);
   }
-  assert.equal(uploads.length, 3);
+  await toolResult("sync_token_usage", { post: "once", previewId: first.previewId });
+  assert.deepEqual(uploads, [second.preview.tokens, 300]);
+});
+
+test("retrying an MCP approval after posting was turned off posts nothing", async (t) => {
+  setupSync(t, { ...config, posting: "ask" }, { cachePrices: true });
+  let uploads = 0;
+  stubFetch(t, async () => { uploads++; return { ok: false, status: 503, json: async () => ({}) }; });
+  const { previewId } = await toolResult("sync_token_usage");
+  for (const post of ["daily", "once"]) assert.equal((await callTool("sync_token_usage", { post, previewId })).result.isError, true);
+  assert.equal(uploads, 2);
+  assert.equal(runCli(["posting", "ask"]).status, 0);
+  for (const post of ["daily", "once"]) {
+    const { result } = await callTool("sync_token_usage", { post, previewId });
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /Preview again and ask/);
+  }
+  assert.equal(uploads, 2);
+  const saved = JSON.parse(fs.readFileSync(configFile));
+  assert.equal(saved.posting, "ask");
+  assert.equal(saved.schedule, undefined);
+});
+
+test("a choice changed while the logs are read stops the upload", (t) => {
+  setupSync(t, { ...config, posting: "ask", choiceId: "earlier" });
+  // No cached prices, so the sync asks for them after it has read the settings.
+  const sync = spawnSync(process.execPath, ["--input-type=module", "-e", `
+    import fs from "node:fs";
+    globalThis.fetch = async (url, options) => {
+      if (options?.method === "POST") { console.error("UPLOADED"); return { ok: true, status: 200, json: async () => ({}) }; }
+      fs.writeFileSync(${JSON.stringify(configFile)}, ${JSON.stringify(JSON.stringify({ ...config, posting: "ask", choiceId: "newer" }))});
+      return { ok: false, status: 503, json: async () => ({}) };
+    };
+    process.argv = [process.argv[0], ${JSON.stringify(cliFile)}, "sync", "--post", "daily"];
+    await import(${JSON.stringify(pathToFileURL(cliFile).href)});
+  `], { encoding: "utf8", env: process.env, timeout: 10_000 });
+  assert.equal(sync.status, 1);
+  assert.match(sync.stderr, /posting choice changed/);
+  assert.doesNotMatch(sync.stderr, /UPLOADED/);
 });
 
 test("MCP approval can be retried when the upload fails", async (t) => {
