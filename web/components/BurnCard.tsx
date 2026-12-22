@@ -61,7 +61,8 @@ export function BurnCard({
       <Link
         href={`/b/${burn.id}`}
         aria-label={`Open ${burn.displayName}'s burn`}
-        className="relative block overflow-hidden bg-ink"
+        // The pocket's black, so the total shows while the wallet picture loads.
+        className={`relative block overflow-hidden ${wallet ? "bg-[#101014]" : "bg-ink"}`}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
