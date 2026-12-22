@@ -459,7 +459,7 @@ function printReport({ stats: s, limits, prices, read }) {
 
   out();
   out(dim(`  Costs are at standard API prices${prices ? "" : " (price list unavailable offline)"}. Your usage stayed on this computer.`));
-  out(`  Post your real daily totals: ${fire("npx aitokenmaxxing sync")}`);
+  out(`  Post your real daily totals: ${fire("npx aitokenmaxxing@latest sync")}`);
   out();
 }
 
@@ -633,20 +633,21 @@ function setPostingRule(config, rule) {
     writeConfig(asking);
     return { asking, scheduled: Boolean(schedule) };
   });
+  // launchctl takes a moment, so report what is saved by then. A newer schedule keeps its job.
+  const saved = () => readConfig() ?? asking;
   if (rule === "ask") {
-    if (scheduled || job.active()) job.stop();
-    return postingStatus(asking);
+    if ((scheduled || job.active()) && !saved().schedule) job.stop();
+    return postingStatus(saved());
   }
   try {
     const schedule = job.supported
       ? { scheduleNode: job.install(), scheduleId: crypto.randomUUID(), schedule: rule, since: localDay(Date.now()) }
       : {};
-    return postingStatus(changeConfig((latest) => {
+    changeConfig((latest) => {
       if (latest?.choiceId !== choiceId) throw new Error(changed);
-      const next = { ...latest, ...schedule, posting: rule === "daily" ? "daily" : "ask" };
-      writeConfig(next);
-      return next;
-    }));
+      writeConfig({ ...latest, ...schedule, posting: rule === "daily" ? "daily" : "ask" });
+    });
+    return postingStatus(saved());
   } catch (error) {
     if (!readConfig()?.schedule) clearJob({ schedule: rule });
     throw error;
@@ -832,7 +833,7 @@ async function logout({ force = false } = {}) {
     if (readConfig()?.token === config.token) try { setPostingRule(config, "ask"); } catch (error) { err(error.message); }
     // A job that failed to unload can't upload: only the saved consent counts.
     const posting = automatic()
-      ? "Automatic posting is still on. To stop it, run `npx aitokenmaxxing posting ask`. "
+      ? "Automatic posting is still on. To stop it, run `npx aitokenmaxxing@latest posting ask`. "
       : wasAutomatic ? "Automatic posting and reminders are off. " : "";
     throw new Error(
       `Could not reach aitokenmaxxing to disconnect (${res.data?.error || `HTTP ${res.status}`}). This computer is still connected. ` +
@@ -998,7 +999,7 @@ async function scheduledSync() {
 function scheduleMessage(result) {
   if (!result.schedule) return "";
   if (result.schedule === "inactive") return job.supported
-    ? ` No active Mac schedule. To restore it, run npx aitokenmaxxing posting ${result.repair ?? "daily"}.`
+    ? ` No active Mac schedule. To restore it, run npx aitokenmaxxing@latest posting ${result.repair ?? "daily"}.`
     : " No built-in schedule here. Use a daily agent or system scheduler.";
   const last = result.lastRun;
   return ` At 9 PM local time this Mac will ${result.schedule === "remind" ? "ask before posting" : "post automatically"}.` +
@@ -1021,8 +1022,8 @@ async function sync({ days = 7, json = false, post } = {}) {
     out("Includes tool and model totals, estimated costs, cache share, sessions and last activity.");
     if (!process.stdout.isTTY || !process.stdin.isTTY) {
       const window = days === 7 ? "" : ` --days ${days}`;
-      out(`  Post this time: npx aitokenmaxxing sync${window} --post once`);
-      out(`  Post every day: npx aitokenmaxxing sync${window} --post daily`);
+      out(`  Post this time: npx aitokenmaxxing@latest sync${window} --post once`);
+      out(`  Post every day: npx aitokenmaxxing@latest sync${window} --post daily`);
       return;
     }
     out("  1  Post this time");
@@ -1244,12 +1245,13 @@ function help() {
 
   ${bold("npx aitokenmaxxing")}             Show your usage and stats. Usage stays local. The CLI may download public prices.
       --json                        Print the stats as JSON
-  ${bold("npx aitokenmaxxing sync")}        Review your last 7 days before posting unless daily is on
+  ${bold("npx aitokenmaxxing@latest sync")}
+                                    Review your last 7 days before posting unless daily is on
       --days <1-31>                 How many days to sync (default 7)
       --post <once|daily>           Approve this sync or allow future syncs without asking
                                     Scripts need approval to post unless the rule is daily
       --json                        Print the preview or sync result as JSON
-  ${bold("npx aitokenmaxxing posting [ask|remind|daily] [--json]")}
+  ${bold("npx aitokenmaxxing@latest posting [ask|remind|daily] [--json]")}
                                     Show or set the posting rule (remind and daily schedule this Mac at 9 PM)
   ${bold("npx aitokenmaxxing login")}       Connect this computer to your account (opens a browser)
       --code                        Paste a code instead (for servers without a browser)
@@ -1313,7 +1315,7 @@ async function main(argv) {
     if (!code || code.startsWith("-")) throw new Error("Add the code from the page: npx aitokenmaxxing login --finish <code>");
     const config = await finishLogin(code);
     if (flag("--json")) return out(JSON.stringify({ connected: true, handle: config.handle, profileUrl: `${SITE}/u/${config.handle}` }, null, 2));
-    out(`Connected as ${bold(`@${config.handle}`)}. Run ${bold("npx aitokenmaxxing sync")} to post your last 7 days.`);
+    out(`Connected as ${bold(`@${config.handle}`)}. Run ${bold("npx aitokenmaxxing@latest sync")} to post your last 7 days.`);
     return;
   }
   if (command === "login") return void (await login({ code: flag("--code") }));

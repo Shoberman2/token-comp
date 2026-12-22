@@ -28,9 +28,9 @@ function fakeScheduler(fs, home, answer, fail) {
     if (command === "/usr/bin/osascript") return { status: 0, stdout: answer };
     if (command !== "/bin/launchctl") throw new Error("Unexpected subprocess");
     if (args[0] === "bootstrap" && !fail) fs.writeFileSync(file, "1");
-    // Another command saving its own choice while this one installs the job.
-    const meanwhile = home + "/during-install.json";
-    if (args[0] === "bootstrap" && fs.existsSync(meanwhile)) {
+    // Another command saving its own choice while this one starts or checks the job.
+    const meanwhile = home + "/during-" + args[0] + ".json";
+    if (fs.existsSync(meanwhile)) {
       const { to, body } = JSON.parse(fs.readFileSync(meanwhile, "utf8"));
       fs.rmSync(meanwhile);
       fs.writeFileSync(to, JSON.stringify(body));
@@ -439,7 +439,7 @@ test("prefer the stable Homebrew alias only for the same Node, and report a vani
   assert.ok(saved.scheduleNode);
   writeJson(configFile, { ...saved, scheduleNode: path.join(tmp, "missing-node") });
   assert.equal(JSON.parse(runCli(["posting", "--json"]).stdout).schedule, "inactive");
-  assert.match(runCli(["posting"]).stdout, /to restore it, run npx aitokenmaxxing posting daily/i);
+  assert.match(runCli(["posting"]).stdout, /to restore it, run npx aitokenmaxxing@latest posting daily/i);
   assert.equal(runCli(["posting", "ask"]).status, 0);
 });
 
@@ -534,7 +534,7 @@ test("a choice saved while the daily job installs wins", (t) => {
   for (const rule of ["daily", "remind"]) {
     setupSync(t);
     const body = { ...config, posting: "ask", choiceId: "newer" };
-    writeJson(path.join(tmp, "during-install.json"), { to: configFile, body });
+    writeJson(path.join(tmp, "during-bootstrap.json"), { to: configFile, body });
     const set = runCli(["posting", rule]);
     assert.equal(set.status, 1);
     assert.match(set.stderr, /posting choice changed/);
@@ -698,4 +698,18 @@ test("a failed logout says so when automatic posting could not be turned off", (
   assert.match(left.stderr, /Automatic posting is still on/);
   assert.doesNotMatch(left.stderr, /are off/);
   assert.equal(JSON.parse(fs.readFileSync(configFile)).posting, "daily");
+});
+
+test("turning posting off reports a newer choice instead of hiding it, and leaves its job alone", (t) => {
+  setupSync(t);
+  assert.equal(runCli(["posting", "daily"]).status, 0);
+  const body = { ...JSON.parse(fs.readFileSync(configFile)), choiceId: "newer", scheduleId: "newer" };
+  // The newer daily choice lands while this command waits for launchctl.
+  writeJson(path.join(tmp, "during-print.json"), { to: configFile, body });
+  const off = runCli(["posting", "ask"]);
+  assert.equal(off.status, 0, off.stderr);
+  assert.match(off.stdout, /Posting rule: daily/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(configFile)), body);
+  assert.equal(runCli(["posting", "ask"]).stdout.trim(), "Posting rule: ask.");
+  assert.equal(fs.existsSync(path.join(tmp, "fake-loaded")), false);
 });

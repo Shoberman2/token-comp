@@ -3,8 +3,8 @@
 See how many tokens you burn across your AI coding tools, with stats only your logs know. Post your real daily totals to [aitokenmaxxing](https://www.aitokenmaxxing.co) if you want to.
 
 ```sh
-npx aitokenmaxxing          # show usage locally without posting it
-npx aitokenmaxxing sync     # post your last 7 days (asks first, unless daily posts are on)
+npx aitokenmaxxing                 # show usage locally without posting it
+npx aitokenmaxxing@latest sync     # post your last 7 days (asks first, unless daily posts are on)
 ```
 
 ## For AI Agents
@@ -13,9 +13,9 @@ Coding agents can read [aitokenmaxxing.co/skill.md](https://www.aitokenmaxxing.c
 
 - `npx aitokenmaxxing --json` prints your usage as JSON. Usage stays local. The CLI may download public prices from GitHub.
 - `npx aitokenmaxxing login --start` prints a link and exits. You approve it in your browser, and the page shows a code. The agent finishes with `npx aitokenmaxxing login --finish <code>`, so nothing waits in between.
-- Under the ask rule, `npx aitokenmaxxing sync --json` and the MCP tool `sync_token_usage` preview what would go on your public profile and in your friends' feeds. There is nothing to ask about if the window has no usage.
+- Under the ask rule, `npx aitokenmaxxing@latest sync --json` and the MCP tool `sync_token_usage` preview what would go on your public profile and in your friends' feeds. There is nothing to ask about if the window has no usage.
 - By default, agents ask each time. They offer post this time (`--post once` or `post: "once"`), post every day without asking (`--post daily` or `post: "daily"`), or not now. Over MCP, the approval names the `previewId` of the preview you saw. If you choose not now, they skip the upload and wait until tomorrow to ask again.
-- `npx aitokenmaxxing posting` shows your rule. Set it with `posting ask` or `posting daily`, or use the MCP tool `set_posting_rule`. Check the returned schedule before setting up an agent heartbeat.
+- `npx aitokenmaxxing@latest posting` shows your rule. Set it with `posting ask` or `posting daily`, or use the MCP tool `set_posting_rule`. Check the returned schedule before setting up an agent heartbeat.
 - `npx aitokenmaxxing mcp` serves six tools. They are `get_token_usage`, `get_leaderboard`, `connect_start`, `connect_finish`, `sync_token_usage` and `set_posting_rule`.
 
 ```sh
@@ -77,7 +77,7 @@ Claude Code deletes logs older than 30 days unless `cleanupPeriodDays` is raised
 
 ## Sync
 
-At a terminal, `npx aitokenmaxxing sync` previews your dates and total before you choose, unless daily posts are on. Press 1 to post once, 2 to opt in to daily posts, or Enter to skip. You also approve this computer in your browser the first time you connect. With redirected output, pass `--post once` or `--post daily` to post, or set your rule to daily. Each synced day becomes one post on your profile, updated every time you sync.
+At a terminal, `npx aitokenmaxxing@latest sync` previews your dates and total before you choose, unless daily posts are on. Press 1 to post once, 2 to opt in to daily posts, or Enter to skip. You also approve this computer in your browser the first time you connect. With redirected output, pass `--post once` or `--post daily` to post, or set your rule to daily. Each synced day becomes one post on your profile, updated every time you sync.
 
 It sends, for each day: total tokens per tool, the top models with their tokens and estimated cost, the cache share, the number of sessions and the time of the last activity. It never sends prompts, code, file names or project names.
 
@@ -91,14 +91,14 @@ The connection is saved in `~/.config/aitokenmaxxing/config.json`, readable only
 
 On a connected Mac, choose one setting per computer.
 
-- `npx aitokenmaxxing posting remind` asks at 9 PM local time. You can post once or skip. A timeout skips.
-- `npx aitokenmaxxing posting daily` explicitly allows automatic posts and installs a 9 PM job. Run this again if you had the old daily preference or updated Node or the CLI.
-- `npx aitokenmaxxing posting ask` cancels the schedule and restores confirmation on manual sync.
-- `npx aitokenmaxxing posting` reports the rule, schedule status and last scheduled outcome.
+- `npx aitokenmaxxing@latest posting remind` asks at 9 PM local time. You can post once or skip. A timeout skips.
+- `npx aitokenmaxxing@latest posting daily` explicitly allows automatic posts and installs a 9 PM job. Run this again if you had the old daily preference or updated Node or the CLI.
+- `npx aitokenmaxxing@latest posting ask` cancels the schedule and restores confirmation on manual sync.
+- `npx aitokenmaxxing@latest posting` reports the rule, schedule status and last scheduled outcome.
 
 The Mac runs a local copy of the CLI through launchd while you are logged in. A sleeping Mac catches up on wake. A scheduled sync covers the last completed day through today, up to 31 days and never before the day you enabled it. This includes late sessions without posting earlier days. If a run fails, sync manually or wait for the next run. No schedule starts on installation, login or a one-time post.
 
-On Linux and Windows, the daily rule authorizes sync without a prompt. Schedule `npx aitokenmaxxing sync --days 2 --json` through your agent or system scheduler. Without a scheduler, the command runs only when called.
+On Linux and Windows, the daily rule authorizes sync without a prompt. Schedule `npx aitokenmaxxing@latest sync --days 2 --json` through your agent or system scheduler. Without a scheduler, the command runs only when called.
 
 ## License
 
