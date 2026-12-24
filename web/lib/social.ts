@@ -257,20 +257,21 @@ export async function setFollow(follower: string, following: string, on: boolean
 
   const followerUser = await getUser(a);
   if (!followerUser?.id) throw new Error("Follower not found.");
-  await setFollowByUserId(followerUser.id, b, on);
+  if (!(await setFollowByUserId(followerUser.id, b, on))) throw new Error("User not found.");
 }
 
+/** False when nobody has that handle. It is looked up once: a second look could find somebody else. */
 export async function setFollowByUserId(
   followerId: string,
   following: string,
   on: boolean,
   client?: ServerSupabaseClient | null
-): Promise<void> {
+): Promise<boolean> {
   if (!isSupabaseConfigured()) throw new Error("Supabase is not configured.");
 
   const target = await getUser(following, client);
-  if (!target?.id) throw new Error("User not found.");
-  if (target.id === followerId) return;
+  if (!target?.id) return false;
+  if (target.id === followerId) return true;
 
   const supabase = client ?? (await createServerSupabaseClient());
   if (!supabase) throw new Error("Supabase is not configured.");
@@ -288,6 +289,7 @@ export async function setFollowByUserId(
       .eq("following_id", target.id);
     if (error) throw error;
   }
+  return true;
 }
 
 export async function followCounts(handle: string, client?: ServerSupabaseClient | null): Promise<{ followers: number; following: number }> {

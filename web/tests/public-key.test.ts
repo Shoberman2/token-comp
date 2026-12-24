@@ -19,6 +19,8 @@ beforeAll(async () => {
   await call(join, "POST", { as: ana, body: { code: body.org.join_code } });
   await sql("insert into public.reports (reporter_id, burn_id, reason) values ($1, $2, 'Spam')", [ana.id, post]);
   await sql("insert into public.blocks (blocker_id, blocked_id) values ($1, $2)", [ana.id, ben.id]);
+  const cara = await person("cara");
+  await sql("insert into public.nudges (from_id, to_id) values ($1, $2)", [ana.id, cara.id]);
   await sql("insert into public.sync_tokens (user_id, token_hash) values ($1, 'hash')", [ana.id]);
 });
 
@@ -33,7 +35,7 @@ describe("asking the database directly", () => {
     }
   });
 
-  it("others do not see a private group, a report or a block", async () => {
+  it("others do not see a private group, a report, a block or a nudge", async () => {
     const db = await client(ben);
     for (const table of ["organizations", "organization_members", "reports", "blocks", "nudges"] as const) {
       expect((await db.from(table).select("*")).data, table).toEqual([]);

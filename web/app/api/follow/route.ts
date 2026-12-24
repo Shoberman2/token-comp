@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getUser, setFollowByUserId } from "@/lib/social";
+import { setFollowByUserId } from "@/lib/social";
 import { getAuthenticatedRequest, isSupabaseConfigured } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -23,9 +23,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "following required" }, { status: 400 });
   }
 
-  if (!(await getUser(following, supabase))) {
+  if (!(await setFollowByUserId(user.id, following, on, supabase))) {
     return NextResponse.json({ error: "No such user." }, { status: 404 });
   }
-  await setFollowByUserId(user.id, following, on, supabase);
   return NextResponse.json({ ok: true, following: on });
 }

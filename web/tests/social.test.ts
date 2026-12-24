@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { DELETE as unblock, GET as blocked, POST as block } from "@/app/api/blocks/route";
 import { POST as setFollow } from "@/app/api/follow/route";
 import { POST as befriend } from "@/app/api/friends/route";
@@ -47,6 +47,25 @@ describe("following", () => {
     const ana = await person("ana");
     expect((await call(setFollow, "POST", { as: ana, body: {} })).status).toBe(400);
     expect((await call(setFollow, "POST", { as: ana, body: { following: "nobody_here" } })).status).toBe(404);
+  });
+
+  it("follows the person who had the handle, also when they change it and somebody else takes it meanwhile", async () => {
+    const [ana, ben, cara] = [await person("ana"), await person("ben"), await person("cara")];
+    const { fetch } = globalThis;
+    let renamed = false;
+    vi.stubGlobal("fetch", async (...request: Parameters<typeof fetch>) => {
+      const response = await fetch(...request);
+      if (!renamed && String(request[0]).includes(ben.handle)) {
+        renamed = true;
+        await sql("update public.profiles set handle = $2 where id = $1", [ben.id, `${ben.handle}_new`]);
+        await sql("update public.profiles set handle = $2 where id = $1", [cara.id, ben.handle]);
+      }
+      return response;
+    });
+    const { status } = await call(setFollow, "POST", { as: ana, body: { following: ben.handle } });
+    vi.stubGlobal("fetch", fetch);
+    expect([renamed, status]).toEqual([true, 200]);
+    expect([await follows(ana, ben), await follows(ana, cara)]).toEqual([true, false]);
   });
 
   it("an invite code makes both follow each other", async () => {
