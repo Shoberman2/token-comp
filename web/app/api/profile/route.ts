@@ -5,6 +5,7 @@ import {
   getUserById,
   isFollowingUserId,
   normalizeHandle,
+  profileSaveError,
   updateProfileForUser,
 } from "@/lib/social";
 import {
@@ -98,11 +99,7 @@ export async function PATCH(req: Request) {
     );
     return NextResponse.json({ profile: userProfile });
   } catch (error) {
-    const message = error && typeof error === "object" && "code" in error && "message" in error
-      && typeof error.message === "string" && (error.code === "23505" || error.code === "23514")
-      ? error.message
-      : error instanceof Error ? error.message : "Could not save profile.";
-    const conflict = message.includes("duplicate") || message.includes("profiles_handle");
-    return NextResponse.json({ error: conflict ? "That handle is already taken." : message }, { status: conflict ? 409 : 400 });
+    const { message, status } = profileSaveError(error);
+    return NextResponse.json({ error: message }, { status });
   }
 }

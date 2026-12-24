@@ -1,37 +1,13 @@
-import { promises as fs } from "fs";
-import path from "path";
 import { createServerSupabaseClient, isSupabaseConfigured } from "./supabase/server";
 import type { ServerSupabaseClient } from "./supabase/server";
 import type { Database } from "./supabase/types";
 import type { User } from "./types";
 
-const DATA_DIR = process.env.VERCEL ? "/tmp/burnt-data" : path.join(process.cwd(), ".data");
-const USERS_FILE = path.join(DATA_DIR, "users.json");
-const FOLLOWS_FILE = path.join(DATA_DIR, "follows.json");
-
-type Follow = { follower: string; following: string; createdAt: string };
 // join_code is private: only public.my_join_code() returns it, to its owner.
 type ProfileRow = Omit<Database["public"]["Tables"]["profiles"]["Row"], "join_code">;
 
 export const PROFILE_COLUMNS =
   "id, handle, display_name, company, avatar_url, bio, website, default_model, invited_by, created_at, updated_at";
-
-async function readColl<T>(file: string): Promise<T[]> {
-  try {
-    const raw = await fs.readFile(file, "utf8");
-    const parsed = JSON.parse(raw) as T[];
-    if (Array.isArray(parsed)) return parsed;
-  } catch {
-    /* not created yet */
-  }
-
-  return [];
-}
-
-async function writeColl<T>(file: string, data: T[]): Promise<void> {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(file, JSON.stringify(data, null, 2));
-}
 
 export function normalizeHandle(handle: string): string {
   return handle.trim().replace(/^@+/, "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 24);
@@ -81,34 +57,7 @@ export async function listUsers(client?: ServerSupabaseClient | null): Promise<U
     return (data ?? []).map(rowToUser);
   }
 
-  return readColl<User>(USERS_FILE);
-}
-
-export async function upsertUser(handle: string, displayName: string): Promise<User> {
-  if (isSupabaseConfigured()) {
-    throw new Error("Profiles are created through Supabase Auth.");
-  }
-
-  const h = normalizeHandle(handle);
-  const users = await listUsers();
-  const existing = users.find((u) => u.handle === h);
-  if (existing) {
-    if (displayName && displayName !== existing.displayName) {
-      existing.displayName = displayName.slice(0, 80);
-      await writeColl(USERS_FILE, users);
-    }
-    return existing;
-  }
-
-  const user: User = {
-    handle: h,
-    displayName: (displayName || h).slice(0, 80),
-    createdAt: new Date().toISOString(),
-  };
-
-  users.push(user);
-  await writeColl(USERS_FILE, users);
-  return user;
+  return [];
 }
 
 export async function getUser(
@@ -126,7 +75,7 @@ export async function getUser(
     return data ? rowToUser(data) : undefined;
   }
 
-  return (await listUsers()).find((u) => u.handle === h);
+  return undefined;
 }
 
 export async function getUserById(
@@ -158,13 +107,10 @@ export async function searchUsers(query: string, limit = 20, client?: ServerSupa
     return (data ?? []).map(rowToUser);
   }
 
-  const users = await listUsers();
-  if (!q) return users.slice(0, limit);
-  return users
-    .filter((u) => u.handle.includes(q) || u.displayName.toLowerCase().includes(q))
-    .slice(0, limit);
+  return [];
 }
 
+/** Saves the fields it is given. A field left out keeps its value; an empty one is cleared. */
 export async function updateProfileForUser(
   userId: string,
   input: {
@@ -190,11 +136,11 @@ export async function updateProfileForUser(
     .update({
       handle: normalizeHandle(input.handle),
       display_name: input.displayName.trim().slice(0, 80),
-      company: input.company?.trim().slice(0, 120) || null,
-      avatar_url: input.avatarUrl?.trim() || null,
-      bio: input.bio?.trim().slice(0, 220) || null,
-      website: normalizeWebsite(input.website),
-      default_model: input.defaultModel?.trim().slice(0, 120) || null,
+      ...(input.company !== undefined && { company: input.company?.trim().slice(0, 120) || null }),
+      ...(input.avatarUrl !== undefined && { avatar_url: input.avatarUrl?.trim() || null }),
+      ...(input.bio !== undefined && { bio: input.bio?.trim().slice(0, 220) || null }),
+      ...(input.website !== undefined && { website: normalizeWebsite(input.website) }),
+      ...(input.defaultModel !== undefined && { default_model: input.defaultModel?.trim().slice(0, 120) || null }),
     })
     .eq("id", userId)
     .select(PROFILE_COLUMNS)
@@ -204,12 +150,17 @@ export async function updateProfileForUser(
   return rowToUser(data);
 }
 
-/* --------------------------------- follows -------------------------------- */
-
-export async function listFollows(): Promise<Follow[]> {
-  if (isSupabaseConfigured()) return [];
-  return readColl<Follow>(FOLLOWS_FILE);
+/** What to tell someone whose profile could not be saved. */
+export function profileSaveError(error: unknown): { message: string; status: number } {
+  const message = error && typeof error === "object" && "code" in error && "message" in error
+    && typeof error.message === "string" && (error.code === "23505" || error.code === "23514")
+    ? error.message
+    : error instanceof Error ? error.message : "Could not save profile.";
+  const conflict = message.includes("duplicate") || message.includes("profiles_handle");
+  return conflict ? { message: "That handle is already taken.", status: 409 } : { message, status: 400 };
 }
+
+/* --------------------------------- follows -------------------------------- */
 
 export async function getFollowing(handle: string, client?: ServerSupabaseClient | null): Promise<string[]> {
   const h = normalizeHandle(handle);
@@ -234,7 +185,7 @@ export async function getFollowing(handle: string, client?: ServerSupabaseClient
     return (profiles ?? []).map((p) => p.handle);
   }
 
-  return (await listFollows()).filter((f) => f.follower === h).map((f) => f.following);
+  return [];
 }
 
 export async function getFollowers(handle: string): Promise<string[]> {
@@ -260,7 +211,7 @@ export async function getFollowers(handle: string): Promise<string[]> {
     return (profiles ?? []).map((p) => p.handle);
   }
 
-  return (await listFollows()).filter((f) => f.following === h).map((f) => f.follower);
+  return [];
 }
 
 export async function isFollowing(follower: string, following: string): Promise<boolean> {
@@ -273,7 +224,7 @@ export async function isFollowing(follower: string, following: string): Promise<
     return isFollowingUserId(followerUser.id, b);
   }
 
-  return (await listFollows()).some((f) => f.follower === a && f.following === b);
+  return false;
 }
 
 export async function isFollowingUserId(
@@ -304,22 +255,9 @@ export async function setFollow(follower: string, following: string, on: boolean
   const b = normalizeHandle(following);
   if (!a || !b || a === b) return;
 
-  if (isSupabaseConfigured()) {
-    const followerUser = await getUser(a);
-    if (!followerUser?.id) throw new Error("Follower not found.");
-    await setFollowByUserId(followerUser.id, b, on);
-    return;
-  }
-
-  const follows = await listFollows();
-  const idx = follows.findIndex((f) => f.follower === a && f.following === b);
-  if (on && idx === -1) {
-    follows.push({ follower: a, following: b, createdAt: new Date().toISOString() });
-    await writeColl(FOLLOWS_FILE, follows);
-  } else if (!on && idx !== -1) {
-    follows.splice(idx, 1);
-    await writeColl(FOLLOWS_FILE, follows);
-  }
+  const followerUser = await getUser(a);
+  if (!followerUser?.id) throw new Error("Follower not found.");
+  await setFollowByUserId(followerUser.id, b, on);
 }
 
 export async function setFollowByUserId(
@@ -371,9 +309,5 @@ export async function followCounts(handle: string, client?: ServerSupabaseClient
     return { followers: followers ?? 0, following: following ?? 0 };
   }
 
-  const follows = await listFollows();
-  return {
-    followers: follows.filter((f) => f.following === h).length,
-    following: follows.filter((f) => f.follower === h).length,
-  };
+  return { followers: 0, following: 0 };
 }
