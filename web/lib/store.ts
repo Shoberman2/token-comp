@@ -1,6 +1,3 @@
-import { promises as fs } from "fs";
-import path from "path";
-import { nanoid } from "nanoid";
 import { mergeModels, normalizeModelName } from "./models";
 import {
   followCounts,
@@ -10,7 +7,6 @@ import {
   listUsers,
   normalizeHandle,
   PROFILE_COLUMNS,
-  upsertUser,
 } from "./social";
 import { createPublicSupabaseClient, createServerSupabaseClient, isSupabaseConfigured } from "./supabase/server";
 import type { ServerSupabaseClient } from "./supabase/server";
@@ -18,42 +14,17 @@ import type { Database } from "./supabase/types";
 import type { Burn, Me, Profile, Range, RankEntry, Suggestion } from "./types";
 import { rangeWindowMs } from "./types";
 
-const DATA_DIR = process.env.VERCEL ? "/tmp/burnt-data" : path.join(process.cwd(), ".data");
-const DATA_FILE = path.join(DATA_DIR, "burns.json");
-
 type BurnRow = Database["public"]["Tables"]["burns"]["Row"];
 type ProfileRow = Omit<Database["public"]["Tables"]["profiles"]["Row"], "join_code">;
 
 export type NewBurn = {
   userId?: string;
-  handle?: string;
-  displayName?: string;
-  avatar?: string;
   tokens: number;
   cost?: number;
   model?: string;
   imageUrl: string;
   caption?: string;
 };
-
-/* ------------------------------ JSON backend ------------------------------ */
-
-async function readJson(): Promise<Burn[]> {
-  try {
-    const raw = await fs.readFile(DATA_FILE, "utf8");
-    const parsed = JSON.parse(raw) as Burn[];
-    if (Array.isArray(parsed)) return parsed;
-  } catch {
-    /* not created yet */
-  }
-
-  return [];
-}
-
-async function writeJson(burns: Burn[]): Promise<void> {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(DATA_FILE, JSON.stringify(burns, null, 2));
-}
 
 /* ----------------------------- Supabase helpers --------------------------- */
 
@@ -109,8 +80,7 @@ export async function listBurns(limit = 200, client?: ServerSupabaseClient | nul
     return (data ?? []).map((b) => rowToBurn(b, profileMap.get(b.user_id)));
   }
 
-  const all = await readJson();
-  return [...all].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt)).slice(0, limit);
+  return [];
 }
 
 /** A single public burn. Burn rows and their author profiles are readable under
@@ -131,8 +101,7 @@ export async function getBurn(id: string, client?: ServerSupabaseClient | null):
     return rowToBurn(data, profileMap.get(data.user_id));
   }
 
-  const burns = await readJson();
-  return burns.find((burn) => burn.id === burnId) ?? null;
+  return null;
 }
 
 export async function createBurn(
@@ -186,27 +155,7 @@ export async function createBurn(
     });
   }
 
-  const handle = normalizeHandle(input.handle || "");
-  if (!handle) throw new Error("Supabase is not configured, and no local handle was provided.");
-
-  const burn: Burn = {
-    id: nanoid(14),
-    handle,
-    displayName: (input.displayName || input.handle || "Anonymous").trim().slice(0, 80),
-    avatar: input.avatar?.trim() || "",
-    tokens,
-    cost: input.cost != null ? Math.max(0, input.cost) : (tokens / 1_000_000) * 6,
-    model,
-    imageUrl: input.imageUrl,
-    caption: input.caption?.trim().slice(0, 180) || undefined,
-    createdAt: new Date().toISOString(),
-  };
-
-  const all = await readJson();
-  all.push(burn);
-  await writeJson(all);
-  await upsertUser(burn.handle, burn.displayName).catch(() => {});
-  return burn;
+  throw new Error("Supabase is not configured.");
 }
 
 function dayKey(d: Date): string {
@@ -450,6 +399,5 @@ export async function listModels(): Promise<string[]> {
     return mergeModels((data ?? []).map((row) => row.name));
   }
 
-  const burns = await readJson();
-  return mergeModels(burns.map((b) => b.model || "").filter(Boolean));
+  return mergeModels([]);
 }

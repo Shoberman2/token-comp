@@ -23,6 +23,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "following required" }, { status: 400 });
   }
 
-  await setFollowByUserId(user.id, following, on, supabase);
+  if (!(await setFollowByUserId(user.id, following, on, supabase))) {
+    return NextResponse.json({ error: "No such user." }, { status: 404 });
+  }
   return NextResponse.json({ ok: true, following: on });
 }

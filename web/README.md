@@ -40,3 +40,11 @@ npm run dev
 Open `http://localhost:3000`.
 
 Without Supabase env vars, the app does not create fake users or seeded posts. Sign-up, posting, following, and profile editing require Supabase.
+
+## Tests
+
+```bash
+npm test
+```
+
+The tests call the API routes with the real Supabase client. A Postgres that runs inside the test replays `supabase/migrations`, so grants and row policies decide the answers. No Supabase project, network or env vars are needed. Sign-in through cookies and Supabase's own Auth and Storage services are not covered.
