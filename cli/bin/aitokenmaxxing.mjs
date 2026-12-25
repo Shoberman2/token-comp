@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { dailyJob } from "../lib/schedule.mjs";
 import { SOURCES } from "../lib/sources/index.mjs";
 
-const VERSION = "0.3.0";
+const VERSION = "0.3.1";
 const CLIENT = `aitokenmaxxing/${VERSION}`;
 const SITE = (process.env.AITOKENMAXXING_URL || "https://www.aitokenmaxxing.co").replace(/\/+$/, "");
 const PRICES_URL = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json";
@@ -358,6 +358,28 @@ export function aggregate(events, priceOf, now = Date.now()) {
 // ---------------------------------------------------------------------------------------------
 // Commands
 
+// The first read of large logs can take minutes, so say on stderr how far it is: a line that keeps
+// updating at a terminal, one plain line otherwise (scripts and AI agents).
+function readingProgress() {
+  const live = process.stderr.isTTY && process.stdin.isTTY && process.env.TERM !== "dumb";
+  let next = performance.now() + (live ? 300 : 3000); // a quick run shows nothing
+  let shown = false;
+  const size = (bytes) => (bytes < 1e9 ? `${Math.ceil(bytes / 1e6)} MB` : `${(bytes / 1e9).toFixed(1)} GB`);
+  return {
+    update(tool, done, total) {
+      const now = performance.now();
+      if (now < next) return;
+      next = live ? now + 100 : Infinity;
+      shown = true;
+      if (live) process.stderr.write(`\r\x1b[2K${dim(`${tool} logs: ${size(done)} of ${size(total)} read`)}`);
+      else err(dim(`Still reading: ${size(total - done)} of ${tool} logs to go. The next run only reads what is new.`));
+    },
+    clear() {
+      if (live && shown) process.stderr.write("\r\x1b[2K");
+    },
+  };
+}
+
 async function collect({ localOnly = false } = {}) {
   const events = [];
   let limits = null;
@@ -365,9 +387,12 @@ async function collect({ localOnly = false } = {}) {
   const read = [];
   // Prices load while the logs are read.
   const pricesPromise = loadPrices(localOnly);
+  const progress = readingProgress();
   for (const source of SOURCES) {
     try {
       const files = await source.read((ev) => events.push(ev), {
+        cacheDir: CACHE_DIR,
+        onProgress: progress.update,
         onLimits: (tool, ts, rl) => {
           if (tool === "Codex" && (!limits || ts > limits.ts)) limits = { ts, rl };
         },
@@ -378,6 +403,7 @@ async function collect({ localOnly = false } = {}) {
       if (process.env.AITOKENMAXXING_DEBUG) err(dim(`${source.tool}: ${e instanceof Error ? e.message : e}`));
     }
   }
+  progress.clear();
   const prices = await pricesPromise;
   const stats = aggregate(events, makePricer(prices));
   return { stats, events, limits, prices: Boolean(prices), read, ms: Date.now() - started };

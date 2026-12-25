@@ -73,6 +73,8 @@ It reads the logs these tools keep on your computer. Tools you don't use are ski
 
 Not counted yet: Cursor keeps accurate usage only on its servers, Factory Droid stores one total per session with no dates, and chat apps (ChatGPT, claude.ai, Gemini) don't store token counts on your computer.
 
+Claude Code and Codex logs can run to many gigabytes, so the first run can take a few minutes. After that it reads only what was added: what it counted is kept in `~/.cache/aitokenmaxxing` (or `$XDG_CACHE_HOME/aitokenmaxxing`), readable only by you. That holds token counts, times, model names, call and session ids, log paths, project folder names and Codex plan limits. It never holds prompts or code, and it never leaves your computer. You can delete it at any time; the next run reads everything again.
+
 Claude Code deletes logs older than 30 days unless `cleanupPeriodDays` is raised in its settings, so "all time" starts at your oldest log.
 
 ## Sync
