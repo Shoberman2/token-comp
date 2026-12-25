@@ -16,7 +16,9 @@ export function FriendsDialog({ userId, followers, following }: { userId?: strin
 
   const load = useCallback(async () => {
     const request = ++latest.current;
-    // Nobody's friends stay up while the account is checked again.
+    // Nobody's friends stay up while the account is checked again. The link or button that had the
+    // keyboard focus goes with them, so the title takes it.
+    title.current?.focus();
     setLists(null);
     setFailed(false);
     try {
@@ -35,9 +37,7 @@ export function FriendsDialog({ userId, followers, following }: { userId?: strin
   // Coming back from another tab, the account may have changed.
   useEffect(() => {
     function onFocus() {
-      if (!dialog.current?.open) return;
-      title.current?.focus(); // a link in the list would lose the focus with it
-      void load();
+      if (dialog.current?.open) void load();
     }
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
@@ -45,7 +45,6 @@ export function FriendsDialog({ userId, followers, following }: { userId?: strin
 
   function open() {
     dialog.current?.showModal();
-    title.current?.focus();
     void load();
   }
 
