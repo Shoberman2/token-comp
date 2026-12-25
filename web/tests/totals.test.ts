@@ -102,6 +102,71 @@ it("equal totals have one order everywhere: who posted last comes first", async 
   expect([(await profileOf(last)).rank, (await profileOf(first)).rank]).toEqual([1, 2]);
 });
 
+// A synced day is the person's own: the evening of the 24th in New York is the 25th in UTC.
+describe("synced days", () => {
+  const sync = (who: Person, day: string, tokens: number, lastWork: string) =>
+    sql(
+      `insert into public.burns (user_id, tokens, cost, model, image_url, source, usage_day, created_at)
+       values ($1, $2, 1, 'Codex', 'https://example.com/a.png', 'sync', $3, $4)`,
+      [who.id, tokens, day, lastWork],
+    );
+  /** What the database's own function says at another moment than now. */
+  const streakAt = async (who: Person, moment: string) => {
+    const [{ made }] = await sql<{ made: string }>("select pg_get_functiondef('public.burn_streak(uuid)'::regprocedure) as made");
+    await sql(made.replace("public.burn_streak(", "public.streak_at(").replaceAll("now()", `timestamptz '${moment}'`));
+    return (await sql<{ streak: number }>("select public.streak_at($1) as streak", [who.id]))[0].streak;
+  };
+
+  it("in a row are a streak, and two of them are never one best day", async () => {
+    const owl = await person("owl");
+    // New York is at UTC-5: all but the last of these days ended after midnight UTC.
+    for (const [day, tokens, lastWork] of [
+      ["2026-12-19", 713, "2026-12-20T04:59:00Z"],
+      ["2026-12-20", 521, "2026-12-21T04:36:00Z"],
+      ["2026-12-21", 804, "2026-12-22T03:19:00Z"],
+      ["2026-12-22", 323, "2026-12-23T04:59:00Z"],
+      ["2026-12-23", 945, "2026-12-24T04:59:00Z"],
+      ["2026-12-24", 5_503, "2026-12-25T04:59:00Z"],
+      ["2026-12-25", 3_020, "2026-12-25T19:21:00Z"],
+    ] as const) await sync(owl, day, tokens, lastWork);
+
+    expect(await profileOf(owl)).toMatchObject({ posts: 7, totalTokens: 11_829, bestBurn: 5_503, bestDayTokens: 5_503, bestDayDate: "2026-12-24" });
+    expect(await sql("select day, tokens from public.profile_best_days where user_id = $1", [owl.id])).toEqual([{ day: "2026-12-24", tokens: 5_503 }]);
+    expect(await streakAt(owl, "2026-12-25T19:30:00Z")).toBe(7);
+    // The 26th, half past seven in the evening. It is the 27th in UTC, but there is time left to sync.
+    expect(await streakAt(owl, "2026-12-27T00:30:00Z")).toBe(7);
+    // The 27th, and the 26th is over everywhere without a post.
+    expect(await streakAt(owl, "2026-12-27T11:59:00Z")).toBe(7);
+    expect(await streakAt(owl, "2026-12-27T12:00:00Z")).toBe(0);
+  });
+
+  it("count from the moment they start, which is before UTC in Tokyo", async () => {
+    const early = await person("early");
+    await sync(early, "2026-12-25", 10, "2026-12-25T12:00:00Z");
+    await sync(early, "2026-12-26", 10, "2026-12-25T23:00:00Z"); // eight in the morning
+    expect(await streakAt(early, "2026-12-25T23:05:00Z")).toBe(2);
+  });
+
+  it("of yesterday's date in UTC, synced just now, are done for today", async () => {
+    const evening = await person("evening");
+    await sync(evening, utcDay(1), 10, new Date().toISOString());
+    expect(await profileOf(evening)).toMatchObject({ postedToday: true, streak: 1 });
+  });
+
+  it("and screenshots add up to one streak, and a screenshot still counts on its UTC date", async () => {
+    const both = await person("both");
+    const picture = (at: string) => sql("insert into public.burns (user_id, tokens, image_url, created_at) values ($1, 5, 'https://example.com/a.png', $2)", [both.id, at]);
+    await picture("2026-12-25T15:00:00Z");
+    expect(await streakAt(both, "2026-12-26T23:59:00Z")).toBe(1);
+    expect(await streakAt(both, "2026-12-27T00:00:00Z")).toBe(0);
+    await sync(both, "2026-12-24", 100, "2026-12-25T01:00:00Z");
+    await sync(both, "2026-12-25", 200, "2026-12-26T01:00:00Z");
+    await picture("2026-12-26T01:10:00Z");
+    expect(await streakAt(both, "2026-12-26T01:30:00Z")).toBe(3);
+    expect(await profileOf(both)).toMatchObject({ bestDayTokens: 205, bestDayDate: "2026-12-25" });
+  });
+});
+
 describe("a team", () => {
   it("adds up every post of its members, not the newest 50", async () => {
     const { org } = (await call(createOrg, "POST", { as: vet, body: { name: "Everybody", visibility: "public" } })).body;
