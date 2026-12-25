@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
 import { Avatar } from "./Avatar";
@@ -14,7 +14,7 @@ export function FriendsDialog({ userId, followers, following }: { userId?: strin
   const [failed, setFailed] = useState(false);
   const latest = useRef(0);
 
-  async function load() {
+  const load = useCallback(async () => {
     const request = ++latest.current;
     setFailed(false);
     try {
@@ -30,14 +30,32 @@ export function FriendsDialog({ userId, followers, following }: { userId?: strin
       if (!next) throw new Error();
       setLists(next);
     } catch {
-      if (request === latest.current) setFailed(true);
+      if (request !== latest.current) return;
+      setLists(null);
+      setFailed(true);
     }
-  }
+  }, [userId]);
+
+  // Coming back from another tab, the account may have changed.
+  useEffect(() => {
+    function onFocus() {
+      if (dialog.current?.open) void load();
+    }
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [load]);
 
   function open() {
     dialog.current?.showModal();
     title.current?.focus();
     void load();
+  }
+
+  // Nothing is kept for the next time, and an answer still on its way is ignored.
+  function forget() {
+    latest.current++;
+    setLists(null);
+    setFailed(false);
   }
 
   return (
@@ -59,6 +77,7 @@ export function FriendsDialog({ userId, followers, following }: { userId?: strin
       <dialog
         ref={dialog}
         aria-labelledby="friends-title"
+        onClose={forget}
         onClick={(event) => {
           if (event.target === dialog.current) dialog.current?.close();
         }}
@@ -90,13 +109,12 @@ export function FriendsDialog({ userId, followers, following }: { userId?: strin
                 Try again
               </button>
             </div>
-          ) : null}
-          {lists ? (
+          ) : lists ? (
             <>
               <People title="Following" people={lists.following} empty="You don't follow anyone yet." />
               <People title="Followers" people={lists.followers} empty="Nobody follows you yet." />
             </>
-          ) : failed ? null : (
+          ) : (
             <div className="h-32 animate-pulse rounded-[20px] bg-panel-2" aria-busy aria-label="Loading your friends" />
           )}
         </div>
