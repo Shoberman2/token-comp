@@ -94,34 +94,38 @@ export function readJsonFile(file) {
 export async function scanLines(file, needles, onLine) {
   const keys = needles.map((n) => Buffer.from(n));
   const fh = await fs.promises.open(file, "r");
-  const CHUNK = 4 << 20;
-  let carry = null;
   try {
-    for (;;) {
-      const chunk = Buffer.allocUnsafe(CHUNK);
-      const { bytesRead } = await fh.read(chunk, 0, CHUNK, null);
-      if (!bytesRead) break;
-      let buf = chunk.subarray(0, bytesRead);
-      if (carry) {
-        buf = Buffer.concat([carry, buf]);
-        carry = null;
-      }
-      const last = buf.lastIndexOf(10);
-      if (last < 0) {
-        carry = buf;
-        continue;
-      }
-      const body = buf.subarray(0, last);
-      carry = Buffer.from(buf.subarray(last + 1));
-      eachMatchingLine(body, keys, onLine);
-    }
-    if (carry && carry.length) eachMatchingLine(carry, keys, onLine);
+    const { rest } = await scanFinishedLines(fh, 0, keys, onLine);
+    eachMatchingLine(rest, keys, onLine);
   } finally {
     await fh.close();
   }
 }
 
-function eachMatchingLine(body, keys, onLine) {
+// Scans the lines from `offset` that end in a newline. Returns where the last of them ends and the
+// bytes after it: a last line without a newline, which the tool may still be writing.
+export async function scanFinishedLines(fh, offset, keys, onLine, { buffer = Buffer.allocUnsafe(1 << 20), onBytes = () => {} } = {}) {
+  let held = 0; // bytes of an unfinished line at the start of the buffer
+  for (;;) {
+    if (held === buffer.length) buffer = Buffer.concat([buffer], held * 2);
+    const { bytesRead } = await fh.read(buffer, held, buffer.length - held, offset + held);
+    if (!bytesRead) return { offset, rest: buffer.subarray(0, held) };
+    onBytes(bytesRead);
+    const end = held + bytesRead;
+    const last = buffer.subarray(held, end).lastIndexOf(10);
+    if (last < 0) {
+      held = end;
+      continue;
+    }
+    const next = held + last + 1;
+    eachMatchingLine(buffer.subarray(0, next - 1), keys, onLine);
+    buffer.copyWithin(0, next, end);
+    held = end - next;
+    offset += next;
+  }
+}
+
+export function eachMatchingLine(body, keys, onLine) {
   if (!keys.length) {
     let pos = 0;
     while (pos < body.length) {
