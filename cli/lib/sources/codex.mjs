@@ -69,8 +69,11 @@ const source = {
   },
   async read(onEvent, ctx = {}) {
     const logs = await readLogs(source, ctx);
-    // Each log keeps its newest plan limits.
-    for (const { state } of logs) if (state?.limits) ctx.onLimits?.("Codex", state.limits.ts, state.limits.rl);
+    // Each log keeps its newest plan limits. Like the calls, they count up to a log that can't be read.
+    for (const log of logs) {
+      if (log instanceof Error) break;
+      if (log.state.limits) ctx.onLimits?.("Codex", log.state.limits.ts, log.state.limits.rl);
+    }
     return countLogs(source, logs, onEvent);
   },
 };

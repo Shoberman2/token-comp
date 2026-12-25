@@ -118,6 +118,68 @@ test("a truncated or rewritten log is read again", async (t) => {
   assert.deepEqual(inputs(await check(claude, cache)), [8, 6, 7, 9, 10]);
 });
 
+test("a log that changes while it is read is kept only once it holds still", async (t) => {
+  const { root, file } = fixture(t);
+  const many = (from, n) => lines(...Array.from({ length: n }, (_, i) => call(from + i)));
+  const changes = {
+    grows: (log) => fs.appendFileSync(log, many(100, 40)),
+    "is cut short": (log) => fs.truncateSync(log, 0),
+    "is rewritten": (log) => fs.writeFileSync(log, many(200, 20)),
+    "grows, then is cut short": (log) => { fs.appendFileSync(log, many(100, 40)); fs.truncateSync(log, 0); },
+  };
+  for (const [name, change] of Object.entries(changes)) {
+    for (const known of [false, true]) {
+      const cache = path.join(root, `cache ${name} ${known}`);
+      const log = file(".claude/projects/p/a.jsonl", many(1, 10));
+      if (known) {
+        await check(claude, cache);
+        fs.appendFileSync(log, many(11, 10));
+      }
+      let changed = false;
+      await claude.read(() => {}, {
+        cacheDir: cache,
+        onProgress() {
+          if (changed) return;
+          changed = true; // after the first bytes were read, before the end was reached
+          change(log);
+        },
+      });
+      assert.ok(changed, name);
+      // Whatever it becomes next, larger or smaller than any size seen so far, is what counts.
+      for (const next of [many(300, 12), many(400, 90)]) {
+        fs.writeFileSync(log, next);
+        await check(claude, cache);
+        assert.equal((await run(claude, cache)).bytes, 0, name);
+      }
+    }
+  }
+});
+
+test("a log that grew after it was listed and was cut short while read is not taken for its next contents", async (t) => {
+  const { root, file } = fixture(t);
+  const cache = path.join(root, "cache");
+  const many = (from, n) => lines(...Array.from({ length: n }, (_, i) => call(from + i)));
+  const log = file(".claude/projects/p/a.jsonl", many(1, 10));
+  const { open } = fs.promises;
+  t.after(() => { fs.promises.open = open; });
+  fs.promises.open = async (...args) => {
+    fs.promises.open = open;
+    fs.appendFileSync(log, many(11, 60));
+    const fh = await open(...args);
+    const read = fh.read.bind(fh);
+    fh.read = async (...how) => {
+      const result = await read(...how);
+      fs.truncateSync(log, 0);
+      return result;
+    };
+    return fh;
+  };
+  const { result } = await run(claude, cache);
+  assert.equal(result.events.length, 70);
+  fs.writeFileSync(log, many(300, 12)); // larger than when it was listed, smaller than what was read
+  assert.deepEqual(inputs(await check(claude, cache)), Array.from({ length: 12 }, (_, i) => 300 + i));
+});
+
 test("a deleted log stops counting, and a copy of its calls elsewhere starts to", async (t) => {
   const { root, file } = fixture(t);
   const cache = path.join(root, "cache");

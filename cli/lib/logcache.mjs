@@ -46,7 +46,7 @@ export async function readLogs(reader, { cacheDir, onProgress = () => {} } = {})
       }
       // Tools only ever add to a log, so one that grew continues where the last run stopped.
       const from = entry && (same || size > entry.size) ? entry : null;
-      unread.push({ i, file, size, mtimeMs, from });
+      unread.push({ i, file, from });
       total += size - (from ? from.offset : 0);
     } catch (error) {
       results[i] = error;
@@ -61,12 +61,13 @@ export async function readLogs(reader, { cacheDir, onProgress = () => {} } = {})
   const onBytes = (n) => onProgress(reader.tool, Math.min((done += n), total), total);
   await eachAtOnce(unread.sort((a, b) => a.i - b.i), async (job, _, worker) => {
     try {
-      const { entry, log } = await readLog(reader, job, keys, { buffer: buffers[worker], onBytes });
-      entries.set(job.file, entry);
+      const { entry, log, resumed } = await readLog(reader, job, keys, { buffer: buffers[worker], onBytes });
       results[job.i] = log;
-      changed = true;
+      if (entry) entries.set(job.file, entry);
+      // The last run's entry still holds for a log that only grew.
+      if (entry || (!resumed && entries.delete(job.file))) changed = true;
     } catch (error) {
-      entries.delete(job.file);
+      if (entries.delete(job.file)) changed = true;
       results[job.i] = error;
     }
     // A first run that gets stopped halfway leaves the next one less to do.
@@ -97,20 +98,27 @@ export function countLogs(reader, logs, onEvent) {
   return logs.length;
 }
 
-async function readLog(reader, { file, size, mtimeMs, from }, keys, options) {
+// The entry is null for a log that changed while it was read. What it came to then counts, but the
+// next run could not tell which bytes that was, so it is kept once a run sees the log hold still.
+async function readLog(reader, { file, from }, keys, options) {
   const fh = await fs.promises.open(file, "r");
   try {
-    const resume = from && (await checksumBefore(fh, from.offset)) === from.checksum;
+    const { size, mtimeMs } = await fh.stat();
+    const resume = Boolean(from) && (await checksumBefore(fh, from.offset)) === from.checksum;
     const log = resume ? copy(from.log) : { state: { ...reader.start }, names: [], rows: [] };
     const { offset, rest } = await scanFinishedLines(fh, resume ? from.offset : 0, keys, adder(reader, log, file), options);
     const checksum = await checksumBefore(fh, offset);
-    const line = JSON.stringify([file, size, mtimeMs, offset, checksum, log.state, log.names, log.rows]) + "\n";
-    const entry = { size, mtimeMs, offset, checksum, log, line };
-    if (!rest.length) return { entry, log };
+    const after = await fh.stat();
+    let entry = null;
+    if (after.size === size && after.mtimeMs === mtimeMs && checksum !== null) {
+      const line = JSON.stringify([file, size, mtimeMs, offset, checksum, log.state, log.names, log.rows]) + "\n";
+      entry = { size, mtimeMs, offset, checksum, log, line };
+    }
+    if (!rest.length) return { entry, log, resumed: resume };
     // A last line without a newline counts now, but it may be half written: read it again next time.
     const whole = copy(log);
     eachMatchingLine(rest, keys, adder(reader, whole, file));
-    return { entry, log: whole };
+    return { entry, log: whole, resumed: resume };
   } finally {
     await fh.close();
   }
@@ -131,7 +139,8 @@ function adder(reader, log, file) {
       if (seen.has(key)) return;
       seen.add(key);
     }
-    log.rows.push(event ? pack(key, event, log.names) : [key]);
+    if (event) log.rows.push(pack(key, event, log.names));
+    else if (key !== null) log.rows.push([key]);
   };
 }
 
@@ -156,10 +165,11 @@ function unpack(tool, row, names) {
 }
 
 // Tells a log that grew from one that was rewritten: the bytes before `offset` are still the same.
+// Null for a log that doesn't reach that far.
 async function checksumBefore(fh, offset) {
   const length = Math.min(offset, CHECKED_BYTES);
   const { buffer, bytesRead } = await fh.read(Buffer.alloc(length), 0, length, offset - length);
-  return sha256(buffer.subarray(0, bytesRead));
+  return bytesRead === length ? sha256(buffer) : null;
 }
 
 function sha256(...parts) {
@@ -230,7 +240,8 @@ function openCache(reader, roots, dir) {
         for (const name of fs.readdirSync(dir)) {
           if (!name.startsWith(base) || !name.endsWith(".tmp")) continue;
           const old = path.join(dir, name);
-          if (Date.now() - fs.statSync(old).mtimeMs > 3_600_000) fs.rmSync(old, { force: true });
+          const written = fs.statSync(old, { throwIfNoEntry: false })?.mtimeMs; // another run may be done with it
+          if (Date.now() - written > 3_600_000) fs.rmSync(old, { force: true });
         }
       } catch {
         try {
