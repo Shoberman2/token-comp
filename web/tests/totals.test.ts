@@ -8,6 +8,8 @@ import { POST as join } from "@/app/api/orgs/join/route";
 import { POST as createOrg } from "@/app/api/orgs/route";
 import { GET as profile } from "@/app/api/profile/route";
 import { GET as stats } from "@/app/api/stats/route";
+import sitemap from "@/app/sitemap";
+import { everyRow } from "@/lib/insights";
 import { teamTotals } from "@/lib/store";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { burn, call, follow, person, sql, startSupabase, type Person } from "./support/supabase";
@@ -113,6 +115,20 @@ describe("a team", () => {
     expect((await teamTotals(org.id, await client(vet))).get(vet.id)).toBe(15_000_000);
     for (const who of [undefined, busy]) expect((await teamTotals(org.id, await client(who))).size).toBe(0);
   });
+});
+
+it("reads every row of a long list once, not the first 1,000", async () => {
+  const supabase = (await client())!;
+  const rows = await everyRow((from, to) => supabase.from("burns").select("id").eq("user_id", busy.id).order("id").range(from, to));
+  expect(new Set(rows.map((r) => r.id)).size).toBe(1500);
+  expect(rows).toHaveLength(1500);
+  await expect(everyRow(async () => ({ data: null, error: new Error("down") }))).rejects.toThrow("down");
+});
+
+it("the site map lists everybody who posted, not only those among the newest posts", async () => {
+  const urls = (await sitemap()).map((page) => page.url);
+  for (const who of [vet, busy]) expect(urls.filter((url) => url.endsWith(`/u/${who.handle}`))).toHaveLength(1);
+  expect(urls.some((url) => url.endsWith(`/u/${fan.handle}`))).toBe(false);
 });
 
 // These change what the people above can see, so they come last.

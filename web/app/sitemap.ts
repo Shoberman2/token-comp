@@ -41,23 +41,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Public profiles of people who have posted at least once.
   const supabase = createPublicSupabaseClient();
   if (supabase) {
-    const { data: burns } = await supabase
-      .from("burns")
-      .select("user_id, created_at")
-      .order("created_at", { ascending: false })
-      .limit(5000);
-    const latest = new Map<string, string>();
-    for (const b of burns ?? []) if (!latest.has(b.user_id)) latest.set(b.user_id, b.created_at);
-    if (latest.size) {
-      const { data: profiles } = await supabase.from("profiles").select("id, handle").in("id", [...latest.keys()]);
-      for (const p of profiles ?? []) {
-        pages.push({
-          url: `${SITE_URL}/u/${p.handle}`,
-          lastModified: new Date(latest.get(p.id)!),
-          changeFrequency: "daily",
-          priority: 0.5,
-        });
-      }
+    const { data: people } = await supabase.rpc("leaderboard", { p_limit: 1000 });
+    for (const p of people ?? []) {
+      pages.push({
+        url: `${SITE_URL}/u/${p.handle}`,
+        lastModified: new Date(p.last_burn_at),
+        changeFrequency: "daily",
+        priority: 0.5,
+      });
     }
   }
 
