@@ -52,7 +52,10 @@ describe("what everybody may read", () => {
 
   it("one post, or a clear answer that there is none", async () => {
     expect((await call(readBurn, "GET", { params: { id: anasPost } })).body.burn).toMatchObject({ id: anasPost, handle: ana.handle, tokens: 3_000_000, cost: 1.5 });
-    expect((await call(readBurn, "GET", { params: { id: "00000000-0000-4000-8000-000000000000" } })).status).toBe(404);
+    // The second one is a share link that lost its last characters on the way.
+    for (const id of ["00000000-0000-4000-8000-000000000000", anasPost.slice(0, 32), "none"]) {
+      expect((await call(readBurn, "GET", { params: { id } })).status, id).toBe(404);
+    }
   });
 
   it("totals, ranks and names add up", async () => {
