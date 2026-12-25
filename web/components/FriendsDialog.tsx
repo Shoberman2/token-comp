@@ -16,30 +16,28 @@ export function FriendsDialog({ userId, followers, following }: { userId?: strin
 
   const load = useCallback(async () => {
     const request = ++latest.current;
+    // Nobody's friends stay up while the account is checked again.
+    setLists(null);
     setFailed(false);
     try {
       const res = await fetch("/api/follow");
       const next = res.ok ? ((await res.json()) as ViewerFollowLists) : null;
       if (request !== latest.current) return;
       // Signed out, or in as somebody else, in another tab: this whole page is out of date.
-      if (res.status === 401 || (next && userId && next.viewerId !== userId)) {
-        setLists(null);
-        window.location.reload();
-        return;
-      }
+      if (res.status === 401 || (next && userId && next.viewerId !== userId)) return window.location.reload();
       if (!next) throw new Error();
       setLists(next);
     } catch {
-      if (request !== latest.current) return;
-      setLists(null);
-      setFailed(true);
+      if (request === latest.current) setFailed(true);
     }
   }, [userId]);
 
   // Coming back from another tab, the account may have changed.
   useEffect(() => {
     function onFocus() {
-      if (dialog.current?.open) void load();
+      if (!dialog.current?.open) return;
+      title.current?.focus(); // a link in the list would lose the focus with it
+      void load();
     }
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
