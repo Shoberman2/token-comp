@@ -270,7 +270,7 @@ const peerTotals = unstable_cache(
     if (!supabase) return [];
     const since = new Date(Date.now() - 29 * DAY_MS).toISOString().slice(0, 10);
     const rows = await everyRow(
-      (after) => supabase.from("burns").select("id, user_id, tokens").eq("source", "sync").gte("usage_day", since).gt("id", after).order("id"),
+      (after) => supabase.from("burns").select("id, user_id, tokens").eq("source", "sync").gte("usage_day", since).lte("usage_day", todayKey()).gt("id", after).order("id"),
       (row) => row.id,
     );
     const totals = new Map<string, number>();
@@ -328,6 +328,7 @@ export const weekSnapshot = unstable_cache(
           .select("id, user_id, image_url, usage_day, tokens, cost, breakdown")
           .eq("source", "sync")
           .gte("usage_day", since)
+          .lte("usage_day", todayKey()) // east of UTC it may be tomorrow already
           .gt("id", after)
           .order("id"),
       (row) => row.id,
