@@ -138,6 +138,7 @@ enum AuthEntryTests {
         model.signOut()
         precondition(!model.isAuthenticated && model.usage.isEmpty && model.stats == nil)
         precondition(model.suggestions.isEmpty && model.nudges.isEmpty && model.follows.isEmpty && model.friends == nil && !model.nudgedToday("dan"))
+        API.holdPerson = false // Answers at once, so a request that shouldn't happen fails here.
         let anonymous = try? await model.person(handle: "dan")
         precondition(anonymous == nil, "Signed out, nobody's profile is asked for")
         try await model.signInWithGitHub()
