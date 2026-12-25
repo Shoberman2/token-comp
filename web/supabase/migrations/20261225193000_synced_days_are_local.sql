@@ -7,8 +7,8 @@
 
 -- Days in a row with a post, counting back from today, or from yesterday if today has none.
 -- The time zone of a synced day is not known. It can start 14 hours before that date does in UTC and
--- end 12 hours after it, so it is taken as soon as it can have started, and the day after it is only
--- missed once it is over everywhere.
+-- end 12 hours after it. So it may be tomorrow's date in UTC, and the day after it is only missed
+-- once that is over everywhere.
 create or replace function public.burn_streak(p_user uuid)
 returns integer
 language sql stable security invoker set search_path = ''

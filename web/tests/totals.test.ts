@@ -161,7 +161,8 @@ describe("synced days", () => {
     expect(await streakAt(both, "2026-12-27T00:00:00Z")).toBe(0);
     await sync(both, "2026-12-24", 100, "2026-12-25T01:00:00Z");
     await sync(both, "2026-12-25", 200, "2026-12-26T01:00:00Z");
-    expect(await streakAt(both, "2026-12-26T01:30:00Z")).toBe(2);
+    await picture("2026-12-26T01:10:00Z");
+    expect(await streakAt(both, "2026-12-26T01:30:00Z")).toBe(3);
     expect(await profileOf(both)).toMatchObject({ bestDayTokens: 205, bestDayDate: "2026-12-25" });
   });
 });
