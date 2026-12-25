@@ -16,6 +16,10 @@ const ALLOWED_IMAGE_TYPES = new Set([
   "image/heif",
 ]);
 
+// The database holds everybody to these too: burnt_private.check_burn_size().
+const MAX_TOKENS_A_DAY = 100_000_000_000;
+const MAX_COST = 1_000_000;
+
 export async function GET(request: Request) {
   const { supabase, denied } = await readViewer(request);
   if (denied) return denied;
@@ -58,6 +62,9 @@ export async function POST(req: Request) {
   if (!Number.isFinite(tokens) || tokens <= 0) {
     return NextResponse.json({ error: "Enter how many tokens you burned." }, { status: 400 });
   }
+  if (tokens > MAX_TOKENS_A_DAY) {
+    return NextResponse.json({ error: "That is more tokens than one person can use in a day." }, { status: 400 });
+  }
   if (!(image instanceof File) || image.size === 0) {
     return NextResponse.json({ error: "Attach a screenshot of your usage." }, { status: 400 });
   }
@@ -72,7 +79,10 @@ export async function POST(req: Request) {
   }
 
   const costRaw = form.get("cost");
-  const parsedCost = costRaw != null && costRaw !== "" ? Number(costRaw) : undefined;
+  const cost = costRaw != null && costRaw !== "" ? Number(costRaw) : undefined;
+  if (cost !== undefined && !(Number.isFinite(cost) && cost <= MAX_COST)) {
+    return NextResponse.json({ error: "Enter a cost of at most $1,000,000." }, { status: 400 });
+  }
 
   const caption = String(form.get("caption") || "").trim().slice(0, 180);
   const { data: objectionable, error: filterError } = await supabase.rpc("contains_objectionable_text", { input: caption });
@@ -87,7 +97,7 @@ export async function POST(req: Request) {
       {
         userId: user.id,
         tokens,
-        cost: parsedCost != null && Number.isFinite(parsedCost) ? parsedCost : undefined,
+        cost,
         model: String(form.get("model") || "").trim() || undefined,
         imageUrl,
         caption: caption || undefined,

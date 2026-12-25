@@ -444,6 +444,56 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      burn_streak: { Args: { p_user: string }; Returns: number }
+      burn_totals: {
+        Args: { p_since?: string }
+        Returns: { rank: number; user_id: string; total_tokens: number; posts: number; last_burn_at: string }[]
+      }
+      followed_burns: {
+        Args: { p_handle: string; p_limit?: number }
+        Returns: Database["public"]["Tables"]["burns"]["Row"][]
+        SetofOptions: {
+          from: "*"
+          to: "burns"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      leaderboard: {
+        Args: { p_since?: string; p_limit?: number }
+        Returns: {
+          rank: number
+          handle: string
+          display_name: string
+          avatar_url: string | null
+          total_tokens: number
+          posts: number
+          top_burn: number
+          image_url: string
+          model: string
+          last_burn_at: string
+          streak: number
+        }[]
+      }
+      profile_stats: {
+        Args: { p_user: string }
+        Returns: {
+          posts: number
+          total_tokens: number
+          best_burn: number
+          best_day: string | null
+          best_day_tokens: number
+          posted_today: boolean
+          streak: number
+          rank: number | null
+        }[]
+      }
+      site_totals: { Args: never; Returns: { burned: number; posts: number; burners: number }[] }
+      suggested_people: {
+        Args: { p_handle: string; p_limit?: number }
+        Returns: { handle: string; display_name: string; avatar_url: string | null; total_tokens: number; posts: number }[]
+      }
+      team_totals: { Args: { p_org: string }; Returns: { user_id: string; total_tokens: number }[] }
       normalize_handle: { Args: { input: string }; Returns: string }
       random_join_code: { Args: never; Returns: string }
       record_ai_model: { Args: { model_name: string }; Returns: string }

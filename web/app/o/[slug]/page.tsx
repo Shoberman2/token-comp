@@ -5,6 +5,7 @@ import { BurnCard } from "@/components/BurnCard";
 import { PageHeader } from "@/components/PageHeader";
 import { compact } from "@/lib/format";
 import { createServerSupabaseClient, isSupabaseConfigured } from "@/lib/supabase/server";
+import { teamTotals } from "@/lib/store";
 import type { Burn } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +46,8 @@ export default async function OrgPage({ params }: { params: Promise<{ slug: stri
   const { data: memberRows } = await supabase
     .from("organization_members")
     .select("role, profiles(id, handle, display_name, avatar_url)")
-    .eq("org_id", org.id);
+    .eq("org_id", org.id)
+    .order("created_at"); // equal totals keep the order people joined in
 
   const members = (memberRows ?? [])
     .filter((m) => m.profiles)
@@ -87,11 +89,8 @@ export default async function OrgPage({ params }: { params: Promise<{ slug: stri
     });
   }
 
-  const totals = new Map<string, number>();
-  for (const b of burns) totals.set(b.handle, (totals.get(b.handle) ?? 0) + b.tokens);
-  const ranked = [...members].sort(
-    (a, b) => (totals.get(b.handle) ?? 0) - (totals.get(a.handle) ?? 0)
-  );
+  const totals = await teamTotals(org.id, supabase);
+  const ranked = [...members].sort((a, b) => (totals.get(b.id) ?? 0) - (totals.get(a.id) ?? 0));
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-8">
@@ -121,7 +120,7 @@ export default async function OrgPage({ params }: { params: Promise<{ slug: stri
                       {m.role === "owner" ? " · owner" : ""}
                     </div>
                   </div>
-                  <div className="font-display text-[15px] font-bold tabular">{compact(totals.get(m.handle) ?? 0)}</div>
+                  <div className="font-display text-[15px] font-bold tabular">{compact(totals.get(m.id) ?? 0)}</div>
                 </Link>
               </li>
             ))}
