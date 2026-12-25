@@ -47,7 +47,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       (after) => supabase.rpc("leaderboard", { p_limit: 49_000 }).gt("rank", after).order("rank"),
       (p) => String(p.rank),
       "0",
-    );
+    ).catch(() => []); // the other pages are still worth listing
     for (const p of people) {
       pages.push({
         url: `${SITE_URL}/u/${p.handle}`,

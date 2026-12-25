@@ -268,7 +268,7 @@ const peerTotals = unstable_cache(
   async (): Promise<[string, number][]> => {
     const supabase = createPublicSupabaseClient();
     if (!supabase) return [];
-    const since = new Date(Date.now() - 30 * DAY_MS).toISOString().slice(0, 10);
+    const since = new Date(Date.now() - 29 * DAY_MS).toISOString().slice(0, 10);
     const rows = await everyRow(
       (after) => supabase.from("burns").select("id, user_id, tokens").eq("source", "sync").gte("usage_day", since).gt("id", after).order("id"),
       (row) => row.id,
@@ -320,7 +320,7 @@ export const weekSnapshot = unstable_cache(
   async (): Promise<WeekSnapshot | null> => {
     const supabase = createPublicSupabaseClient();
     if (!supabase) return null;
-    const since = new Date(Date.now() - 7 * DAY_MS).toISOString().slice(0, 10);
+    const since = new Date(Date.now() - 6 * DAY_MS).toISOString().slice(0, 10);
     const data = await everyRow(
       (after) =>
         supabase

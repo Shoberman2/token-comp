@@ -205,10 +205,6 @@ end;
 $$;
 revoke all on function burnt_private.check_burn_size() from public, anon, authenticated;
 
-drop trigger if exists check_burn_size on public.burns;
-create trigger check_burn_size before insert or update of tokens, cost on public.burns
-  for each row execute function burnt_private.check_burn_size();
-
 -- Two computers that sync at the same moment each added up a day before the other's part was saved, so one of them was
 -- missing until the next sync. The second one now waits here, before it adds up.
 create or replace function burnt_private.one_sync_at_a_time()
@@ -225,3 +221,8 @@ revoke all on function burnt_private.one_sync_at_a_time() from public, anon, aut
 drop trigger if exists one_sync_at_a_time on public.sync_contributions;
 create trigger one_sync_at_a_time before insert or update on public.sync_contributions
   for each row execute function burnt_private.one_sync_at_a_time();
+
+-- Last, because sync writes its own table before this one: changing them in the other order could deadlock with it.
+drop trigger if exists check_burn_size on public.burns;
+create trigger check_burn_size before insert or update of tokens, cost on public.burns
+  for each row execute function burnt_private.check_burn_size();
