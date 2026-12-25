@@ -243,12 +243,20 @@ function todayKey() {
 }
 
 const PAGE = 1000;
+const FIRST_ID = "00000000-0000-0000-0000-000000000000";
 
-/** Every row of a query. Supabase returns at most 1,000 at a time, whatever limit() says, so the query needs a fixed order. */
-export async function everyRow<Row>(page: (from: number, to: number) => PromiseLike<{ data: Row[] | null; error: unknown }>): Promise<Row[]> {
+/**
+ * Every row of a query. Supabase returns at most 1,000 at a time, whatever limit() says. `page` asks for the rows after
+ * the last `key` seen, in its order, so rows that come and go meanwhile move no others. No two rows may share a key.
+ */
+export async function everyRow<Row>(
+  page: (after: string) => PromiseLike<{ data: Row[] | null; error: unknown }>,
+  key: (row: Row) => string,
+  first = FIRST_ID,
+): Promise<Row[]> {
   const rows: Row[] = [];
-  for (;;) {
-    const { data, error } = await page(rows.length, rows.length + PAGE - 1);
+  for (let after = first; ; after = key(rows[rows.length - 1])) {
+    const { data, error } = await page(after);
     if (error) throw error;
     rows.push(...(data ?? []));
     if ((data?.length ?? 0) < PAGE) return rows;
@@ -261,8 +269,9 @@ const peerTotals = unstable_cache(
     const supabase = createPublicSupabaseClient();
     if (!supabase) return [];
     const since = new Date(Date.now() - 30 * DAY_MS).toISOString().slice(0, 10);
-    const rows = await everyRow((from, to) =>
-      supabase.from("burns").select("user_id, tokens").eq("source", "sync").gte("usage_day", since).order("id").range(from, to),
+    const rows = await everyRow(
+      (after) => supabase.from("burns").select("id, user_id, tokens").eq("source", "sync").gte("usage_day", since).gt("id", after).order("id"),
+      (row) => row.id,
     );
     const totals = new Map<string, number>();
     for (const r of rows) totals.set(r.user_id, (totals.get(r.user_id) ?? 0) + num(r.tokens));
@@ -312,14 +321,16 @@ export const weekSnapshot = unstable_cache(
     const supabase = createPublicSupabaseClient();
     if (!supabase) return null;
     const since = new Date(Date.now() - 7 * DAY_MS).toISOString().slice(0, 10);
-    const data = await everyRow((from, to) =>
-      supabase
-        .from("burns")
-        .select("id, user_id, image_url, usage_day, tokens, cost, breakdown")
-        .eq("source", "sync")
-        .gte("usage_day", since)
-        .order("id")
-        .range(from, to),
+    const data = await everyRow(
+      (after) =>
+        supabase
+          .from("burns")
+          .select("id, user_id, image_url, usage_day, tokens, cost, breakdown")
+          .eq("source", "sync")
+          .gte("usage_day", since)
+          .gt("id", after)
+          .order("id"),
+      (row) => row.id,
     ).catch(() => null);
     if (!data) return null;
 

@@ -4,6 +4,7 @@ import { Avatar } from "@/components/Avatar";
 import { BurnCard } from "@/components/BurnCard";
 import { PageHeader } from "@/components/PageHeader";
 import { compact } from "@/lib/format";
+import { everyRow } from "@/lib/insights";
 import { createServerSupabaseClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { teamTotals } from "@/lib/store";
 import type { Burn } from "@/lib/types";
@@ -43,14 +44,20 @@ export default async function OrgPage({ params }: { params: Promise<{ slug: stri
     );
   }
 
-  const { data: memberRows } = await supabase
-    .from("organization_members")
-    .select("role, profiles(id, handle, display_name, avatar_url)")
-    .eq("org_id", org.id)
-    .order("created_at"); // equal totals keep the order people joined in
+  const memberRows = await everyRow(
+    (after) =>
+      supabase
+        .from("organization_members")
+        .select("user_id, role, created_at, profiles(id, handle, display_name, avatar_url)")
+        .eq("org_id", org.id)
+        .gt("user_id", after)
+        .order("user_id"),
+    (m) => m.user_id,
+  );
 
-  const members = (memberRows ?? [])
+  const members = memberRows
     .filter((m) => m.profiles)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at)) // equal totals keep the order people joined in
     .map((m) => ({
       role: m.role,
       id: m.profiles!.id,

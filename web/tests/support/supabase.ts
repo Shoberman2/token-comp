@@ -266,7 +266,7 @@ async function callFunction(tx: Tx, name: string, args: Row, params: URLSearchPa
   const keys = Object.keys(args);
   const list = keys.map((key, i) => `${column(key)} => $${i + 1}::${found.types[key]}`).join(", ");
   const values = keys.map((key) => (found.types[key] === "jsonb" ? JSON.stringify(args[key]) : args[key]));
-  const { rows } = await tx.query<Row>(`select ${found.table ? "*" : "r"} from public.${column(name)}(${list}) as r${tail(params)}`, values);
+  const { rows } = await tx.query<Row>(`select ${found.table ? "*" : "r"} from public.${column(name)}(${list}) as r${where(params)}${tail(params)}`, values);
   const results = found.table ? rows : rows.map((row) => row.r);
   return found.many ? results.slice(0, MAX_ROWS) : results[0] ?? null;
 }

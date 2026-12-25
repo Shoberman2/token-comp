@@ -92,18 +92,22 @@ export async function POST(req: Request) {
   }
 
   try {
-    const imageUrl = await saveImage(image, user.id, supabase);
+    const picture = await saveImage(image, user.id, supabase);
     const burn = await createBurn(
       {
         userId: user.id,
         tokens,
         cost,
         model: String(form.get("model") || "").trim() || undefined,
-        imageUrl,
+        imageUrl: picture.url,
         caption: caption || undefined,
       },
       supabase
-    );
+    ).catch(async (error) => {
+      // The post was refused: leave no picture behind. Without an answer (an empty code) it may have been stored.
+      if (error?.code !== "") await supabase.storage.from("burns").remove([picture.path]);
+      throw error;
+    });
 
     return NextResponse.json({ burn }, { status: 201 });
   } catch (error) {

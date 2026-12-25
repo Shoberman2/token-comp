@@ -46,6 +46,7 @@ describe("a screenshot", () => {
     expect((await send(ana, 0.4 * LIMIT)).status).toBe(201); // exactly the limit
     expect((await send(ana, 1)).status).toBe(400);
     expect(await stored(ana)).toEqual([0.4 * LIMIT, 0.6 * LIMIT, LIMIT]);
+    expect(await sql("select 1 from storage.objects")).toHaveLength(3); // the refused ones left no picture behind
   });
 
   it("needs a cost that is a number, up to $1,000,000", async () => {
@@ -86,20 +87,29 @@ describe("asking the database directly", () => {
 });
 
 describe("sync", () => {
-  it("still updates its post, also next to a screenshot at the limit", async () => {
+  it("and screenshots share one limit, whichever comes first", async () => {
     const ana = await person("ana");
     const laptop = await computer(ana, "device-laptop");
     await laptop(500);
     expect((await send(ana, LIMIT)).status).toBe(400); // the synced 500 count
-    expect((await send(ana, LIMIT - 500)).status).toBe(201);
+    expect((await send(ana, LIMIT - 1000)).status).toBe(201);
     expect((await laptop(900)).status).toBe(200);
-    expect(await stored(ana)).toEqual([900, LIMIT - 500]);
+    expect(await stored(ana)).toEqual([900, LIMIT - 1000]);
+    expect((await laptop(5000)).status).toBe(200); // never refused, but the day is full
+    expect(await stored(ana)).toEqual([1000, LIMIT - 1000]);
   });
 
-  it("holds a person's computers to the limit together", async () => {
+  it("still posts on a day that a screenshot filled up", async () => {
     const ana = await person("ana");
-    expect((await (await computer(ana, "device-one"))(LIMIT)).status).toBe(200);
-    expect(await (await computer(ana, "device-two"))(1)).toMatchObject({ status: 400, body: { error: TOO_MANY } });
+    await send(ana, LIMIT);
+    expect((await (await computer(ana, "device-late"))(700)).status).toBe(200);
+    expect(await stored(ana)).toEqual([1, LIMIT]); // a post needs at least one
+  });
+
+  it("holds a person's computers to the limit together, and refuses none of them", async () => {
+    const ana = await person("ana");
+    expect((await (await computer(ana, "device-one"))(0.6 * LIMIT)).status).toBe(200);
+    expect((await (await computer(ana, "device-two"))(0.6 * LIMIT)).status).toBe(200);
     expect(await stored(ana)).toEqual([LIMIT]);
   });
 
@@ -117,6 +127,7 @@ describe("sync", () => {
     expect(await stored(ana)).toEqual([before, before]);
     expect((await laptop(LIMIT)).status).toBe(200);
     expect(await stored(ana)).toEqual([before, before]);
-    expect((await (await computer(ana, "device-new"))(1)).status).toBe(400);
+    expect((await (await computer(ana, "device-new"))(1)).status).toBe(200);
+    expect(await stored(ana)).toEqual([before, before]);
   });
 });

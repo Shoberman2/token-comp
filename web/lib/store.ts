@@ -1,3 +1,4 @@
+import { everyRow } from "./insights";
 import { mergeModels, normalizeModelName } from "./models";
 import {
   followCounts,
@@ -217,9 +218,11 @@ export async function teamTotals(orgId: string, client?: ServerSupabaseClient | 
   const supabase = client ?? (await createServerSupabaseClient());
   if (!supabase) return new Map();
 
-  const { data, error } = await supabase.rpc("team_totals", { p_org: orgId });
-  if (error) throw error;
-  return new Map((data ?? []).map((row) => [row.user_id, Number(row.total_tokens)]));
+  const rows = await everyRow(
+    (after) => supabase.rpc("team_totals", { p_org: orgId }).gt("user_id", after).order("user_id"),
+    (row) => row.user_id,
+  );
+  return new Map(rows.map((row) => [row.user_id, Number(row.total_tokens)]));
 }
 
 /** The home feed: burns from people you follow, plus your own. */

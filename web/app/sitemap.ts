@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { createPublicSupabaseClient } from "@/lib/supabase/server";
 import { GUIDES } from "@/lib/guides";
+import { everyRow } from "@/lib/insights";
 import { SITE_URL } from "@/lib/site";
 import { TOOLS } from "@/lib/tools";
 
@@ -41,8 +42,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Public profiles of people who have posted at least once.
   const supabase = createPublicSupabaseClient();
   if (supabase) {
-    const { data: people } = await supabase.rpc("leaderboard", { p_limit: 1000 });
-    for (const p of people ?? []) {
+    // A site map holds 50,000 addresses.
+    const people = await everyRow(
+      (after) => supabase.rpc("leaderboard", { p_limit: 49_000 }).gt("rank", after).order("rank"),
+      (p) => String(p.rank),
+      "0",
+    );
+    for (const p of people) {
       pages.push({
         url: `${SITE_URL}/u/${p.handle}`,
         lastModified: new Date(p.last_burn_at),

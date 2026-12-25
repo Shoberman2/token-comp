@@ -107,7 +107,7 @@ describe("a team", () => {
     const { org } = (await call(createOrg, "POST", { as: vet, body: { name: "Everybody", visibility: "public" } })).body;
     await call(join, "POST", { as: busy, body: { code: org.join_code } });
     await call(join, "POST", { as: fan, body: { code: org.join_code } });
-    expect([...(await teamTotals(org.id, await client()))]).toEqual([[vet.id, 15_000_000], [busy.id, 150_800]]);
+    expect(await teamTotals(org.id, await client())).toEqual(new Map([[vet.id, 15_000_000], [busy.id, 150_800]]));
   });
 
   it("that is private adds up for its members only", async () => {
@@ -119,16 +119,30 @@ describe("a team", () => {
 
 it("reads every row of a long list once, not the first 1,000", async () => {
   const supabase = (await client())!;
-  const rows = await everyRow((from, to) => supabase.from("burns").select("id").eq("user_id", busy.id).order("id").range(from, to));
+  const rows = await everyRow(
+    (after) => supabase.from("burns").select("id").eq("user_id", busy.id).gt("id", after).order("id"),
+    (row) => row.id,
+  );
   expect(new Set(rows.map((r) => r.id)).size).toBe(1500);
   expect(rows).toHaveLength(1500);
-  await expect(everyRow(async () => ({ data: null, error: new Error("down") }))).rejects.toThrow("down");
+  await expect(everyRow(async () => ({ data: null, error: new Error("down") }), String)).rejects.toThrow("down");
 });
 
 it("the site map lists everybody who posted, not only those among the newest posts", async () => {
   const urls = (await sitemap()).map((page) => page.url);
   for (const who of [vet, busy]) expect(urls.filter((url) => url.endsWith(`/u/${who.handle}`))).toHaveLength(1);
   expect(urls.some((url) => url.endsWith(`/u/${fan.handle}`))).toBe(false);
+});
+
+it("a site map and a team hold more than 1,000 people", async () => {
+  const { org } = (await call(createOrg, "POST", { as: vet, body: { name: "Crowd", visibility: "public" } })).body;
+  await sql("insert into auth.users (id, email) select gen_random_uuid(), 'crowd' || n || '@example.com' from generate_series(1, 1100) n");
+  await sql("insert into public.profiles (id, handle, display_name) select id, split_part(email, '@', 1), 'Crowd' from auth.users where email like 'crowd%' on conflict (id) do nothing");
+  await sql("insert into public.organization_members (org_id, user_id) select $1, id from auth.users where email like 'crowd%'", [org.id]);
+  await sql("insert into public.burns (user_id, tokens, image_url) select id, 1, 'https://example.com/a.png' from auth.users where email like 'crowd%'");
+  expect((await sitemap()).filter((page) => page.url.includes("/u/crowd"))).toHaveLength(1100);
+  expect((await teamTotals(org.id, await client())).size).toBe(1101);
+  await sql("delete from auth.users where email like 'crowd%'");
 });
 
 // These change what the people above can see, so they come last.

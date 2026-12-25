@@ -2,7 +2,8 @@
 -- 1. The site added up the newest 1,000 posts, so older ones dropped out of ranks, totals, streaks
 --    and suggestions. These functions add up all of them. They run as whoever asks, so the row
 --    policies still decide which posts, people and teams count for that person.
--- 2. A screenshot could claim any number of tokens. It now has the daily limit that sync has.
+-- 2. A screenshot could claim any number of tokens. A person's posts of one day now share the limit
+--    that sync has.
 -- Safe to run again. Posts that are already stored are neither checked nor changed.
 
 /* ------------------------------ 1. Adding up ------------------------------ */
@@ -135,8 +136,7 @@ as $$
   from public.organization_members m
   join public.burns b on b.user_id = m.user_id
   where m.org_id = p_org
-  group by m.user_id
-  order by 2 desc, 1;
+  group by m.user_id;
 $$;
 
 revoke all on function public.burn_totals(timestamptz) from public, anon, authenticated;
@@ -172,31 +172,32 @@ as $$
 declare
   c_max_tokens constant bigint := 100000000000; -- a day, as in sync_usage()
   v_day date := coalesce(new.usage_day, (new.created_at at time zone 'utc')::date);
-  v_stored numeric;
+  v_others numeric; -- everything else the person has that day
+  v_synced bigint; -- the synced post of that day, which this may be replacing
 begin
+  -- One at a time per person, so posts sent together cannot all miss each other.
+  perform pg_advisory_xact_lock(hashtextextended(new.user_id::text, 0));
+  select coalesce(sum(b.tokens) filter (where new.source <> 'sync' or b.source <> 'sync'), 0),
+         max(b.tokens) filter (where b.source = 'sync')
+    into v_others, v_synced
+  from public.burns b
+  where b.user_id = new.user_id and b.id <> new.id
+    and coalesce(b.usage_day, (b.created_at at time zone 'utc')::date) = v_day;
+
   if new.source = 'sync' then
-    -- One row a day, checked on its own so that a screenshot can never block a sync. sync_usage()
-    -- limits each computer; this limits them together. A day stored above the limit may stay.
-    select max(b.tokens) into v_stored
-    from public.burns b
-    where b.user_id = new.user_id and b.source = 'sync' and b.usage_day = new.usage_day;
-    if new.tokens > greatest(c_max_tokens, v_stored) then
-      raise exception 'That is more tokens than one person can use in a day.' using errcode = '22023';
+    -- Sync is never refused, because that would lose the other days sent with it. It counts up to what is left of the
+    -- day: at least 1, which a post needs, and never less than it already had.
+    if tg_op = 'UPDATE' then
+      v_synced := old.tokens;
     end if;
+    new.tokens := greatest(least(new.tokens, c_max_tokens - v_others), v_synced, 1);
     return new;
   end if;
 
   if new.cost > 1000000 then -- also true for Infinity and NaN
     raise exception 'Enter a cost of at most $1,000,000.' using errcode = '22023';
   end if;
-
-  -- One at a time per person, so posts sent together cannot all miss each other.
-  perform pg_advisory_xact_lock(hashtextextended(new.user_id::text, 0));
-  select coalesce(sum(b.tokens), 0) into v_stored
-  from public.burns b
-  where b.user_id = new.user_id and b.id <> new.id
-    and coalesce(b.usage_day, (b.created_at at time zone 'utc')::date) = v_day;
-  if v_stored + new.tokens > c_max_tokens then
+  if v_others + new.tokens > c_max_tokens then
     raise exception 'That is more tokens than one person can use in a day.' using errcode = '22023';
   end if;
   return new;
@@ -207,3 +208,20 @@ revoke all on function burnt_private.check_burn_size() from public, anon, authen
 drop trigger if exists check_burn_size on public.burns;
 create trigger check_burn_size before insert or update of tokens, cost on public.burns
   for each row execute function burnt_private.check_burn_size();
+
+-- Two computers that sync at the same moment each added up a day before the other's part was saved, so one of them was
+-- missing until the next sync. The second one now waits here, before it adds up.
+create or replace function burnt_private.one_sync_at_a_time()
+returns trigger
+language plpgsql set search_path = ''
+as $$
+begin
+  perform pg_advisory_xact_lock(hashtextextended(new.user_id::text, 0));
+  return new;
+end;
+$$;
+revoke all on function burnt_private.one_sync_at_a_time() from public, anon, authenticated;
+
+drop trigger if exists one_sync_at_a_time on public.sync_contributions;
+create trigger one_sync_at_a_time before insert or update on public.sync_contributions
+  for each row execute function burnt_private.one_sync_at_a_time();
