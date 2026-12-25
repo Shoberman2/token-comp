@@ -167,6 +167,7 @@ struct PublicProfileSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var profile: UserProfile?
+    @State private var following = false
     @State private var error: String?
 
     var body: some View {
@@ -187,6 +188,11 @@ struct PublicProfileSheet: View {
                         }
                         if let bio = profile.bio, !bio.isEmpty {
                             Text(bio).foregroundStyle(Palette.fog)
+                        }
+                        Text("\(profile.followers) follower\(profile.followers == 1 ? "" : "s") · \(profile.following) following")
+                            .font(.geist(.callout)).foregroundStyle(Palette.fog)
+                        if let id = profile.id, id != model.profile?.id {
+                            ConnectBar(profile: profile, isFollowing: following) { await load() }
                         }
                         ForEach(profile.burns) { burn in
                             BurnCardView(burn: burn, onBlock: { dismiss() }, onReport: { await load() })
@@ -212,7 +218,9 @@ struct PublicProfileSheet: View {
 
     private func load() async {
         do {
-            profile = try await API.profile(handle: handle)
+            let person = try await model.person(handle: handle)
+            following = person.isFollowing
+            profile = person.profile
         } catch {
             self.error = error.localizedDescription
         }

@@ -35,9 +35,7 @@ export function NudgeBanner() {
     <div className="rise flex items-center justify-between gap-3 rounded-[20px] bg-panel-2 py-3 pl-5 pr-3 lg:max-w-[640px] xl:max-w-[640px]">
       <div className="flex min-w-0 items-center gap-2.5 text-[15px]">
         <Flame size={16} className="shrink-0 text-fog" />
-        <span className="truncate text-fog">
-          <span className="font-semibold text-bone">{label}</span>
-        </span>
+        <span className="min-w-0 font-semibold text-bone [overflow-wrap:anywhere]">{label}</span>
       </div>
       <Link
         href="/start"

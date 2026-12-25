@@ -110,7 +110,7 @@ struct UsageView: View {
                         gettingStarted
                     } else {
                         let trends = UsageTrends(days: model.usage, rank: model.usageRank)
-                        DailyWallet(records: model.usage, handle: model.profile?.handle, inviteURL: inviteURL)
+                        DailyWallet(records: model.usage, handle: model.profile?.handle, inviteURL: model.inviteURL)
                             .id("wallet")
                         rangePicker
                         totals
@@ -151,17 +151,6 @@ struct UsageView: View {
     }
 
     private var summary: UsageSummary { UsageSummary(inRange) }
-
-    /// The owner's invite link (the same /join link as the web Invite pop-up), else their public profile.
-    private var inviteURL: URL {
-        if let code = model.profile?.joinCode, !code.isEmpty {
-            return AppConfig.baseURL.appending(path: "join/\(code)")
-        }
-        if let handle = model.profile?.handle, !handle.isEmpty {
-            return AppConfig.baseURL.appending(path: "u/\(handle)")
-        }
-        return AppConfig.baseURL
-    }
 
     // MARK: Sections
 

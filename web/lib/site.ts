@@ -9,3 +9,6 @@ export const COMPANY_URL = "https://www.sparktechstudio.com";
 export const SITE_URL = "https://www.aitokenmaxxing.co";
 export const SITE_HOST = "www.aitokenmaxxing.co";
 export const SITE_NAME = "aitokenmaxxing";
+
+/** Where the iPhone app sends its API calls. */
+export const APP_API_HOST = "burnt-delta.vercel.app";

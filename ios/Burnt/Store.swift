@@ -7,6 +7,10 @@ final class AppModel {
     var range: Timeframe = .day
     var entries: [RankEntry] = []
     var feed: [Burn] = []
+    var suggestions: [Suggestion] = []
+    var nudges: [Nudge] = []
+    /// Follows changed in this session, until the server is asked again.
+    private(set) var followChanges: [String: Bool] = [:]
     var stats: Stats?
     var me: Me?
     var profile: UserProfile?
@@ -83,6 +87,50 @@ final class AppModel {
         } catch {
             if request == feedRequest { loadError = friendly(error) }
         }
+        await loadPeople()
+    }
+
+    /// People to follow and today's nudges. Extras beside the feed, so a failure leaves them as they were.
+    private func loadPeople() async {
+        let generation = accountGeneration
+        async let people = try? API.suggestions()
+        async let waiting = try? API.nudges()
+        let (nextPeople, nextNudges) = await (people, waiting)
+        guard generation == accountGeneration else { return }
+        if let nextPeople {
+            suggestions = nextPeople
+            for person in nextPeople { followChanges[person.handle] = nil }
+        }
+        if let nextNudges { nudges = nextNudges }
+    }
+
+    /// Shows the change right away and takes it back if the server refuses. The list of people keeps
+    /// its order until the next refresh, so a tile doesn't vanish under a finger.
+    func setFollow(handle: String, on: Bool) async throws {
+        let generation = accountGeneration
+        let before = followChanges[handle]
+        followChanges[handle] = on
+        do {
+            try await API.setFollow(handle: handle, on: on)
+        } catch {
+            if generation == accountGeneration { followChanges[handle] = before }
+            throw error
+        }
+        guard generation == accountGeneration else { return }
+        // The feed is made of the people you follow. A failed reload keeps the posts on screen.
+        feedRequest += 1
+        let request = feedRequest
+        let nextFeed = try? await API.feed()
+        guard request == feedRequest else { return }
+        if let nextFeed { feed = nextFeed }
+        loadingFeed = false
+    }
+
+    /// A fresh answer from the server replaces what was changed here.
+    func person(handle: String) async throws -> (profile: UserProfile, isFollowing: Bool) {
+        let person = try await API.person(handle: handle)
+        followChanges[handle] = nil
+        return person
     }
 
     /// The signed-in person's synced days, newest first.
@@ -239,6 +287,9 @@ final class AppModel {
         usageLoaded = false
         usageFailed = false
         feed = []
+        suggestions = []
+        nudges = []
+        followChanges = [:]
         entries = []
         stats = nil
         loadingAccount = false
@@ -262,6 +313,7 @@ final class AppModel {
         try await API.setBlock(userId: userId, blocked: true)
         feed.removeAll { $0.userId == userId }
         entries.removeAll { $0.handle == handle }
+        suggestions.removeAll { $0.handle == handle }
         moderationNotice = "Blocked @\(handle)."
     }
 

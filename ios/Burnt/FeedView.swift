@@ -12,10 +12,25 @@ struct FeedView: View {
                         Text("Feed").font(.display(26, .bold)).foregroundStyle(Palette.bone)
                         Text("Burns from people you follow").font(.geist(.subheadline)).foregroundStyle(Palette.fog)
                     }
-                    Spacer()
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
                     StreakChip(me: model.me).fixedSize()
+                    ShareLink(item: model.inviteURL, subject: Text("Join me on aitokenmaxxing"),
+                              message: Text("Compare token wallets with me on aitokenmaxxing.")) {
+                        Text("Invite").font(.geist(.subheadline, .semibold)).foregroundStyle(Palette.bone)
+                            .padding(.horizontal, 18).frame(minHeight: 44)
+                            .background(Palette.ash, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Invite a friend")
                 }
                 .padding(.top, 6)
+
+                NudgeNote(nudges: model.nudges)
+
+                if !model.suggestions.isEmpty {
+                    PeopleRail(people: model.suggestions) { selectedProfile = ProfileSelection(handle: $0) }
+                }
 
                 if let notice = model.moderationNotice {
                     Text(notice).foregroundStyle(Palette.fog)
@@ -124,7 +139,7 @@ struct BurnCardView: View {
                     .foregroundStyle(Palette.fog)
                 Spacer()
                 ShareLink(
-                    item: AppConfig.baseURL.appending(path: "b/\(burn.id)"),
+                    item: AppConfig.websiteURL.appending(path: "b/\(burn.id)"),
                     subject: Text("\(burn.displayName)'s daily burn"),
                     message: Text("@\(burn.handle) burned \(compact(burn.tokens)) AI tokens today.")
                 ) {
@@ -159,7 +174,7 @@ struct SharePreviewSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private var publicURL: URL {
-        AppConfig.baseURL.appending(path: "b/\(burn.id)")
+        AppConfig.websiteURL.appending(path: "b/\(burn.id)")
     }
 
     var body: some View {

@@ -218,7 +218,7 @@ private struct AuthView: View {
                 }
                 .disabled(!canSubmit)
 
-                Link("Reset password on web", destination: AppConfig.baseURL.appending(path: "login"))
+                Link("Reset password on web", destination: AppConfig.websiteURL.appending(path: "login"))
                     .font(.geist(.callout))
                     .foregroundStyle(Palette.fog)
                     .frame(minHeight: 44)
@@ -369,7 +369,7 @@ private struct AccountEditor: View {
     @State private var saved = false
 
     private var publicURL: URL {
-        AppConfig.baseURL.appending(path: "u/\(handle.isEmpty ? profile.handle : handle)")
+        AppConfig.websiteURL.appending(path: "u/\(handle.isEmpty ? profile.handle : handle)")
     }
 
     var body: some View {

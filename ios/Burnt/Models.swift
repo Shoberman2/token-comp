@@ -88,6 +88,23 @@ struct BlockedPerson: Decodable, Identifiable {
 
 struct ProfileResponse: Codable {
     let profile: UserProfile?
+    var isFollowing: Bool? = nil
+}
+
+/// Someone the signed-in person doesn't follow yet.
+struct Suggestion: Codable, Identifiable, Hashable {
+    var id: String { handle }
+    let handle: String
+    let displayName: String
+    let avatarUrl: String?
+    let totalTokens: Int
+    let posts: Int
+}
+
+/// A friend who asked the signed-in person to sync today.
+struct Nudge: Codable, Hashable {
+    let handle: String
+    let displayName: String
 }
 
 struct ModelsResponse: Codable {
