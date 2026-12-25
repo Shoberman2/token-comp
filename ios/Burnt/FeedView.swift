@@ -10,7 +10,7 @@ struct FeedView: View {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Feed").font(.display(26, .bold)).foregroundStyle(Palette.bone)
-                        Text("Burns from people you follow").font(.geist(.subheadline)).foregroundStyle(Palette.fog)
+                        Text(model.feedIsEveryone ? "The latest burns from everyone" : "Burns from people you follow").font(.geist(.subheadline)).foregroundStyle(Palette.fog)
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)

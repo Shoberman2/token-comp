@@ -12,15 +12,18 @@ export function FriendsDialog({ followers, following }: { followers: number; fol
   const title = useRef<HTMLHeadingElement>(null);
   const [lists, setLists] = useState<FollowLists | null>(null);
   const [failed, setFailed] = useState(false);
+  const latest = useRef(0);
 
   async function load() {
+    const request = ++latest.current;
     setFailed(false);
     try {
       const res = await fetch("/api/follow");
       if (!res.ok) throw new Error();
-      setLists((await res.json()) as FollowLists);
+      const next = (await res.json()) as FollowLists;
+      if (request === latest.current) setLists(next);
     } catch {
-      setFailed(true);
+      if (request === latest.current) setFailed(true);
     }
   }
 
@@ -73,19 +76,20 @@ export function FriendsDialog({ followers, following }: { followers: number; fol
               <X size={18} />
             </button>
           </div>
-          {lists ? (
-            <>
-              <People title="Following" people={lists.following} empty="You don't follow anyone yet." />
-              <People title="Followers" people={lists.followers} empty="Nobody follows you yet." />
-            </>
-          ) : failed ? (
+          {failed ? (
             <div role="alert" className="flex flex-col items-start gap-4 text-[16px] text-fog">
               Could not load your friends.
               <button type="button" onClick={load} className="btn btn-soft btn-md">
                 Try again
               </button>
             </div>
-          ) : (
+          ) : null}
+          {lists ? (
+            <>
+              <People title="Following" people={lists.following} empty="You don't follow anyone yet." />
+              <People title="Followers" people={lists.followers} empty="Nobody follows you yet." />
+            </>
+          ) : failed ? null : (
             <div className="h-32 animate-pulse rounded-[20px] bg-panel-2" aria-busy aria-label="Loading your friends" />
           )}
         </div>

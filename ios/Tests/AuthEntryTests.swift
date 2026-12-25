@@ -60,11 +60,38 @@ enum AuthEntryTests {
 
         // Unfollowing drops their posts even when the feed can't reload.
         await model.loadFeed()
-        precondition(model.feed.map(\.handle) == ["ana"])
+        precondition(model.feed.map(\.handle) == ["ana"] && !model.feedIsEveryone)
         API.feedOffline = true
+        API.friendsOffline = true
         try await model.setFollow(handle: "ana", on: false)
         precondition(model.feed.isEmpty && !model.loadingFeed)
+        // The saved change shows in the friends list even when that can't reload either.
+        precondition(model.friends?.following.map(\.handle) == ["dan"] && model.friendsFailed)
+        try await model.setFollow(handle: "ana", on: true)
+        precondition(model.friends?.following.map(\.handle) == ["ana", "dan"])
         API.feedOffline = false
+        API.friendsOffline = false
+        await model.loadFeed()
+        precondition(!model.friendsFailed && model.feed.count == 1)
+
+        // A block clears someone everywhere, also from answers asked for before it.
+        API.holdFriends = true
+        let refresh = Task { await model.loadFeed() }
+        while API.pendingFriends == nil { await Task.yield() }
+        try await model.block(userId: "ana-id", handle: "ana")
+        API.holdFriends = false
+        API.pendingFriends?.resume()
+        await refresh.value
+        precondition(model.feed.isEmpty && model.suggestions.isEmpty && model.follows["ana"] == nil)
+        precondition(model.friends?.following.map(\.handle) == ["dan"])
+        API.following = ["dan"]
+        await model.loadFeed()
+        precondition(model.feedIsEveryone && !model.friendsFailed)
+
+        // A block still being saved when the account changes says nothing to the next one.
+        API.holdBlock = true
+        let blocking = Task { try await model.block(userId: "x", handle: "ben") }
+        while API.pendingBlock == nil { await Task.yield() }
 
         // One nudge a friend a day.
         precondition(!model.nudgedToday("dan"))
@@ -93,6 +120,10 @@ enum AuthEntryTests {
         API.pendingPerson?.resume()
         let late = try? await stale.value
         precondition(late == nil && model.follows.isEmpty)
+        API.holdBlock = false
+        API.pendingBlock?.resume()
+        try await blocking.value
+        precondition(model.moderationNotice == nil)
 
         // A stored credential alone must never grant entry.
         let returning = AppModel()
@@ -170,11 +201,12 @@ struct ProfileUpdate {}
     static func stats() async throws -> Stats { Stats(burned: 0, posts: 0, burners: 0) }
     static func models() async throws -> [String] { calls.append("models"); return [] }
     static func leaderboard(_ range: Timeframe) async throws -> [RankEntry] { calls.append("board"); return [] }
-    static func feed() async throws -> [Burn] {
+    static func feed() async throws -> FeedResponse {
         calls.append("feed")
         if feedOffline { throw URLError(.notConnectedToInternet) }
-        return following.contains("ana") ? [Burn(id: "1", handle: "ana", displayName: "Ana", avatar: "", avatarUrl: nil, tokens: 1,
+        let posts = following.contains("ana") ? [Burn(id: "1", userId: "ana-id", handle: "ana", displayName: "Ana", avatar: "", avatarUrl: nil, tokens: 1,
                                                  cost: nil, model: nil, imageUrl: "", caption: nil, createdAt: "")] : []
+        return FeedResponse(burns: posts, discover: posts.isEmpty)
     }
     static var refuseFollow = false
     static var feedOffline = false
@@ -194,8 +226,14 @@ struct ProfileUpdate {}
         if holdPerson { await withCheckedContinuation { pendingPerson = $0 } }
         return answer
     }
+    static var friendsOffline = false
+    static var holdFriends = false
+    static var pendingFriends: CheckedContinuation<Void, Never>?
     static func friends() async throws -> FriendLists {
-        FriendLists(following: following.map { Friend(handle: $0, displayName: $0, avatarUrl: nil) }, followers: [])
+        if friendsOffline { throw URLError(.notConnectedToInternet) }
+        let following = following
+        if holdFriends { await withCheckedContinuation { pendingFriends = $0 } }
+        return FriendLists(following: following.map { Friend(handle: $0, displayName: $0, avatarUrl: nil) }, followers: [])
     }
     static func nudge(handle: String) async throws {}
     static func suggestions() async throws -> [Suggestion] {
@@ -204,5 +242,9 @@ struct ProfileUpdate {}
     static func nudges() async throws -> [Nudge] { [Nudge(handle: "ben", displayName: "Ben")] }
     static func updateProfile(_ update: ProfileUpdate) async throws -> UserProfile { try await profile() }
     static func uploadAvatar(_ data: Data) async throws -> String { "" }
-    static func setBlock(userId: String, blocked: Bool) async throws {}
+    static var holdBlock = false
+    static var pendingBlock: CheckedContinuation<Void, Never>?
+    static func setBlock(userId: String, blocked: Bool) async throws {
+        if holdBlock { await withCheckedContinuation { pendingBlock = $0 } }
+    }
 }

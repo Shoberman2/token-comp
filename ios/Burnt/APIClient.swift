@@ -83,9 +83,9 @@ enum API {
         return try decode(LeaderboardResponse.self, from: data).entries
     }
 
-    static func feed() async throws -> [Burn] {
+    static func feed() async throws -> FeedResponse {
         let data = try await get("api/feed", authorized: SessionStore.load() != nil)
-        return try decode(FeedResponse.self, from: data).burns
+        return try decode(FeedResponse.self, from: data)
     }
 
     static func stats() async throws -> Stats {

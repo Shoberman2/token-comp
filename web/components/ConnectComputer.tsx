@@ -100,7 +100,7 @@ export function ConnectComputer({
           type="button"
           onClick={connect}
           disabled={status === "connecting"}
-          className="btn btn-primary btn-md"
+          className="btn btn-primary btn-md h-auto! min-h-11 py-3! leading-snug! whitespace-normal! [overflow-wrap:anywhere]"
         >
           {status === "connecting" ? "Connecting…" : `Connect ${name}`}
         </button>

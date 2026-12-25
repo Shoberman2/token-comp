@@ -78,6 +78,8 @@ struct LeaderboardResponse: Codable {
 
 struct FeedResponse: Codable {
     let burns: [Burn]
+    /// True when nobody you follow has posted, so these are everyone's posts.
+    var discover: Bool? = nil
 }
 
 struct BlockedPerson: Decodable, Identifiable {

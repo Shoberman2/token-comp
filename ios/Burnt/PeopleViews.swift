@@ -189,8 +189,8 @@ struct FriendsButton: View {
     @State private var showing = false
 
     var body: some View {
-        let followers = model.friends?.followers.count ?? profile.followers
-        let following = model.friends?.following.count ?? profile.following
+        let followers = count(model.friends?.followers, else: profile.followers)
+        let following = count(model.friends?.following, else: profile.following)
         Button { showing = true } label: {
             Text("\(followers) follower\(followers == 1 ? "" : "s") · \(following) following")
                 .font(.geist(.callout, .semibold)).foregroundStyle(Palette.bone)
@@ -201,25 +201,33 @@ struct FriendsButton: View {
         .accessibilityHint("Shows your friends")
         .sheet(isPresented: $showing) { FriendsSheet() }
     }
+
+    /// The list is newer than the profile, but holds at most 200 people.
+    private func count(_ list: [Friend]?, else total: Int) -> Int {
+        guard let list else { return total }
+        return list.count < 200 ? list.count : max(list.count, total)
+    }
 }
 
 private struct FriendsSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var selected: ProfileSelection?
-    @State private var failed = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
+                    if model.friendsFailed {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Couldn’t load your friends.").foregroundStyle(Palette.fog)
+                            Button { Task { await model.loadFriends() } } label: { Text("Try again").primaryButton() }
+                        }
+                    }
                     if let friends = model.friends {
                         people("Following", friends.following, empty: "You don’t follow anyone yet.")
                         people("Followers", friends.followers, empty: "Nobody follows you yet.")
-                    } else if failed {
-                        Text("Couldn’t load your friends.").foregroundStyle(Palette.fog)
-                        Button { Task { await load() } } label: { Text("Try again").primaryButton() }
-                    } else {
+                    } else if !model.friendsFailed {
                         ProgressView().tint(Palette.bone).frame(maxWidth: .infinity)
                     }
                 }
@@ -230,16 +238,11 @@ private struct FriendsSheet: View {
             .navigationTitle("Your Friends")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
-            .refreshable { await load() }
-            .task { await load() }
+            .refreshable { await model.loadFriends() }
+            .task { await model.loadFriends() }
         }
         .tint(Palette.bone)
         .sheet(item: $selected) { PublicProfileSheet(handle: $0.handle) }
-    }
-
-    private func load() async {
-        failed = false
-        failed = !(await model.loadFriends())
     }
 
     private func people(_ title: String, _ list: [Friend], empty: String) -> some View {
