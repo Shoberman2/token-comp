@@ -13,7 +13,7 @@ export async function saveImage(
   file: File,
   userId: string,
   supabase: ServerSupabaseClient
-): Promise<string> {
+): Promise<{ url: string; path: string }> {
   const ext = extFromType(file.type || "image/jpeg");
   const path = `${userId}/${nanoid(14)}.${ext}`;
   const { data, error } = await supabase.storage.from("burns").upload(path, file, {
@@ -24,7 +24,7 @@ export async function saveImage(
   if (error) throw error;
 
   const { data: publicData } = supabase.storage.from("burns").getPublicUrl(data.path);
-  return publicData.publicUrl;
+  return { url: publicData.publicUrl, path: data.path };
 }
 
 // Include replaced avatars and uploads that never made it into a post.

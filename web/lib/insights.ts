@@ -242,21 +242,39 @@ function todayKey() {
   return new Date().toISOString().slice(0, 10);
 }
 
+const PAGE = 1000;
+const FIRST_ID = "00000000-0000-0000-0000-000000000000";
+
+/**
+ * Every row of a query. Supabase returns at most 1,000 at a time, whatever limit() says. `page` asks for the rows after
+ * the last `key` seen, in its order, so rows that come and go meanwhile move no others. No two rows may share a key.
+ */
+export async function everyRow<Row>(
+  page: (after: string) => PromiseLike<{ data: Row[] | null; error: unknown }>,
+  key: (row: Row) => string,
+  first = FIRST_ID,
+): Promise<Row[]> {
+  const rows: Row[] = [];
+  for (let after = first; ; after = key(rows[rows.length - 1])) {
+    const { data, error } = await page(after);
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if ((data?.length ?? 0) < PAGE) return rows;
+  }
+}
+
 /** Totals per person over the last 30 days, for "more than X% of people". */
 const peerTotals = unstable_cache(
   async (): Promise<[string, number][]> => {
     const supabase = createPublicSupabaseClient();
     if (!supabase) return [];
-    const since = new Date(Date.now() - 30 * DAY_MS).toISOString().slice(0, 10);
-    const { data, error } = await supabase
-      .from("burns")
-      .select("user_id, tokens")
-      .eq("source", "sync")
-      .gte("usage_day", since)
-      .limit(20000);
-    if (error) throw error;
+    const since = new Date(Date.now() - 29 * DAY_MS).toISOString().slice(0, 10);
+    const rows = await everyRow(
+      (after) => supabase.from("burns").select("id, user_id, tokens").eq("source", "sync").gte("usage_day", since).lte("usage_day", todayKey()).gt("id", after).order("id"),
+      (row) => row.id,
+    );
     const totals = new Map<string, number>();
-    for (const r of data ?? []) totals.set(r.user_id, (totals.get(r.user_id) ?? 0) + num(r.tokens));
+    for (const r of rows) totals.set(r.user_id, (totals.get(r.user_id) ?? 0) + num(r.tokens));
     return [...totals.entries()];
   },
   ["peer-totals-30d"],
@@ -302,14 +320,20 @@ export const weekSnapshot = unstable_cache(
   async (): Promise<WeekSnapshot | null> => {
     const supabase = createPublicSupabaseClient();
     if (!supabase) return null;
-    const since = new Date(Date.now() - 7 * DAY_MS).toISOString().slice(0, 10);
-    const { data, error } = await supabase
-      .from("burns")
-      .select("id, user_id, image_url, usage_day, tokens, cost, breakdown")
-      .eq("source", "sync")
-      .gte("usage_day", since)
-      .limit(5000);
-    if (error || !data) return null;
+    const since = new Date(Date.now() - 6 * DAY_MS).toISOString().slice(0, 10);
+    const data = await everyRow(
+      (after) =>
+        supabase
+          .from("burns")
+          .select("id, user_id, image_url, usage_day, tokens, cost, breakdown")
+          .eq("source", "sync")
+          .gte("usage_day", since)
+          .lte("usage_day", todayKey()) // east of UTC it may be tomorrow already
+          .gt("id", after)
+          .order("id"),
+      (row) => row.id,
+    ).catch(() => null);
+    if (!data) return null;
 
     const people = new Map<string, { tokens: number; models: Map<string, number> }>();
     const models = new Map<string, number>();

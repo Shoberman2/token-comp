@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import { PGlite, types } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { afterAll, beforeAll, vi } from "vitest";
 
@@ -18,10 +18,11 @@ let db: PGlite;
 /** Call once at the top of a test file. */
 export function startSupabase() {
   beforeAll(async () => {
-    db = await PGlite.create({ extensions: { pgcrypto } });
+    // Dates and numerics as PostgREST writes them: "2026-12-24" and a number.
+    db = await PGlite.create({ extensions: { pgcrypto }, parsers: { [types.DATE]: String, [types.NUMERIC]: Number } });
     await db.exec(readFileSync(path.join(__dirname, "project.sql"), "utf8"));
     for (const file of readdirSync(migrations).filter((name) => name.endsWith(".sql")).sort()) {
-      await db.exec(readFileSync(path.join(migrations, file), "utf8"));
+      await migrate(file);
     }
     vi.stubGlobal("fetch", answer);
   });
@@ -29,6 +30,11 @@ export function startSupabase() {
     vi.unstubAllGlobals();
     await db.close();
   });
+}
+
+/** Runs one migration, as on a database that already has posts. */
+export async function migrate(file: string) {
+  await db.exec(readFileSync(path.join(migrations, file), "utf8"));
 }
 
 /** Straight to the database, past every rule. For setting things up and looking at what was stored. */
@@ -185,6 +191,8 @@ async function storage(tx: Tx, url: URL, method: string, headers: Headers, body:
   return Response.json({ Id: rows[0].id, Key: `${bucket}/${name}` });
 }
 
+/** Supabase sends at most this many rows, whatever the limit in the request. */
+const MAX_ROWS = 1000;
 const OPERATORS: Record<string, string> = { eq: "=", neq: "<>", gt: ">", gte: ">=", lt: "<", lte: "<=", ilike: "ilike" };
 const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
 const column = (value: string) => `"${value.trim().replaceAll('"', '""')}"`;
@@ -246,7 +254,7 @@ async function rest(tx: Tx, url: URL, method: string, headers: Headers, body: Ro
     if (rows.length !== 1) throw new ServiceError(406, "PGRST116", `The result contains ${rows.length} rows`);
     return Response.json(rows[0]);
   }
-  return Response.json(rows);
+  return Response.json(rows.slice(0, MAX_ROWS));
 }
 
 async function callFunction(tx: Tx, name: string, args: Row, params: URLSearchParams): Promise<unknown> {
@@ -258,7 +266,7 @@ async function callFunction(tx: Tx, name: string, args: Row, params: URLSearchPa
   const keys = Object.keys(args);
   const list = keys.map((key, i) => `${column(key)} => $${i + 1}::${found.types[key]}`).join(", ");
   const values = keys.map((key) => (found.types[key] === "jsonb" ? JSON.stringify(args[key]) : args[key]));
-  const { rows } = await tx.query<Row>(`select ${found.table ? "*" : "r"} from public.${column(name)}(${list}) as r${tail(params)}`, values);
+  const { rows } = await tx.query<Row>(`select ${found.table ? "*" : "r"} from public.${column(name)}(${list}) as r${where(params)}${tail(params)}`, values);
   const results = found.table ? rows : rows.map((row) => row.r);
-  return found.many ? results : results[0] ?? null;
+  return found.many ? results.slice(0, MAX_ROWS) : results[0] ?? null;
 }

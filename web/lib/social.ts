@@ -42,24 +42,6 @@ export function rowToUser(row: ProfileRow): User {
 
 /* ---------------------------------- users --------------------------------- */
 
-export async function listUsers(client?: ServerSupabaseClient | null): Promise<User[]> {
-  if (isSupabaseConfigured()) {
-    const supabase = client ?? (await createServerSupabaseClient());
-    if (!supabase) return [];
-
-    const { data, error } = await supabase
-      .from("profiles")
-      .select(PROFILE_COLUMNS)
-      .order("created_at", { ascending: false })
-      .limit(200);
-
-    if (error) throw error;
-    return (data ?? []).map(rowToUser);
-  }
-
-  return [];
-}
-
 export async function getUser(
   handle: string,
   client?: ServerSupabaseClient | null
@@ -161,32 +143,6 @@ export function profileSaveError(error: unknown): { message: string; status: num
 }
 
 /* --------------------------------- follows -------------------------------- */
-
-export async function getFollowing(handle: string, client?: ServerSupabaseClient | null): Promise<string[]> {
-  const h = normalizeHandle(handle);
-
-  if (isSupabaseConfigured()) {
-    const supabase = client ?? (await createServerSupabaseClient());
-    const user = await getUser(h, supabase);
-    if (!supabase || !user?.id) return [];
-
-    const { data, error } = await supabase.from("follows").select("following_id").eq("follower_id", user.id);
-    if (error) throw error;
-
-    const ids = (data ?? []).map((f) => f.following_id);
-    if (ids.length === 0) return [];
-
-    const { data: profiles, error: profilesError } = await supabase
-      .from("profiles")
-      .select("handle")
-      .in("id", ids);
-    if (profilesError) throw profilesError;
-
-    return (profiles ?? []).map((p) => p.handle);
-  }
-
-  return [];
-}
 
 export async function getFollowers(handle: string): Promise<string[]> {
   const h = normalizeHandle(handle);
