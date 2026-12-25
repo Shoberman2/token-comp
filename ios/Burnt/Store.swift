@@ -7,6 +7,23 @@ final class AppModel {
     var range: Timeframe = .day
     var entries: [RankEntry] = []
     var feed: [Burn] = []
+    /// The feed shows everyone while the people you follow have no posts.
+    private(set) var feedIsEveryone = false
+    var suggestions: [Suggestion] = []
+    var nudges: [Nudge] = []
+    private(set) var friends: FriendLists?
+    private(set) var friendsFailed = false
+    /// Who the signed-in person follows, by handle. The one place every follow button reads.
+    private(set) var follows: [String: Bool] = [:]
+    /// Follows being saved. One change per person at a time, so the last tap wins.
+    private(set) var followsPending: Set<String> = []
+    /// Goes up when a follow changes here, so an answer asked for before that is ignored.
+    private var followVersion: [String: Int] = [:]
+    /// Goes up with every follow or block here. Lists asked for before that are out of date.
+    private var peopleVersion = 0
+    /// Names and pictures seen so far, to add someone to the friends list right away.
+    private var known: [String: Friend] = [:]
+    private var nudgedOn: [String: String] = [:]
     var stats: Stats?
     var me: Me?
     var profile: UserProfile?
@@ -29,6 +46,8 @@ final class AppModel {
     var moderationNotice: String?
     private var feedRequest = 0
     private var boardRequest = 0
+    private var friendsRequest = 0
+    private var friendsAnswered = 0
 
 
     private var accountGeneration = 0
@@ -78,11 +97,132 @@ final class AppModel {
         do {
             let nextFeed = try await API.feed()
             guard request == feedRequest else { return }
-            feed = nextFeed
+            feed = nextFeed.burns
+            feedIsEveryone = nextFeed.discover ?? false
             loadError = nil
         } catch {
             if request == feedRequest { loadError = friendly(error) }
         }
+        await loadPeople()
+    }
+
+    /// People to follow, friends and today's nudges. Extras beside the feed, so a failure leaves
+    /// them as they were.
+    private func loadPeople() async {
+        let generation = accountGeneration
+        let versions = followVersion
+        let version = peopleVersion
+        async let people = try? API.suggestions()
+        async let waiting = try? API.nudges()
+        async let lists: Void = loadFriends()
+        let (nextPeople, nextNudges, _) = await (people, waiting, lists)
+        guard generation == accountGeneration, version == peopleVersion else { return }
+        if let nextPeople {
+            suggestions = nextPeople
+            for person in nextPeople {
+                learn(person.handle, false, asOf: versions)
+                known[person.handle] = Friend(handle: person.handle, displayName: person.displayName, avatarUrl: person.avatarUrl)
+            }
+        }
+        if let nextNudges { nudges = nextNudges }
+    }
+
+    /// Reads who you follow and who follows you. A failure keeps the lists already shown.
+    func loadFriends() async {
+        guard isAuthenticated else { return }
+        let generation = accountGeneration
+        let versions = followVersion
+        let version = peopleVersion
+        friendsRequest += 1
+        let request = friendsRequest
+        let next = try? await API.friends()
+        guard generation == accountGeneration else { return }
+        // A change made meanwhile asks again, and a newer answer may already be here.
+        if let next, version == peopleVersion, request > friendsAnswered {
+            friendsAnswered = request
+            friends = next
+            for person in next.following { learn(person.handle, true, asOf: versions) }
+            friendsFailed = false
+        } else if request == friendsRequest {
+            friendsFailed = true
+        }
+    }
+
+    /// Takes the server's word on a follow, unless it changed here after the question was asked.
+    private func learn(_ handle: String, _ following: Bool, asOf versions: [String: Int]) {
+        guard versions[handle] == followVersion[handle], !followsPending.contains(handle) else { return }
+        follows[handle] = following
+    }
+
+    func person(handle: String) async throws -> UserProfile {
+        // Asked for while signed out, the answer could reach whoever signs in next.
+        guard isAuthenticated else { throw CancellationError() }
+        let generation = accountGeneration
+        let versions = followVersion
+        let person = try await API.person(handle: handle)
+        guard generation == accountGeneration else { throw CancellationError() }
+        learn(handle, person.isFollowing, asOf: versions)
+        known[handle] = Friend(handle: handle, displayName: person.profile.displayName, avatarUrl: person.profile.avatarUrl)
+        return person.profile
+    }
+
+    /// Shows the change right away and takes it back if the server refuses. The list of people keeps
+    /// its order until the next refresh, so a tile doesn't vanish under a finger. False when there is
+    /// nothing left to update: the account changed, or the person was blocked while this was saving.
+    @discardableResult
+    func setFollow(handle: String, on: Bool) async throws -> Bool {
+        guard isAuthenticated, !followsPending.contains(handle) else { return false }
+        let generation = accountGeneration
+        let version = followVersion[handle]
+        let before = follows[handle]
+        follows[handle] = on
+        followsPending.insert(handle)
+        do {
+            try await API.setFollow(handle: handle, on: on)
+        } catch {
+            if generation == accountGeneration {
+                followsPending.remove(handle)
+                if version == followVersion[handle] { follows[handle] = before }
+            }
+            throw error
+        }
+        guard generation == accountGeneration else { return false }
+        followsPending.remove(handle)
+        guard version == followVersion[handle] else { return false }
+        followVersion[handle, default: 0] += 1
+        peopleVersion += 1
+
+        // Saved: show it everywhere now, then let the server confirm.
+        if !on { feed.removeAll { $0.handle == handle } }
+        if let lists = friends {
+            var following = lists.following.filter { $0.handle != handle }
+            if on, let person = known[handle] { following.insert(person, at: 0) }
+            friends = FriendLists(following: following, followers: lists.followers)
+        }
+        feedRequest += 1
+        let request = feedRequest
+        async let lists: Void = loadFriends()
+        let nextFeed = try? await API.feed()
+        await lists
+        guard generation == accountGeneration else { return false }
+        guard request == feedRequest else { return true }
+        if let nextFeed {
+            feed = nextFeed.burns
+            feedIsEveryone = nextFeed.discover ?? false
+        }
+        loadingFeed = false
+        return true
+    }
+
+    /// One nudge a friend a day, counted in UTC like the server does.
+    func nudgedToday(_ handle: String) -> Bool { nudgedOn[handle] == Self.utcDay }
+    private static var utcDay: String { Date.now.formatted(.iso8601.year().month().day()) }
+
+    func nudge(handle: String) async throws {
+        let generation = accountGeneration
+        let day = Self.utcDay
+        try await API.nudge(handle: handle)
+        if generation == accountGeneration { nudgedOn[handle] = day }
     }
 
     /// The signed-in person's synced days, newest first.
@@ -239,6 +379,17 @@ final class AppModel {
         usageLoaded = false
         usageFailed = false
         feed = []
+        suggestions = []
+        nudges = []
+        friends = nil
+        friendsFailed = false
+        known = [:]
+        peopleVersion += 1
+        feedIsEveryone = false
+        follows = [:]
+        followsPending = []
+        followVersion = [:]
+        nudgedOn = [:]
         entries = []
         stats = nil
         loadingAccount = false
@@ -259,9 +410,26 @@ final class AppModel {
     }
 
     func block(userId: String, handle: String) async throws {
+        let generation = accountGeneration
         try await API.setBlock(userId: userId, blocked: true)
+        guard generation == accountGeneration else { return }
+        // Anything asked for before the block may still name them.
+        feedRequest += 1
+        boardRequest += 1
+        loadingFeed = false
+        loadingBoard = false
+        peopleVersion += 1
+        followVersion[handle, default: 0] += 1
         feed.removeAll { $0.userId == userId }
         entries.removeAll { $0.handle == handle }
+        suggestions.removeAll { $0.handle == handle }
+        nudges.removeAll { $0.handle == handle }
+        // The server keeps the follow for if they are unblocked, so forget it here and ask again then.
+        follows[handle] = nil
+        if let lists = friends {
+            friends = FriendLists(following: lists.following.filter { $0.handle != handle },
+                                  followers: lists.followers.filter { $0.handle != handle })
+        }
         moderationNotice = "Blocked @\(handle)."
     }
 

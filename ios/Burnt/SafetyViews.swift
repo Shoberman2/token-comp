@@ -188,6 +188,11 @@ struct PublicProfileSheet: View {
                         if let bio = profile.bio, !bio.isEmpty {
                             Text(bio).foregroundStyle(Palette.fog)
                         }
+                        Text("\(profile.followers) follower\(profile.followers == 1 ? "" : "s") · \(profile.following) following")
+                            .font(.geist(.callout)).foregroundStyle(Palette.fog)
+                        if let id = profile.id, id != model.profile?.id {
+                            ConnectBar(profile: profile) { await load() }
+                        }
                         ForEach(profile.burns) { burn in
                             BurnCardView(burn: burn, onBlock: { dismiss() }, onReport: { await load() })
                         }
@@ -212,7 +217,7 @@ struct PublicProfileSheet: View {
 
     private func load() async {
         do {
-            profile = try await API.profile(handle: handle)
+            profile = try await model.person(handle: handle)
         } catch {
             self.error = error.localizedDescription
         }

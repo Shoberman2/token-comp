@@ -89,6 +89,11 @@ export type Suggestion = {
   avatarUrl: string | null;
 };
 
+export type FollowPerson = { handle: string; displayName: string; avatarUrl: string | null };
+export type FollowLists = { following: FollowPerson[]; followers: FollowPerson[] };
+/** GET /api/follow: the lists, and whose they are. */
+export type ViewerFollowLists = FollowLists & { viewerId: string };
+
 export const RANGES: { key: Range; label: string; short: string }[] = [
   { key: "day", label: "Today", short: "24h" },
   { key: "week", label: "This Week", short: "7d" },

@@ -78,6 +78,8 @@ struct LeaderboardResponse: Codable {
 
 struct FeedResponse: Codable {
     let burns: [Burn]
+    /// True when nobody you follow has posted, so these are everyone's posts.
+    var discover: Bool? = nil
 }
 
 struct BlockedPerson: Decodable, Identifiable {
@@ -88,6 +90,36 @@ struct BlockedPerson: Decodable, Identifiable {
 
 struct ProfileResponse: Codable {
     let profile: UserProfile?
+    var isFollowing: Bool? = nil
+}
+
+/// Someone the signed-in person doesn't follow yet.
+struct Suggestion: Codable, Identifiable, Hashable {
+    var id: String { handle }
+    let handle: String
+    let displayName: String
+    let avatarUrl: String?
+    let totalTokens: Int
+    let posts: Int
+}
+
+/// Someone the signed-in person follows, or who follows them.
+struct Friend: Codable, Identifiable, Hashable {
+    var id: String { handle }
+    let handle: String
+    let displayName: String
+    let avatarUrl: String?
+}
+
+struct FriendLists: Codable, Hashable {
+    let following: [Friend]
+    let followers: [Friend]
+}
+
+/// A friend who asked the signed-in person to sync today.
+struct Nudge: Codable, Hashable {
+    let handle: String
+    let displayName: String
 }
 
 struct ModelsResponse: Codable {

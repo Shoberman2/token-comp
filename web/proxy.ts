@@ -2,7 +2,7 @@ import { after, NextResponse, type NextRequest } from "next/server";
 import { track } from "@vercel/analytics/server";
 import { AGENT_FILES, agentClient } from "@/lib/agent-client";
 import { updateSession } from "@/lib/supabase/proxy";
-import { SITE_HOST } from "@/lib/site";
+import { APP_API_HOST, SITE_HOST, SITE_URL } from "@/lib/site";
 
 // Only www.aitokenmaxxing.co is indexed. The same app also answers on burnt-delta.vercel.app
 // (the iPhone app's API host) and preview URLs; those tell crawlers to stay away so search
@@ -11,8 +11,15 @@ function isCanonical(host: string) {
   return host === SITE_HOST || host.startsWith("localhost") || host.startsWith("127.0.0.1");
 }
 
+// Pages the iPhone app shares. Builds up to 20261222 link to them on the API host, where a friend
+// who signs up would be signed out on the real site and could not connect a computer there.
+const SHARED_PAGES = /^\/(?:join|orgs\/join|u|b)\//;
+
 export async function proxy(request: NextRequest) {
   const canonical = isCanonical(request.headers.get("host") ?? "");
+  if (request.headers.get("host") === APP_API_HOST && SHARED_PAGES.test(request.nextUrl.pathname)) {
+    return NextResponse.redirect(new URL(request.nextUrl.pathname + request.nextUrl.search, SITE_URL), 307);
+  }
   if (!canonical && request.nextUrl.pathname === "/robots.txt") {
     return new NextResponse("User-agent: *\nDisallow: /\n", { headers: { "content-type": "text/plain" } });
   }

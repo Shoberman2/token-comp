@@ -74,7 +74,7 @@ export function ProfileView({ handle, insights }: { handle?: string; insights?: 
   const p = data.profile;
 
   return (
-    <div className="grid items-start gap-12 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-16 xl:grid-cols-[320px_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-12 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-16 xl:grid-cols-[320px_minmax(0,1fr)]">
       <aside className="flex flex-col gap-6 lg:sticky lg:top-28">
         <div className="flex items-center gap-5 lg:flex-col lg:items-start">
           <Avatar name={p.displayName} handle={p.handle} src={p.avatarUrl} size={112} className="hidden lg:grid" />
@@ -220,7 +220,7 @@ function Stat({ label, value }: { label: string; value: number }) {
 
 function ProfileSkeleton() {
   return (
-    <div className="grid items-start gap-12 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-16" aria-busy>
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-12 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-16" aria-busy>
       <div className="flex flex-col gap-4">
         <div className="h-28 w-28 animate-pulse rounded-full bg-panel-2" />
         <div className="h-8 w-2/3 animate-pulse rounded-full bg-panel-2" />

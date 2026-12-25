@@ -1,7 +1,7 @@
 import { createServerSupabaseClient, isSupabaseConfigured } from "./supabase/server";
 import type { ServerSupabaseClient } from "./supabase/server";
 import type { Database } from "./supabase/types";
-import type { User } from "./types";
+import type { FollowLists, User } from "./types";
 
 // join_code is private: only public.my_join_code() returns it, to its owner.
 type ProfileRow = Omit<Database["public"]["Tables"]["profiles"]["Row"], "join_code">;
@@ -214,6 +214,40 @@ export async function setFollow(follower: string, following: string, on: boolean
   const followerUser = await getUser(a);
   if (!followerUser?.id) throw new Error("Follower not found.");
   if (!(await setFollowByUserId(followerUser.id, b, on))) throw new Error("User not found.");
+}
+
+/** Who someone follows and who follows them, newest first (at most 200 each). */
+export async function followLists(userId: string, client?: ServerSupabaseClient | null): Promise<FollowLists> {
+  const supabase = client ?? (await createServerSupabaseClient());
+  if (!supabase) return { following: [], followers: [] };
+
+  async function people(mine: "follower_id" | "following_id", theirs: "follower_id" | "following_id") {
+    const { data: rows, error } = await supabase!
+      .from("follows")
+      .select("follower_id, following_id")
+      .eq(mine, userId)
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    const ids = (rows ?? []).map((row) => row[theirs]);
+    if (ids.length === 0) return [];
+    const { data: profiles, error: profilesError } = await supabase!
+      .from("profiles")
+      .select("id, handle, display_name, avatar_url")
+      .in("id", ids);
+    if (profilesError) throw profilesError;
+    const byId = new Map((profiles ?? []).map((p) => [p.id, p]));
+    return ids.flatMap((id) => {
+      const p = byId.get(id);
+      return p ? [{ handle: p.handle, displayName: p.display_name, avatarUrl: p.avatar_url }] : [];
+    });
+  }
+
+  const [following, followers] = await Promise.all([
+    people("follower_id", "following_id"),
+    people("following_id", "follower_id"),
+  ]);
+  return { following, followers };
 }
 
 /** False when nobody has that handle. It is looked up once: a second look could find somebody else. */

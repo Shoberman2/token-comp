@@ -83,9 +83,9 @@ enum API {
         return try decode(LeaderboardResponse.self, from: data).entries
     }
 
-    static func feed() async throws -> [Burn] {
+    static func feed() async throws -> FeedResponse {
         let data = try await get("api/feed", authorized: SessionStore.load() != nil)
-        return try decode(FeedResponse.self, from: data).burns
+        return try decode(FeedResponse.self, from: data)
     }
 
     static func stats() async throws -> Stats {
@@ -112,6 +112,40 @@ enum API {
             throw APIError(message: "Your profile is not ready yet.")
         }
         return profile
+    }
+
+    /// Someone else's profile, and whether the signed-in person follows them.
+    static func person(handle: String) async throws -> (profile: UserProfile, isFollowing: Bool) {
+        let data = try await get(
+            "api/profile", queryItems: [URLQueryItem(name: "handle", value: handle)],
+            authorized: SessionStore.load() != nil
+        )
+        let response = try decode(ProfileResponse.self, from: data)
+        guard let profile = response.profile else { throw APIError(message: "Profile not found.") }
+        return (profile, response.isFollowing ?? false)
+    }
+
+    static func suggestions() async throws -> [Suggestion] {
+        struct Response: Decodable { let suggestions: [Suggestion] }
+        return try decode(Response.self, from: await get("api/discover", authorized: true)).suggestions
+    }
+
+    static func friends() async throws -> FriendLists {
+        try decode(FriendLists.self, from: await get("api/follow", authorized: true))
+    }
+
+    static func setFollow(handle: String, on: Bool) async throws {
+        struct Body: Encodable { let following: String; let on: Bool }
+        _ = try await sendJSON("api/follow", method: "POST", value: Body(following: handle, on: on), authorized: true)
+    }
+
+    static func nudges() async throws -> [Nudge] {
+        struct Response: Decodable { let nudges: [Nudge] }
+        return try decode(Response.self, from: await get("api/nudges", authorized: true)).nudges
+    }
+
+    static func nudge(handle: String) async throws {
+        _ = try await sendJSON("api/nudges", method: "POST", value: ["handle": handle], authorized: true)
     }
 
     static func updateProfile(_ update: ProfileUpdate) async throws -> UserProfile {

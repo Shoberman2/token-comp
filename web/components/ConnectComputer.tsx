@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CopyCommand } from "./CopyCommand";
 
 type Status = "idle" | "connecting" | "sent" | "show-code";
 
@@ -72,9 +73,12 @@ export function ConnectComputer({
       </div>
 
       {!challenge ? (
-        <p className="text-sm text-fog">
-          This link is missing its check. Run <code className="font-mono text-bone">npx aitokenmaxxing login</code> again.
-        </p>
+        <div className="flex flex-col gap-3">
+          <p className="text-[16px] text-fog">
+            Run this in the terminal of the computer you want to connect. It opens this page again with a Connect button.
+          </p>
+          <CopyCommand command="npx aitokenmaxxing@latest login" />
+        </div>
       ) : status === "show-code" ? (
         <div className="flex flex-col gap-3">
           <p className="text-sm text-fog">Paste this code into the terminal or AI agent that asked for it. It works once, within 10 minutes.</p>
@@ -96,7 +100,7 @@ export function ConnectComputer({
           type="button"
           onClick={connect}
           disabled={status === "connecting"}
-          className="btn btn-primary btn-md"
+          className="btn btn-primary btn-md h-auto! min-h-11 py-3! leading-snug! whitespace-normal! [overflow-wrap:anywhere]"
         >
           {status === "connecting" ? "Connecting…" : `Connect ${name}`}
         </button>
