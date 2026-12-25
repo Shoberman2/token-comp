@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Camera, Loader2, X } from "lucide-react";
 import { Avatar } from "./Avatar";
+import { FriendsDialog } from "./FriendsDialog";
 import { ModelSelect } from "./ModelSelect";
 import { openInvite } from "./InviteDialog";
 import { BlockedPeople, DeleteAccount } from "./AccountSafety";
@@ -215,15 +216,7 @@ export function ProfileEditor({ insights }: { insights?: React.ReactNode }) {
 
         {profile.bio ? <p className="text-[16px] leading-relaxed text-fog">{profile.bio}</p> : null}
 
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[16px] text-fog">
-          <span>
-            <strong className="font-semibold text-bone tabular">{profile.followers}</strong> follower
-            {profile.followers === 1 ? "" : "s"}
-          </span>
-          <span>
-            <strong className="font-semibold text-bone tabular">{profile.following}</strong> following
-          </span>
-        </div>
+        <FriendsDialog followers={profile.followers} following={profile.following} />
 
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => openInvite()} className="btn btn-primary btn-md">

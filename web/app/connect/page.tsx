@@ -29,24 +29,25 @@ export default async function ConnectPage({
   const challenge = /^[A-Za-z0-9_-]{43}$/.test(one(params.challenge)) ? one(params.challenge) : null;
 
   const user = await getCurrentSupabaseUser();
-  if (!user) {
+  // Without a challenge there is nothing to approve, only the command to show, so no sign-in first.
+  if (!user && challenge) {
     const query = new URLSearchParams();
     if (port && state) {
       query.set("port", String(port));
       query.set("state", state);
     }
-    if (challenge) query.set("challenge", challenge);
+    query.set("challenge", challenge);
     query.set("name", name);
     redirect(`/login?next=${encodeURIComponent(`/connect?${query}`)}`);
   }
 
-  const profile = await getUserById(user.id, await createServerSupabaseClient());
+  const profile = user ? await getUserById(user.id, await createServerSupabaseClient()) : null;
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
       <PageHeader
         title="Connect your computer"
-        sub={`Post your daily AI coding totals to @${profile?.handle ?? "you"} with npx aitokenmaxxing.`}
+        sub={`Post your daily AI coding totals${profile ? ` to @${profile.handle}` : ""} with npx aitokenmaxxing.`}
       />
       <ConnectComputer
         port={port && state ? port : null}

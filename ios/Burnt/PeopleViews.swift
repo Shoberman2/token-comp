@@ -19,15 +19,12 @@ extension AppModel {
 /// Follow or unfollow someone. Changes at once and goes back, saying why, if the server refuses.
 struct FollowButton: View {
     let handle: String
-    /// What the server last said. The model's own changes since then win.
-    var initial = false
     var onChange: () async -> Void = {}
     let onError: (String?) -> Void
 
     @Environment(AppModel.self) private var model
-    @State private var busy = false
 
-    private var following: Bool { model.followChanges[handle] ?? initial }
+    private var following: Bool { model.follows[handle] ?? false }
 
     var body: some View {
         Button {
@@ -46,14 +43,12 @@ struct FollowButton: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .disabled(busy)
+        .disabled(model.followsPending.contains(handle))
         .sensoryFeedback(.selection, trigger: following)
         .accessibilityLabel(following ? "Unfollow @\(handle)" : "Follow @\(handle)")
     }
 
     private func toggle() async {
-        busy = true
-        defer { busy = false }
         onError(nil)
         do {
             try await model.setFollow(handle: handle, on: !following)
@@ -121,18 +116,15 @@ private struct PersonTile: View {
     }
 }
 
-/// Friends who nudged you today, and what to do about it.
+/// Friends who nudged you today.
 struct NudgeNote: View {
     let nudges: [Nudge]
 
     var body: some View {
-        if let first = nudges.first {
-            let more = nudges.count - 1
+        if !nudges.isEmpty {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Image(systemName: "flame.fill").font(.system(size: 14)).foregroundStyle(Palette.fog)
-                Text(more == 0
-                    ? "\(first.displayName) nudged you to sync today."
-                    : "\(first.displayName) and \(more) other\(more == 1 ? "" : "s") nudged you to sync today.")
+                Text("\(nudges.map(\.displayName).formatted(.list(type: .and))) nudged you to sync today.")
                     .font(.geist(.callout, .semibold)).foregroundStyle(Palette.bone)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
@@ -147,22 +139,20 @@ struct NudgeNote: View {
 /// Follow, then nudge a friend who hasn't synced today. One nudge a friend a day.
 struct ConnectBar: View {
     let profile: UserProfile
-    let isFollowing: Bool
     let onFollowChange: () async -> Void
     @Environment(AppModel.self) private var model
-    @State private var nudge: NudgeState = .ready
+    @State private var nudging = false
     @State private var error: String?
 
-    private enum NudgeState { case ready, sending, sent }
-    private var following: Bool { model.followChanges[profile.handle] ?? isFollowing }
+    private var nudged: Bool { model.nudgedToday(profile.handle) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                FollowButton(handle: profile.handle, initial: isFollowing, onChange: onFollowChange) { error = $0 }
-                if following && !profile.postedToday {
+                FollowButton(handle: profile.handle, onChange: onFollowChange) { error = $0 }
+                if model.follows[profile.handle] == true && !profile.postedToday {
                     Button { Task { await send() } } label: {
-                        Text(nudge == .sent ? "Nudged" : "Nudge")
+                        Text(nudged ? "Nudged today" : "Nudge")
                             .font(.geist(.subheadline, .semibold))
                             .foregroundStyle(Palette.bone)
                             .padding(.horizontal, 18)
@@ -170,8 +160,9 @@ struct ConnectBar: View {
                             .background(Palette.ash, in: Capsule())
                     }
                     .buttonStyle(.plain)
-                    .disabled(nudge != .ready)
-                    .sensoryFeedback(.success, trigger: nudge) { _, now in now == .sent }
+                    // The server only takes a nudge once the follow is saved.
+                    .disabled(nudging || nudged || model.followsPending.contains(profile.handle))
+                    .sensoryFeedback(.success, trigger: nudged) { _, now in now }
                     .accessibilityHint("Asks them to sync today")
                 }
             }
@@ -180,14 +171,99 @@ struct ConnectBar: View {
     }
 
     private func send() async {
-        nudge = .sending
+        nudging = true
         error = nil
+        defer { nudging = false }
         do {
-            try await API.nudge(handle: profile.handle)
-            nudge = .sent
+            try await model.nudge(handle: profile.handle)
         } catch {
-            nudge = .ready
             self.error = error.localizedDescription
+        }
+    }
+}
+
+/// Your follower and following counts, which open the list of those people.
+struct FriendsButton: View {
+    let profile: UserProfile
+    @Environment(AppModel.self) private var model
+    @State private var showing = false
+
+    var body: some View {
+        let followers = model.friends?.followers.count ?? profile.followers
+        let following = model.friends?.following.count ?? profile.following
+        Button { showing = true } label: {
+            Text("\(followers) follower\(followers == 1 ? "" : "s") · \(following) following")
+                .font(.geist(.callout, .semibold)).foregroundStyle(Palette.bone)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Shows your friends")
+        .sheet(isPresented: $showing) { FriendsSheet() }
+    }
+}
+
+private struct FriendsSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var selected: ProfileSelection?
+    @State private var failed = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 28) {
+                    if let friends = model.friends {
+                        people("Following", friends.following, empty: "You don’t follow anyone yet.")
+                        people("Followers", friends.followers, empty: "Nobody follows you yet.")
+                    } else if failed {
+                        Text("Couldn’t load your friends.").foregroundStyle(Palette.fog)
+                        Button { Task { await load() } } label: { Text("Try again").primaryButton() }
+                    } else {
+                        ProgressView().tint(Palette.bone).frame(maxWidth: .infinity)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+            }
+            .background(Palette.ink)
+            .navigationTitle("Your Friends")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+            .refreshable { await load() }
+            .task { await load() }
+        }
+        .tint(Palette.bone)
+        .sheet(item: $selected) { PublicProfileSheet(handle: $0.handle) }
+    }
+
+    private func load() async {
+        failed = false
+        failed = !(await model.loadFriends())
+    }
+
+    private func people(_ title: String, _ list: [Friend], empty: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.display(20, .bold)).foregroundStyle(Palette.bone)
+                .accessibilityAddTraits(.isHeader)
+            if list.isEmpty { Text(empty).font(.geist(.callout)).foregroundStyle(Palette.fog) }
+            ForEach(list) { person in
+                Button { selected = ProfileSelection(handle: person.handle) } label: {
+                    HStack(spacing: 12) {
+                        AvatarView(name: person.displayName, source: person.avatarUrl, size: 44)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(person.displayName).font(.geist(.callout, .semibold)).foregroundStyle(Palette.bone)
+                            Text("@\(person.handle)").font(.geist(.subheadline)).foregroundStyle(Palette.fog)
+                        }
+                        .lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(minHeight: 56)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens the profile")
+            }
         }
     }
 }

@@ -398,6 +398,9 @@ private struct AccountEditor: View {
                 Spacer()
             }
 
+            FriendsButton(profile: profile)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
             HStack(spacing: 0) {
                 stat("burned", profile.totalTokens)
                 divider

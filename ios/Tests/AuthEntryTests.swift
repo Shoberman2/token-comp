@@ -20,21 +20,62 @@ enum AuthEntryTests {
         precondition(model.usage.count == 1 && model.stats != nil)
         precondition(API.calls.contains("feed") && API.calls.contains("board"))
 
-        // Following shows at once, reloads the feed, and is taken back when the server refuses.
+        // Every button reads one place: people to follow start unfollowed, friends followed.
         precondition(model.suggestions.map(\.handle) == ["ana"] && model.nudges.map(\.handle) == ["ben"])
-        API.calls = []
+        precondition(model.follows == ["ana": false, "dan": true] && model.friends?.following.map(\.handle) == ["dan"])
+
+        // Following shows at once and stays when the profile is read again.
         try await model.setFollow(handle: "ana", on: true)
-        precondition(model.followChanges["ana"] == true && API.calls == ["follow ana true", "feed"])
+        precondition(model.follows["ana"] == true && model.followsPending.isEmpty)
+        precondition(model.friends?.following.map(\.handle).sorted() == ["ana", "dan"])
         precondition(model.suggestions.count == 1, "The list must hold still until it is refreshed")
+        _ = try await model.person(handle: "ana")
+        precondition(model.follows["ana"] == true)
+
+        // A refusal takes the change back.
         API.refuseFollow = true
         try? await model.setFollow(handle: "ana", on: false)
-        precondition(model.followChanges["ana"] == true && !model.loadingFeed)
         try? await model.setFollow(handle: "cara", on: true)
-        precondition(model.followChanges["cara"] == nil)
+        precondition(model.follows["ana"] == true && model.follows["cara"] == nil && model.followsPending.isEmpty)
         API.refuseFollow = false
-        let ana = try await model.person(handle: "ana")
-        precondition(ana.isFollowing && model.followChanges["ana"] == nil, "A fresh answer replaces the local one")
-        try await model.setFollow(handle: "ana", on: true)
+
+        // A second tap waits for the first, and answers from before the change are ignored.
+        try await model.setFollow(handle: "ana", on: false)
+        API.holdPerson = true
+        let early = Task { try await model.person(handle: "ana") }
+        while API.pendingPerson == nil { await Task.yield() }
+        API.holdFollow = true
+        let saving = Task { try await model.setFollow(handle: "ana", on: true) }
+        while API.pendingFollow == nil { await Task.yield() }
+        precondition(model.follows["ana"] == true && model.followsPending == ["ana"])
+        try await model.setFollow(handle: "ana", on: false)
+        precondition(model.follows["ana"] == true && API.following.contains("ana") == false)
+        API.holdFollow = false
+        API.pendingFollow?.resume()
+        try await saving.value
+        API.holdPerson = false
+        API.pendingPerson?.resume()
+        _ = try await early.value
+        precondition(model.follows["ana"] == true && API.following.contains("ana"))
+
+        // Unfollowing drops their posts even when the feed can't reload.
+        await model.loadFeed()
+        precondition(model.feed.map(\.handle) == ["ana"])
+        API.feedOffline = true
+        try await model.setFollow(handle: "ana", on: false)
+        precondition(model.feed.isEmpty && !model.loadingFeed)
+        API.feedOffline = false
+
+        // One nudge a friend a day.
+        precondition(!model.nudgedToday("dan"))
+        try await model.nudge(handle: "dan")
+        precondition(model.nudgedToday("dan") && !model.nudgedToday("ana"))
+
+        // A profile asked for by the previous account says nothing about this one.
+        API.pendingPerson = nil
+        API.holdPerson = true
+        let stale = Task { try await model.person(handle: "dan") }
+        while API.pendingPerson == nil { await Task.yield() }
 
         // Simulate a delayed response arriving after sign-out and a new login.
         API.holdUsage = true
@@ -42,12 +83,16 @@ enum AuthEntryTests {
         while API.pendingUsage == nil { await Task.yield() }
         model.signOut()
         precondition(!model.isAuthenticated && model.usage.isEmpty && model.stats == nil)
-        precondition(model.suggestions.isEmpty && model.nudges.isEmpty && model.followChanges.isEmpty)
+        precondition(model.suggestions.isEmpty && model.nudges.isEmpty && model.follows.isEmpty && model.friends == nil && !model.nudgedToday("dan"))
         try await model.signInWithGitHub()
         model.sessionDidEnd() // A delayed notification from the prior session.
         API.pendingUsage?.resume()
         await pending.value
         precondition(model.isAuthenticated && model.usage.isEmpty && !model.loadingUsage)
+        API.holdPerson = false
+        API.pendingPerson?.resume()
+        let late = try? await stale.value
+        precondition(late == nil && model.follows.isEmpty)
 
         // A stored credential alone must never grant entry.
         let returning = AppModel()
@@ -125,13 +170,34 @@ struct ProfileUpdate {}
     static func stats() async throws -> Stats { Stats(burned: 0, posts: 0, burners: 0) }
     static func models() async throws -> [String] { calls.append("models"); return [] }
     static func leaderboard(_ range: Timeframe) async throws -> [RankEntry] { calls.append("board"); return [] }
-    static func feed() async throws -> [Burn] { calls.append("feed"); return [] }
-    static var refuseFollow = false
-    static func setFollow(handle: String, on: Bool) async throws {
-        calls.append("follow \(handle) \(on)")
-        if refuseFollow { throw URLError(.badServerResponse) }
+    static func feed() async throws -> [Burn] {
+        calls.append("feed")
+        if feedOffline { throw URLError(.notConnectedToInternet) }
+        return following.contains("ana") ? [Burn(id: "1", handle: "ana", displayName: "Ana", avatar: "", avatarUrl: nil, tokens: 1,
+                                                 cost: nil, model: nil, imageUrl: "", caption: nil, createdAt: "")] : []
     }
-    static func person(handle: String) async throws -> (profile: UserProfile, isFollowing: Bool) { (try await profile(), true) }
+    static var refuseFollow = false
+    static var feedOffline = false
+    static var holdFollow = false
+    static var holdPerson = false
+    static var pendingFollow: CheckedContinuation<Void, Never>?
+    static var pendingPerson: CheckedContinuation<Void, Never>?
+    static var following = ["dan"]
+    static func setFollow(handle: String, on: Bool) async throws {
+        if holdFollow { await withCheckedContinuation { pendingFollow = $0 } }
+        if refuseFollow { throw URLError(.badServerResponse) }
+        following.removeAll { $0 == handle }
+        if on { following.append(handle) }
+    }
+    static func person(handle: String) async throws -> (profile: UserProfile, isFollowing: Bool) {
+        let answer = (try await profile(), following.contains(handle))
+        if holdPerson { await withCheckedContinuation { pendingPerson = $0 } }
+        return answer
+    }
+    static func friends() async throws -> FriendLists {
+        FriendLists(following: following.map { Friend(handle: $0, displayName: $0, avatarUrl: nil) }, followers: [])
+    }
+    static func nudge(handle: String) async throws {}
     static func suggestions() async throws -> [Suggestion] {
         [Suggestion(handle: "ana", displayName: "Ana", avatarUrl: nil, totalTokens: 0, posts: 0)]
     }

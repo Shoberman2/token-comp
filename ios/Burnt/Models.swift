@@ -101,6 +101,19 @@ struct Suggestion: Codable, Identifiable, Hashable {
     let posts: Int
 }
 
+/// Someone the signed-in person follows, or who follows them.
+struct Friend: Codable, Identifiable, Hashable {
+    var id: String { handle }
+    let handle: String
+    let displayName: String
+    let avatarUrl: String?
+}
+
+struct FriendLists: Codable, Hashable {
+    let following: [Friend]
+    let followers: [Friend]
+}
+
 /// A friend who asked the signed-in person to sync today.
 struct Nudge: Codable, Hashable {
     let handle: String

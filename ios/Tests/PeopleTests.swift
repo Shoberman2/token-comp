@@ -81,6 +81,11 @@ private final class PeopleFixture: URLProtocol {
         let people = try await API.suggestions()
         precondition(people == [Suggestion(handle: "ana", displayName: "Ana", avatarUrl: nil, totalTokens: 6_677_039_076, posts: 8)])
 
+        answer(#"{"following":[{"handle":"ana","displayName":"Ana","avatarUrl":null}],"followers":[]}"#)
+        let friends = try await API.friends()
+        precondition(friends.following.map(\.handle) == ["ana"] && friends.followers.isEmpty)
+        precondition(last() == ("GET", "/api/follow", [:]))
+
         let profile = #""profile":{"handle":"ana","displayName":"Ana","streak":0,"postedToday":false,"posts":0,"totalTokens":0,"bestBurn":0,"bestDayTokens":0,"followers":1,"following":2,"burns":[]}"#
         for (extra, expected) in [(#","isFollowing":true"#, true), (#","isFollowing":false"#, false), ("", false)] {
             answer("{\(profile)\(extra)}")
@@ -88,7 +93,7 @@ private final class PeopleFixture: URLProtocol {
             precondition(person.isFollowing == expected && person.profile.followers == 1)
             precondition(last() == ("GET", "/api/profile?handle=ana", [:]))
         }
-        print("PASS follow, unfollow, nudge, refused nudge, nudges, people to follow and profiles")
+        print("PASS follow, unfollow, nudge, refused nudge, nudges, people to follow, friends and profiles")
     }
 
     static func answer(_ body: String) { answer(200, body) }

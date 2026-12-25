@@ -130,6 +130,10 @@ enum API {
         return try decode(Response.self, from: await get("api/discover", authorized: true)).suggestions
     }
 
+    static func friends() async throws -> FriendLists {
+        try decode(FriendLists.self, from: await get("api/follow", authorized: true))
+    }
+
     static func setFollow(handle: String, on: Bool) async throws {
         struct Body: Encodable { let following: String; let on: Bool }
         _ = try await sendJSON("api/follow", method: "POST", value: Body(following: handle, on: on), authorized: true)

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { DELETE as unblock, GET as blocked, POST as block } from "@/app/api/blocks/route";
-import { POST as setFollow } from "@/app/api/follow/route";
+import { GET as friends, POST as setFollow } from "@/app/api/follow/route";
 import { POST as befriend } from "@/app/api/friends/route";
 import { GET as nudges, POST as nudge } from "@/app/api/nudges/route";
 import { DELETE as leave, PATCH as changeOrg } from "@/app/api/orgs/[slug]/route";
@@ -41,6 +41,18 @@ describe("following", () => {
     expect([await follows(ana, ben), await follows(ben, ana)]).toEqual([true, false]);
     expect((await send(false)).body).toEqual({ ok: true, following: false });
     expect(await follows(ana, ben)).toBe(false);
+  });
+
+  it("lists who you follow and who follows you, also people who never posted, and only for you", async () => {
+    const [ana, ben, cara] = [await person("ana"), await person("ben"), await person("cara")];
+    await follow(ana, ben);
+    await follow(cara, ana);
+    const mine = await call(friends, "GET", { as: ana });
+    expect(mine.body.following.map((p: { handle: string }) => p.handle)).toEqual([ben.handle]);
+    expect(mine.body.followers.map((p: { handle: string }) => p.handle)).toEqual([cara.handle]);
+    expect(Object.keys(mine.body.following[0]).sort()).toEqual(["avatarUrl", "displayName", "handle"]);
+    expect((await call(friends, "GET", { as: ben })).body.following).toEqual([]);
+    expect((await call(friends, "GET", { as: "token-expired" })).status).toBe(401);
   });
 
   it("answers a missing or unknown person with an error, not a crash", async () => {
