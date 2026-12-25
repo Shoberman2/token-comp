@@ -216,7 +216,7 @@ export function ProfileEditor({ insights }: { insights?: React.ReactNode }) {
 
         {profile.bio ? <p className="text-[16px] leading-relaxed text-fog">{profile.bio}</p> : null}
 
-        <FriendsDialog followers={profile.followers} following={profile.following} />
+        <FriendsDialog userId={profile.id} followers={profile.followers} following={profile.following} />
 
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => openInvite()} className="btn btn-primary btn-md">

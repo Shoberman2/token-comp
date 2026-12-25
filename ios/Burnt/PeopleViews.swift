@@ -51,8 +51,7 @@ struct FollowButton: View {
     private func toggle() async {
         onError(nil)
         do {
-            try await model.setFollow(handle: handle, on: !following)
-            await onChange()
+            if try await model.setFollow(handle: handle, on: !following) { await onChange() }
         } catch {
             onError(error.localizedDescription)
         }
@@ -213,6 +212,7 @@ private struct FriendsSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var selected: ProfileSelection?
+    @State private var retrying = false
 
     var body: some View {
         NavigationStack {
@@ -221,7 +221,10 @@ private struct FriendsSheet: View {
                     if model.friendsFailed {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("Couldn’t load your friends.").foregroundStyle(Palette.fog)
-                            Button { Task { await model.loadFriends() } } label: { Text("Try again").primaryButton() }
+                            Button { Task { await retry() } } label: {
+                                Text(retrying ? "Loading…" : "Try again").primaryButton(enabled: !retrying)
+                            }
+                            .disabled(retrying)
                         }
                     }
                     if let friends = model.friends {
@@ -243,6 +246,12 @@ private struct FriendsSheet: View {
         }
         .tint(Palette.bone)
         .sheet(item: $selected) { PublicProfileSheet(handle: $0.handle) }
+    }
+
+    private func retry() async {
+        retrying = true
+        defer { retrying = false }
+        await model.loadFriends()
     }
 
     private func people(_ title: String, _ list: [Friend], empty: String) -> some View {

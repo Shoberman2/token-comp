@@ -155,6 +155,8 @@ final class AppModel {
     }
 
     func person(handle: String) async throws -> UserProfile {
+        // Asked for while signed out, the answer could reach whoever signs in next.
+        guard isAuthenticated else { throw CancellationError() }
         let generation = accountGeneration
         let versions = followVersion
         let person = try await API.person(handle: handle)
@@ -165,10 +167,13 @@ final class AppModel {
     }
 
     /// Shows the change right away and takes it back if the server refuses. The list of people keeps
-    /// its order until the next refresh, so a tile doesn't vanish under a finger.
-    func setFollow(handle: String, on: Bool) async throws {
-        guard isAuthenticated, !followsPending.contains(handle) else { return }
+    /// its order until the next refresh, so a tile doesn't vanish under a finger. False when there is
+    /// nothing left to update: the account changed, or the person was blocked while this was saving.
+    @discardableResult
+    func setFollow(handle: String, on: Bool) async throws -> Bool {
+        guard isAuthenticated, !followsPending.contains(handle) else { return false }
         let generation = accountGeneration
+        let version = followVersion[handle]
         let before = follows[handle]
         follows[handle] = on
         followsPending.insert(handle)
@@ -176,13 +181,14 @@ final class AppModel {
             try await API.setFollow(handle: handle, on: on)
         } catch {
             if generation == accountGeneration {
-                follows[handle] = before
                 followsPending.remove(handle)
+                if version == followVersion[handle] { follows[handle] = before }
             }
             throw error
         }
-        guard generation == accountGeneration else { return }
+        guard generation == accountGeneration else { return false }
         followsPending.remove(handle)
+        guard version == followVersion[handle] else { return false }
         followVersion[handle, default: 0] += 1
         peopleVersion += 1
 
@@ -198,12 +204,14 @@ final class AppModel {
         async let lists: Void = loadFriends()
         let nextFeed = try? await API.feed()
         await lists
-        guard request == feedRequest else { return }
+        guard generation == accountGeneration else { return false }
+        guard request == feedRequest else { return true }
         if let nextFeed {
             feed = nextFeed.burns
             feedIsEveryone = nextFeed.discover ?? false
         }
         loadingFeed = false
+        return true
     }
 
     /// One nudge a friend a day, counted in UTC like the server does.

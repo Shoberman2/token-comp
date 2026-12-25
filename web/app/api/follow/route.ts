@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { readViewer } from "@/lib/read-viewer";
 import { followLists, setFollowByUserId } from "@/lib/social";
+import type { ViewerFollowLists } from "@/lib/types";
 import { getAuthenticatedRequest, isSupabaseConfigured } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -11,7 +12,8 @@ export async function GET(req: Request) {
   const { supabase, user, denied } = await readViewer(req, true);
   if (denied) return denied;
   if (!supabase || !user) return NextResponse.json({ error: "Sign in to see your friends." }, { status: 401 });
-  return NextResponse.json(await followLists(user.id, supabase), { headers: { "Cache-Control": "private, no-store" } });
+  const lists: ViewerFollowLists = { ...(await followLists(user.id, supabase)), viewerId: user.id };
+  return NextResponse.json(lists, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function POST(req: Request) {

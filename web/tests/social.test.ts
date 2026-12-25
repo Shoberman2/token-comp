@@ -51,6 +51,7 @@ describe("following", () => {
     expect(mine.body.following.map((p: { handle: string }) => p.handle)).toEqual([ben.handle]);
     expect(mine.body.followers.map((p: { handle: string }) => p.handle)).toEqual([cara.handle]);
     expect(Object.keys(mine.body.following[0]).sort()).toEqual(["avatarUrl", "displayName", "handle"]);
+    expect(mine.body.viewerId).toBe(ana.id);
     expect((await call(friends, "GET", { as: ben })).body.following).toEqual([]);
     expect((await call(friends, "GET", { as: "token-expired" })).status).toBe(401);
   });

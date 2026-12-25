@@ -4,10 +4,10 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
 import { Avatar } from "./Avatar";
-import type { FollowLists, FollowPerson } from "@/lib/types";
+import type { FollowLists, FollowPerson, ViewerFollowLists } from "@/lib/types";
 
 /** Your follower and following counts. Pressing them shows who those people are. */
-export function FriendsDialog({ followers, following }: { followers: number; following: number }) {
+export function FriendsDialog({ userId, followers, following }: { userId?: string; followers: number; following: number }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const [lists, setLists] = useState<FollowLists | null>(null);
@@ -19,9 +19,16 @@ export function FriendsDialog({ followers, following }: { followers: number; fol
     setFailed(false);
     try {
       const res = await fetch("/api/follow");
-      if (!res.ok) throw new Error();
-      const next = (await res.json()) as FollowLists;
-      if (request === latest.current) setLists(next);
+      const next = res.ok ? ((await res.json()) as ViewerFollowLists) : null;
+      if (request !== latest.current) return;
+      // Signed out, or in as somebody else, in another tab: this whole page is out of date.
+      if (res.status === 401 || (next && userId && next.viewerId !== userId)) {
+        setLists(null);
+        window.location.reload();
+        return;
+      }
+      if (!next) throw new Error();
+      setLists(next);
     } catch {
       if (request === latest.current) setFailed(true);
     }

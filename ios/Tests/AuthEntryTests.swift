@@ -88,6 +88,33 @@ enum AuthEntryTests {
         await model.loadFeed()
         precondition(model.feedIsEveryone && !model.friendsFailed)
 
+        // Blocked while their follow is still saving: neither its success nor its failure brings them back.
+        for refused in [false, true] {
+            _ = try await model.person(handle: "eve") // Seen before, so there is a name to put back.
+            API.holdFollow = true
+            API.pendingFollow = nil
+            let following = Task { try await model.setFollow(handle: "eve", on: true) }
+            while API.pendingFollow == nil { await Task.yield() }
+            try await model.block(userId: "eve-id", handle: "eve")
+            API.holdFollow = false
+            API.friendsOffline = true
+            API.refuseFollow = refused
+            API.pendingFollow?.resume()
+            let updated = try? await following.value
+            precondition(updated == (refused ? nil : false))
+            precondition(model.follows["eve"] == nil && !model.followsPending.contains("eve"))
+            precondition(model.friends?.following.map(\.handle) == ["dan"])
+            API.refuseFollow = false
+            API.friendsOffline = false
+            API.following = ["dan"]
+        }
+
+        // So does a follow still being saved, which must not ask for profiles for the next account.
+        API.holdFollow = true
+        API.pendingFollow = nil
+        let leaving = Task { try await model.setFollow(handle: "dan", on: false) }
+        while API.pendingFollow == nil { await Task.yield() }
+
         // A block still being saved when the account changes says nothing to the next one.
         API.holdBlock = true
         let blocking = Task { try await model.block(userId: "x", handle: "ben") }
@@ -111,6 +138,8 @@ enum AuthEntryTests {
         model.signOut()
         precondition(!model.isAuthenticated && model.usage.isEmpty && model.stats == nil)
         precondition(model.suggestions.isEmpty && model.nudges.isEmpty && model.follows.isEmpty && model.friends == nil && !model.nudgedToday("dan"))
+        let anonymous = try? await model.person(handle: "dan")
+        precondition(anonymous == nil, "Signed out, nobody's profile is asked for")
         try await model.signInWithGitHub()
         model.sessionDidEnd() // A delayed notification from the prior session.
         API.pendingUsage?.resume()
@@ -124,6 +153,10 @@ enum AuthEntryTests {
         API.pendingBlock?.resume()
         try await blocking.value
         precondition(model.moderationNotice == nil)
+        API.holdFollow = false
+        API.pendingFollow?.resume()
+        let left = try await leaving.value
+        precondition(!left && model.follows.isEmpty && model.followsPending.isEmpty && model.feed.isEmpty)
 
         // A stored credential alone must never grant entry.
         let returning = AppModel()
