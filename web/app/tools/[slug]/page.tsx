@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { CopyCommand } from "@/components/CopyCommand";
 import { JsonLd } from "@/components/JsonLd";
 import { RichText } from "@/components/RichText";
-import { compact } from "@/lib/format";
+import { compact, pct } from "@/lib/format";
 import { guideForTool } from "@/lib/guides";
 import { weekSnapshot } from "@/lib/insights";
 import { breadcrumbJsonLd, faqPageJsonLd, pageMeta } from "@/lib/seo";
@@ -79,7 +79,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
       {week ? (
         <p className="text-[17px] leading-relaxed text-fog">
           This week {tool.name} made up{" "}
-          <strong className="font-semibold text-bone">{Math.round(week.share * 100)}%</strong> of all tokens synced on
+          <strong className="font-semibold text-bone">{pct(week.share)}</strong> of all tokens synced on
           aitokenmaxxing, <strong className="font-semibold text-bone">{compact(week.tokens)}</strong> in total.
         </p>
       ) : null}

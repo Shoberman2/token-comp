@@ -1,12 +1,7 @@
 import Link from "next/link";
 import { Avatar } from "./Avatar";
-import { compact } from "@/lib/format";
+import { compact, pct } from "@/lib/format";
 import type { Share, WeekSnapshot } from "@/lib/insights";
-
-/** A share as a whole percent; a sliver shows as "<1%" rather than "0%". */
-function pct(share: number) {
-  return share > 0 && share < 0.01 ? "<1%" : `${Math.round(share * 100)}%`;
-}
 
 const panel = "flex flex-col gap-6 rounded-[28px] bg-panel-2 p-6 sm:p-8";
 const title = "font-display text-xl font-bold tracking-tight";
