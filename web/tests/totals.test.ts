@@ -241,26 +241,50 @@ describe("hidden people and posts", () => {
   });
 });
 
-// The home page and the tool pages show this week's numbers from a cache. It keeps what it has when a read throws, and
-// whatever a read returns otherwise, "nothing" too.
-it.each(["burns", "profiles"])("this week's numbers: a failed read of %s is an error, never an empty week", async (table) => {
-  const who = await person("weekly");
-  await sql(
-    `insert into public.burns (user_id, tokens, cost, model, image_url, source, usage_day, created_at)
-     values ($1, 90000000, 1, 'Codex', 'https://example.com/week.png', 'sync', $2, now())`,
-    [who.id, utcDay(1)],
-  );
-  const week = await weekSnapshot();
-  expect(week?.leaders.map((l) => l.handle)).toContain(who.handle);
-  const answer = globalThis.fetch;
-  vi.stubGlobal("fetch", (input: string, init?: RequestInit) =>
-    String(input).includes(`/rest/v1/${table}?`)
-      ? Promise.resolve(Response.json({ code: "57014", message: "canceling statement due to statement timeout" }, { status: 500 }))
-      : answer(input, init));
-  try {
-    await expect(weekSnapshot()).rejects.toMatchObject({ code: "57014" });
-  } finally {
-    vi.stubGlobal("fetch", answer);
-  }
-  expect(await weekSnapshot()).toEqual(week);
+// The home page, the leaderboard and the tool pages show these from a cache.
+describe("this week's numbers", () => {
+  /** What `read` gives while the database refuses one table. */
+  const without = async <T>(table: string, read: () => Promise<T>) => {
+    const answer = globalThis.fetch;
+    vi.stubGlobal("fetch", (input: string, init?: RequestInit) =>
+      String(input).includes(`/rest/v1/${table}?`)
+        ? Promise.resolve(Response.json({ code: "57014", message: "canceling statement due to statement timeout" }, { status: 500 }))
+        : answer(input, init));
+    return read().finally(() => vi.stubGlobal("fetch", answer));
+  };
+  /** As on a server that has nothing in its cache yet. */
+  const fresh = async () => {
+    vi.resetModules();
+    return (await import("@/lib/insights")).weekSnapshot;
+  };
+  let who: Person;
+  beforeAll(async () => {
+    who = await person("weekly");
+    await sql(
+      `insert into public.burns (user_id, tokens, cost, model, image_url, source, usage_day, created_at)
+       values ($1, 90000000, 1, 'Codex', 'https://example.com/week.png', 'sync', $2, now())`,
+      [who.id, utcDay(1)],
+    );
+  });
+
+  it.each(["burns", "profiles"])("stay as they are when a read of %s fails", async (table) => {
+    const week = await weekSnapshot();
+    expect(week?.leaders.map((l) => l.handle)).toContain(who.handle);
+    expect(await without(table, weekSnapshot)).toEqual(week);
+    expect(await weekSnapshot()).toEqual(week);
+  });
+
+  it("with nothing in the cache yet, are the totals without the leaders, and only until the names can be read", async () => {
+    const read = await fresh();
+    const half = await without("profiles", read);
+    expect(half).toMatchObject({ totalTokens: expect.any(Number), leaders: [], showcase: null });
+    expect(half!.totalTokens).toBeGreaterThanOrEqual(90_000_000);
+    expect((await read())?.leaders.map((l) => l.handle)).toContain(who.handle);
+  });
+
+  it("with nothing in the cache yet, are an error when they can't be read at all", async () => {
+    const read = await fresh();
+    await expect(without("burns", read)).rejects.toMatchObject({ code: "57014" });
+    expect((await read())?.totalTokens).toBeGreaterThanOrEqual(90_000_000);
+  });
 });

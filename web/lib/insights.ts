@@ -315,11 +315,18 @@ export async function userInsights(userId: string): Promise<Insights | null> {
   }
 }
 
+/** The week without its leaders, because their names couldn't be read. */
+class LeadersUnread extends Error {
+  constructor(readonly week: WeekSnapshot, cause: unknown) {
+    super("The names of the week's leaders couldn't be read", { cause });
+  }
+}
+
 /**
- * The last seven days across everyone, for the landing page. Cached for five minutes. A read that fails throws, and the
- * cache keeps the numbers it has: null would be kept as well, and the pages would show no week until the next try.
+ * Cached for five minutes. A read that fails throws, and the cache keeps the numbers it has: null or half a week would be
+ * kept as well, and the pages would show that until the next try.
  */
-export const weekSnapshot = unstable_cache(
+const cachedWeek = unstable_cache(
   async (): Promise<WeekSnapshot | null> => {
     const supabase = createPublicSupabaseClient();
     if (!supabase) return null;
@@ -369,9 +376,10 @@ export const weekSnapshot = unstable_cache(
     const top = [...people.entries()].sort((a, b) => b[1].tokens - a[1].tokens).slice(0, 5);
     const ids = [...new Set([...top.map(([id]) => id), ...(biggest ? [biggest.user_id] : [])])];
     const profiles = new Map<string, { handle: string; display_name: string | null; avatar_url: string | null }>();
+    let unread: unknown = null;
     if (ids.length) {
       const { data: rows, error } = await supabase.from("profiles").select("id, handle, display_name, avatar_url").in("id", ids);
-      if (error) throw error;
+      unread = error;
       for (const r of rows ?? []) profiles.set(r.id, r);
     }
 
@@ -381,7 +389,7 @@ export const weekSnapshot = unstable_cache(
 
     const modelSpend = [...spend.values()].reduce((sum, m) => sum + m.cost, 0) || 1;
 
-    return {
+    const week: WeekSnapshot = {
       totalTokens,
       totalCost,
       spend: [...spend.entries()]
@@ -419,7 +427,18 @@ export const weekSnapshot = unstable_cache(
             }
           : null,
     };
+    if (unread) throw new LeadersUnread(week, unread);
+    return week;
   },
   ["week-snapshot-v3"],
   { revalidate: 300 },
 );
+
+/** The last seven days across everyone, for the landing page. */
+export async function weekSnapshot(): Promise<WeekSnapshot | null> {
+  return cachedWeek().catch((error) => {
+    // Nothing in the cache yet: the totals are better than no week.
+    if (error instanceof LeadersUnread) return error.week;
+    throw error;
+  });
+}
