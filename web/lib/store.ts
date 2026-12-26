@@ -89,7 +89,8 @@ export async function listBurns(limit = 200, client?: ServerSupabaseClient | nul
  * the public RLS policies, so shared links do not require an account. */
 export async function getBurn(id: string, client?: ServerSupabaseClient | null): Promise<Burn | null> {
   const burnId = id.trim();
-  if (!burnId) return null;
+  // The database answers anything else with an error, not with "no such post".
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(burnId)) return null;
 
   if (isSupabaseConfigured()) {
     const supabase = client ?? (await createServerSupabaseClient());
