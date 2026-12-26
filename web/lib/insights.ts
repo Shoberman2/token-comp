@@ -315,7 +315,10 @@ export async function userInsights(userId: string): Promise<Insights | null> {
   }
 }
 
-/** The last seven days across everyone, for the landing page. Cached for five minutes. */
+/**
+ * The last seven days across everyone, for the landing page. Cached for five minutes. A read that fails throws, and the
+ * cache keeps the numbers it has: null would be kept as well, and the pages would show no week until the next try.
+ */
 export const weekSnapshot = unstable_cache(
   async (): Promise<WeekSnapshot | null> => {
     const supabase = createPublicSupabaseClient();
@@ -332,8 +335,7 @@ export const weekSnapshot = unstable_cache(
           .gt("id", after)
           .order("id"),
       (row) => row.id,
-    ).catch(() => null);
-    if (!data) return null;
+    );
 
     const people = new Map<string, { tokens: number; models: Map<string, number> }>();
     const models = new Map<string, number>();
@@ -368,7 +370,8 @@ export const weekSnapshot = unstable_cache(
     const ids = [...new Set([...top.map(([id]) => id), ...(biggest ? [biggest.user_id] : [])])];
     const profiles = new Map<string, { handle: string; display_name: string | null; avatar_url: string | null }>();
     if (ids.length) {
-      const { data: rows } = await supabase.from("profiles").select("id, handle, display_name, avatar_url").in("id", ids);
+      const { data: rows, error } = await supabase.from("profiles").select("id, handle, display_name, avatar_url").in("id", ids);
+      if (error) throw error;
       for (const r of rows ?? []) profiles.set(r.id, r);
     }
 

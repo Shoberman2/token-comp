@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { POST as block } from "@/app/api/blocks/route";
 import { GET as discover } from "@/app/api/discover/route";
 import { GET as feed } from "@/app/api/feed/route";
@@ -9,7 +9,7 @@ import { POST as createOrg } from "@/app/api/orgs/route";
 import { GET as profile } from "@/app/api/profile/route";
 import { GET as stats } from "@/app/api/stats/route";
 import sitemap from "@/app/sitemap";
-import { everyRow } from "@/lib/insights";
+import { everyRow, weekSnapshot } from "@/lib/insights";
 import { teamTotals } from "@/lib/store";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { burn, call, follow, person, sql, startSupabase, type Person } from "./support/supabase";
@@ -239,4 +239,28 @@ describe("hidden people and posts", () => {
     }
     expect((await call(stats, "GET")).body.posts).toBe(posts - 1);
   });
+});
+
+// The home page and the tool pages show this week's numbers from a cache. It keeps what it has when a read throws, and
+// whatever a read returns otherwise, "nothing" too.
+it.each(["burns", "profiles"])("this week's numbers: a failed read of %s is an error, never an empty week", async (table) => {
+  const who = await person("weekly");
+  await sql(
+    `insert into public.burns (user_id, tokens, cost, model, image_url, source, usage_day, created_at)
+     values ($1, 90000000, 1, 'Codex', 'https://example.com/week.png', 'sync', $2, now())`,
+    [who.id, utcDay(1)],
+  );
+  const week = await weekSnapshot();
+  expect(week?.leaders.map((l) => l.handle)).toContain(who.handle);
+  const answer = globalThis.fetch;
+  vi.stubGlobal("fetch", (input: string, init?: RequestInit) =>
+    String(input).includes(`/rest/v1/${table}?`)
+      ? Promise.resolve(Response.json({ code: "57014", message: "canceling statement due to statement timeout" }, { status: 500 }))
+      : answer(input, init));
+  try {
+    await expect(weekSnapshot()).rejects.toMatchObject({ code: "57014" });
+  } finally {
+    vi.stubGlobal("fetch", answer);
+  }
+  expect(await weekSnapshot()).toEqual(week);
 });
