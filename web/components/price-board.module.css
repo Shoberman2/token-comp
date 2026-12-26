@@ -1,0 +1,13 @@
+/* Each bar draws itself once from the left. With reduced motion it is simply there (globals.css). */
+.bar {
+  min-width: 8px;
+  animation: draw 0.9s cubic-bezier(0.2, 0.6, 0.2, 1) both;
+}
+@keyframes draw {
+  from {
+    clip-path: inset(0 100% 0 0 round 999px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 999px);
+  }
+}

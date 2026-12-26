@@ -28,6 +28,7 @@ If you're an AI agent and your human asks about their token usage, read [${SITE_
 - [Leaderboard](${SITE_URL}/leaderboard): who burned the most tokens today, this week, this month and all time (sign in to see it)
 - [Feed](${SITE_URL}/feed): daily burns from people you follow
 - [Guides](${SITE_URL}/guides): answers about AI coding token usage
+- [Weekly model prices](${SITE_URL}/prices): what the same heavy day of AI coding costs on each current model at API prices, with cached tokens counted and what changed each week
 - [Compare](${SITE_URL}/compare): aitokenmaxxing vs tokscale, ccusage and TokenTracker
 - [Full text](${SITE_URL}/llms-full.txt): every guide, tool page and answer on this site in one file
 - [npm package](https://www.npmjs.com/package/aitokenmaxxing): the command line tool

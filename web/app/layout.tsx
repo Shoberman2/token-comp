@@ -86,6 +86,7 @@ const FOOTER: { title: string; links: { label: string; href: string }[] }[] = [
     links: [
       { label: "Guides", href: "/guides" },
       { label: "What is tokenmaxxing?", href: "/guides/what-is-tokenmaxxing" },
+      { label: "Weekly model prices", href: "/prices" },
       { label: "For developers", href: "/developers" },
       { label: "Compare trackers", href: "/compare" },
       { label: "Support", href: "/support" },

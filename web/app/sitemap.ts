@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { createPublicSupabaseClient } from "@/lib/supabase/server";
 import { GUIDES } from "@/lib/guides";
 import { everyRow } from "@/lib/insights";
+import { newestBoard, weekEnd, weekStart, weeksBefore } from "@/lib/price-board";
 import { SITE_URL } from "@/lib/site";
 import { TOOLS } from "@/lib/tools";
 
@@ -13,6 +14,8 @@ const CONTENT_UPDATED = new Date("2026-12-09");
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
+  // Only weeks the board has moved past, so a page nobody can open yet is never listed.
+  const week = await newestBoard().then((board) => board.week, () => null);
   const pages: MetadataRoute.Sitemap = [
     { url: SITE_URL, lastModified: now, changeFrequency: "daily", priority: 1 },
     { url: `${SITE_URL}/start`, lastModified: CONTENT_UPDATED, changeFrequency: "monthly", priority: 0.8 },
@@ -31,6 +34,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: CONTENT_UPDATED,
       changeFrequency: "weekly" as const,
       priority: 0.7,
+    })),
+    { url: `${SITE_URL}/prices`, lastModified: week ? weekStart(week) : undefined, changeFrequency: "daily", priority: 0.8 },
+    ...(week ? weeksBefore(week) : []).map((w) => ({
+      url: `${SITE_URL}/prices/${w}`,
+      lastModified: weekEnd(w),
+      changeFrequency: "never" as const,
+      priority: 0.6,
     })),
     { url: `${SITE_URL}/feed`, lastModified: now, changeFrequency: "hourly", priority: 0.6 },
     { url: `${SITE_URL}/support`, changeFrequency: "yearly", priority: 0.3 },
