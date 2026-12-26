@@ -15,6 +15,11 @@ export function withCommas(n: number): string {
   return Math.round(n).toLocaleString("en-US");
 }
 
+/** A share as a whole percent; a sliver shows as "<1%" rather than "0%". */
+export function pct(share: number): string {
+  return share > 0 && share < 0.01 ? "<1%" : `${Math.round(share * 100)}%`;
+}
+
 export function usd(n: number): string {
   if (n >= 1000) return "$" + compact(n);
   return "$" + n.toFixed(2).replace(/\.00$/, "");
