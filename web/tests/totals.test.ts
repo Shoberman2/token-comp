@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { POST as block } from "@/app/api/blocks/route";
 import { GET as discover } from "@/app/api/discover/route";
@@ -9,6 +10,7 @@ import { POST as createOrg } from "@/app/api/orgs/route";
 import { GET as profile } from "@/app/api/profile/route";
 import { GET as stats } from "@/app/api/stats/route";
 import sitemap from "@/app/sitemap";
+import ToolPage from "@/app/tools/[slug]/page";
 import { everyRow, weekSnapshot } from "@/lib/insights";
 import { teamTotals } from "@/lib/store";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -261,9 +263,9 @@ describe("this week's numbers", () => {
   beforeAll(async () => {
     who = await person("weekly");
     await sql(
-      `insert into public.burns (user_id, tokens, cost, model, image_url, source, usage_day, created_at)
-       values ($1, 90000000, 1, 'Codex', 'https://example.com/week.png', 'sync', $2, now())`,
-      [who.id, utcDay(1)],
+      `insert into public.burns (user_id, tokens, cost, model, image_url, source, usage_day, breakdown, created_at)
+       values ($1, 90000000, 1, 'Codex', 'https://example.com/week.png', 'sync', $2, $3, now())`,
+      [who.id, utcDay(1), JSON.stringify({ tools: [{ name: "Codex", tokens: 89_980_000 }, { name: "OpenCode", tokens: 20_000 }] })],
     );
   });
 
@@ -272,6 +274,11 @@ describe("this week's numbers", () => {
     expect(week?.leaders.map((l) => l.handle)).toContain(who.handle);
     expect(await without(table, weekSnapshot)).toEqual(week);
     expect(await weekSnapshot()).toEqual(week);
+  });
+
+  it.each([["codex", "Codex", "100%", "90M"], ["opencode", "OpenCode", "&lt;1%", "20K"]])("on the page of %s", async (slug, name, share, tokens) => {
+    const page = renderToStaticMarkup(await ToolPage({ params: Promise.resolve({ slug }) })).replace(/<[^>]+>/g, "");
+    expect(page).toContain(`This week ${name} made up ${share} of all tokens synced on aitokenmaxxing, ${tokens} in total.`);
   });
 
   it("with nothing in the cache yet, are the totals without the leaders, and only until the names can be read", async () => {
