@@ -33,6 +33,17 @@ enum AuthEntryTests {
         await slow.value
         precondition(model.usage.count == 1 && !model.usageFailed, "An older answer must not empty the wallet")
 
+        // Two reads at once, and the first one fails. The second one's answer takes the error away.
+        API.holdUsage = true
+        let good = Task { await model.loadUsage() }
+        while API.pendingUsage == nil { await Task.yield() }
+        model.usageFailed = true
+        API.holdUsage = false
+        API.pendingUsage?.resume()
+        API.pendingUsage = nil
+        await good.value
+        precondition(!model.usageFailed, "Usage that loaded must not show an error")
+
         // Every button reads one place: people to follow start unfollowed, friends followed.
         precondition(model.suggestions.map(\.handle) == ["ana"] && model.nudges.map(\.handle) == ["ben"])
         precondition(model.follows == ["ana": false, "dan": true] && model.friends?.following.map(\.handle) == ["dan"])

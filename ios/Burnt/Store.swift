@@ -261,6 +261,7 @@ final class AppModel {
             usage = response.days
             usageRank = response.rank
             usageLoaded = true
+            usageFailed = false
             if !usage.isEmpty { pairing = Pairing() }
         } catch {
             guard generation == accountGeneration, request > usageAnswered else { return }

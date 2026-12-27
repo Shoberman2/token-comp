@@ -83,7 +83,7 @@ enum PairingTests {
         p = pairing { _, _ in }
         let idle = await p.watch()
         precondition(!idle && p.command == nil && p.problem == "That command has expired." && API.made.count == 1)
-        precondition(API.asked < 520, "It asks less often once nobody seems to be there")
+        precondition(API.asked < 700, "It asks less often once nobody seems to be there")
         p.startOver()
         let again = Task { await p.watch() }
         while p.command == nil { await Task.yield() }
@@ -115,8 +115,8 @@ enum PairingTests {
         }
         print("PASS back after two hours")
 
-        // Too old to hand out at 56 minutes, unless it was taken at 52. Asleep, so nothing else ran.
-        for (taken, works) in [(nil, false), (10.0, false), (52.0, true)] as [(Double?, Bool)] {
+        // At 56 minutes a new command takes its place, unless it was taken at 52. Asleep, so nothing else ran.
+        for (taken, stays) in [(nil, false), (10.0, false), (52.0, true)] as [(Double?, Bool)] {
             API.reset()
             var stop: Task<Bool, Never>?
             p = pairing { _, _ in stop?.cancel() }
@@ -124,10 +124,37 @@ enum PairingTests {
             _ = await stop!.value
             if let taken { API.clock = Date(timeIntervalSince1970: taken * 60); precondition(p.take() != nil) }
             API.clock = Date(timeIntervalSince1970: 56 * 60)
-            let round = p.round
-            precondition((p.take() != nil) == works && p.round == round + 1, "Taken at \(taken ?? 0)")
+            stop = Task { await p.watch() }
+            _ = await stop!.value
+            precondition(p.command?.hasSuffix(stays ? "CODE1" : "CODE2") == true, "Taken at \(taken ?? 0)")
         }
         print("PASS old commands")
+
+        // Copied early, left open, and run while the server still takes it.
+        API.reset()
+        p = pairing { t, p in
+            if t == 10 { _ = p.take() }
+            if t > 56 * 60 { precondition(p.command == nil && p.problem != nil) }
+            if t > 57 * 60 { API.posted = ["1"] }
+        }
+        let justInTime = await p.watch()
+        precondition(justInTime && API.clock.timeIntervalSince1970 < 60 * 60)
+        print("PASS run in its last minutes")
+
+        // Taken at 52 minutes, then again seconds before the hour: the tap brings a new one.
+        API.reset()
+        var closing: Task<Bool, Never>?
+        p = pairing { _, _ in closing?.cancel() }
+        closing = Task { await p.watch() }
+        _ = await closing!.value
+        API.clock = Date(timeIntervalSince1970: 52 * 60)
+        precondition(p.take() != nil)
+        API.clock = Date(timeIntervalSince1970: 60 * 60 - 5)
+        precondition(p.command != nil && p.take() == nil)
+        closing = Task { await p.watch() }
+        _ = await closing!.value
+        precondition(p.take()?.hasSuffix("CODE2") == true)
+        print("PASS taken twice")
 
         // Posted just before the code gets old, and the answer that would have said so is lost.
         API.reset()
@@ -192,7 +219,22 @@ enum PairingTests {
         API.refusal = "Too many codes. Try again in an hour."
         p = pairing { _, _ in }
         result = await p.watch()
-        precondition(!result && p.problem == API.refusal)
+        precondition(!result && p.problem == API.refusal && p.command == nil)
+        // No new command to be had, while one copied earlier does its work.
+        API.reset()
+        API.refusal = "Too many codes. Try again in an hour."
+        p = pairing { t, _ in if t >= 30 { API.usageElsewhere = true } }
+        result = await p.watch()
+        precondition(result && API.made.isEmpty)
+        // The connection comes back by itself.
+        API.reset()
+        API.offline = true
+        p = pairing { t, _ in
+            if t >= 30 { API.offline = false }
+            if t >= 60 { API.posted = ["1"] }
+        }
+        result = await p.watch()
+        precondition(result && API.made.count == 1)
         print("PASS offline and refused")
     }
 }

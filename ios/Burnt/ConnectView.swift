@@ -9,6 +9,11 @@ struct ConnectView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var copied = false
     @State private var helping = false
+    @State private var sending: Sending?
+
+    private struct Sending: Identifiable {
+        let id: String
+    }
 
     private static let review = "in your terminal or confirm with your coding agent."
 
@@ -31,6 +36,11 @@ struct ConnectView: View {
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: 436)
+        .sheet(item: $sending) { command in
+            ShareSheet(text: command.id)
+                .presentationDetents([.medium, .large])
+                .ignoresSafeArea()
+        }
         .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: pairing.computer)
         .sensoryFeedback(.success, trigger: copied) { _, now in now }
         .sensoryFeedback(.success, trigger: pairing.computer) { _, now in now != nil }
@@ -73,8 +83,7 @@ struct ConnectView: View {
             Button(action: copy) { mainLabel(copied ? "Copied" : "Copy command") }
                 .buttonStyle(WalletPressStyle(motion: !reduceMotion, scale: 0.98))
                 .disabled(pairing.command == nil)
-            ShareLink(item: pairing.command ?? "") { quietLabel("Send to my computer") }
-                .simultaneousGesture(TapGesture().onEnded { _ = pairing.take() })
+            quietButton("Send to my computer") { sending = pairing.take().map(Sending.init) }
                 .disabled(pairing.command == nil)
                 .accessibilityHint("Opens the share sheet with the command")
         }
@@ -137,6 +146,15 @@ struct ConnectView: View {
         .font(.geist(.callout))
         .foregroundStyle(Palette.fog)
     }
+}
+
+/// The system share sheet. ShareLink would keep the command from when it was drawn, which may have expired.
+private struct ShareSheet: UIViewControllerRepresentable {
+    let text: String
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [text], applicationActivities: nil)
+    }
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
 /// The wallet while it is being filled: tools the command reads, one per color, with the next step in
