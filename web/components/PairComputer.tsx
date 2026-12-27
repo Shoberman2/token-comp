@@ -21,6 +21,7 @@ const OLD_AFTER_MS = 55 * 60_000;
 const LATE_COPY_MS = 50 * 60_000;
 const GONE_AFTER_MS = 60 * 60_000;
 const SHOW_TOTAL_MS = 4500;
+const READ_TOTAL_MS = 8000;
 const REVIEW = "Nothing posts until you press Enter in your terminal or confirm with your coding agent.";
 
 type Pair = { id: string; code: string; made: number };
@@ -43,6 +44,7 @@ export function PairComputer({ tools }: { tools: number }) {
   const [computer, setComputer] = useState<string | null>(null);
   const [posted, setPosted] = useState(false);
   const [total, setTotal] = useState<{ tokens: number; days: number; cards: WalletCard[] } | null>(null);
+  const [leaving, setLeaving] = useState(false);
   const still = useReducedMotion();
   const [copied, setCopied] = useState({ command: "", result: "" });
   const [error, setError] = useState("");
@@ -126,23 +128,26 @@ export function PairComputer({ tools }: { tools: number }) {
     };
   }, [pair, posted, newCode]);
 
-  // Their own models take over the cards. If they can't be read, the profile shows them anyway.
+  // Their own models take over the cards, and stay long enough to be seen. If they can't be read in
+  // time, the profile shows them anyway.
   useEffect(() => {
     if (!posted) return;
     let here = true;
-    const leave = () => router.replace("/profile");
-    let timer = window.setTimeout(leave, SHOW_TOTAL_MS);
-    void fetch("/api/usage")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((usage: { days: WalletDay[] } | null) => {
-        const tokens = usage?.days.reduce((sum, d) => sum + d.tokens, 0);
-        if (!here || !usage || !tokens) return;
+    let timer = 0;
+    async function show() {
+      const res = await fetch("/api/usage", { signal: AbortSignal.timeout(READ_TOTAL_MS) }).catch(() => null);
+      const usage: { days: WalletDay[] } | null = res?.ok ? await res.json().catch(() => null) : null;
+      if (!here) return;
+      const tokens = usage?.days.reduce((sum, d) => sum + d.tokens, 0) ?? 0;
+      if (usage && tokens) {
         const top = splitDay(tokens, usage.days.flatMap((d) => d.models), 4);
-        window.clearTimeout(timer); // count from here, so a slow answer is seen too
-        timer = window.setTimeout(leave, SHOW_TOTAL_MS);
-        setTotal({ tokens, days: usage.days.length, cards: walletCards({ day: "", tokens, models: top.map(([name, tokens]) => ({ name, tokens })) }) });
-      })
-      .catch(() => {});
+        const models = top.map(([name, tokens]) => ({ name, tokens }));
+        setTotal({ tokens, days: usage.days.length, cards: walletCards({ day: "", tokens, models }) });
+      }
+      setLeaving(true);
+      timer = window.setTimeout(() => router.replace("/profile"), SHOW_TOTAL_MS);
+    }
+    void show();
     return () => {
       here = false;
       window.clearTimeout(timer);
@@ -166,13 +171,13 @@ export function PairComputer({ tools }: { tools: number }) {
   const title = posted ? "You're In" : computer ? "Check Your Terminal" : "Connect Your Computer";
 
   // Said once per change. The cards and the moving number are for the eyes only.
-  const said = posted
-    ? total
-      ? `Posted ${compact(total.tokens)} ${overDays(total.days)}: ${total.cards.map((c) => `${c.name} ${compact(c.tokens)}`).join(", ")}. Opening your profile.`
-      : "Posted. Opening your profile."
-    : computer
-      ? `${computer} is connected. ${REVIEW}`
-      : copyResult;
+  const said = leaving
+    ? `Posted${total ? ` ${compact(total.tokens)} ${overDays(total.days)}: ${total.cards.map((c) => `${c.name} ${compact(c.tokens)}`).join(", ")}` : ""}. Opening your profile.`
+    : posted
+      ? ""
+      : computer
+        ? `${computer} is connected. ${REVIEW}`
+        : copyResult;
 
   return (
     <div className={styles.screen}>
@@ -270,7 +275,7 @@ export function PairComputer({ tools }: { tools: number }) {
             </p>
           </details>
           {/* Phones have no other way on from here. */}
-          <Link href="/profile" className="btn btn-quiet btn-md md:hidden">
+          <Link href="/profile" replace className="btn btn-quiet btn-md md:hidden">
             Skip for now
           </Link>
         </div>
