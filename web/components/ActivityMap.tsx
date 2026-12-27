@@ -10,8 +10,9 @@ function shortDate(day: string) {
 
 /** The last 26 full weeks, a square a day, Sunday first and ending with this week. */
 export function ActivityMap({ days, today }: { days: { day: string; tokens: number }[]; today: string }) {
-  const end = dayNumber(today);
-  const start = end - new Date(`${today}T00:00:00Z`).getUTCDay() - (WEEKS - 1) * 7;
+  // For someone east of here the newest day may not have begun on this clock.
+  const end = Math.max(dayNumber(today), ...days.map((d) => dayNumber(d.day)));
+  const start = end - new Date(`${dayKey(end)}T00:00:00Z`).getUTCDay() - (WEEKS - 1) * 7;
   const byDay = new Map(days.map((d) => [d.day, d.tokens]));
   const heat = Array.from({ length: end - start + 1 }, (_, i) => ({ day: dayKey(start + i), tokens: byDay.get(dayKey(start + i)) ?? 0 }));
   const values = heat.map((h) => h.tokens).filter((t) => t > 0).sort((a, b) => a - b);

@@ -29,7 +29,9 @@ export type UsageSummary = {
   change: number | null;
   /**
    * On a typical day (the median), how much of what was sent to the models was read from a cache, 0 to 1.
-   * A day only says its own share, not how much was sent, so the days can't be added up. Null when none says.
+   * A day only says its own share, not how much was sent, so the days can't be added up. With
+   * several computers a day's share is itself weighed by all their tokens, so it is near, not exact.
+   * Null when none says.
    */
   cached: number | null;
   models: UsageRow[];

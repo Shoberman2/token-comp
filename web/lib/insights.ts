@@ -115,7 +115,8 @@ export function buildInsights(input: SyncDay[], todayKey: string): Insights | nu
   const days = input.filter((d) => d.tokens > 0).sort((a, b) => a.day.localeCompare(b.day));
   if (days.length === 0) return null;
 
-  const today = dayNumber(todayKey);
+  // For someone east of here the newest day may not have begun on this clock.
+  const today = Math.max(dayNumber(todayKey), dayNumber(days[days.length - 1].day));
   let last7 = 0;
   let prev7 = 0;
   for (const d of days) {

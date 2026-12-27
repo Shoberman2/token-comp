@@ -4,8 +4,11 @@ import { profileStats } from "./store";
 import { createServerSupabaseClient, getCurrentSupabaseUser } from "./supabase/server";
 import type { Account } from "./types";
 
-/** Who is signed in. A layout and its page ask together, and the server is asked once. */
-export const viewer = cache(() => getCurrentSupabaseUser().catch(() => null));
+/**
+ * Who is signed in, or null for a visitor. A layout and its page ask together, and the server is asked
+ * once. Throws when it can't be known, so a member never gets the website instead (app/error.tsx).
+ */
+export const viewer = cache(() => getCurrentSupabaseUser());
 
 /**
  * The signed-in person, for the portal around every page. A part that can't be read is left out:

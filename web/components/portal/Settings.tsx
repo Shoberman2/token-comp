@@ -15,12 +15,12 @@ export function openSettings() {
 export function Settings({ email }: { email?: string }) {
   const { dark, toggle } = useTheme();
   const popup = useRef<HTMLDialogElement>(null);
-  // Who is blocked is only asked for once someone opens this.
-  const [opened, setOpened] = useState(false);
+  // Who is blocked is asked for each time this opens.
+  const [opened, setOpened] = useState(0);
 
   useEffect(() => {
     function open() {
-      setOpened(true);
+      setOpened((times) => times + 1);
       popup.current?.showModal();
     }
     window.addEventListener(OPEN, open);
@@ -53,7 +53,7 @@ export function Settings({ email }: { email?: string }) {
               ))}
             </div>
           </section>
-          <BlockedPeople />
+          <BlockedPeople key={opened} />
           <DeleteAccount />
         </div>
       ) : null}

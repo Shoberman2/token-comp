@@ -135,7 +135,7 @@ function Totals({ usage, during, before }: { usage: UsageSummary; during: string
       </div>
       <dl className="grid gap-x-8 gap-y-7 sm:grid-cols-3">
         {usage.cost > 0 ? (
-          <Fact value={money(usage.cost)} label="What it would cost" note="At public API prices. An estimate, not a bill." />
+          <Fact value={money(usage.cost)} label="What it would cost" note="An estimate at public API prices, counting the six biggest models of each day." />
         ) : null}
         {usage.sessions > 0 ? (
           <Fact
@@ -265,7 +265,7 @@ function FromCache({ usage }: { usage: UsageSummary }) {
         <span className="bg-bone" style={{ width: `${share * 100}%` }} />
         <span className="min-w-1.5 flex-1 bg-smoke" />
       </div>
-      <p className="font-display text-[32px] font-bold leading-none tracking-[-0.04em] tabular">{pct(share)}</p>
+      <p className="font-display text-[32px] font-bold leading-none tracking-[-0.04em] tabular">About {pct(share)}</p>
       <p className="-mt-3 max-w-[62ch] text-[16px] leading-relaxed text-fog">
         of what your tools send to the models. They send the whole conversation again with every message, and the part a
         cache still has costs less.

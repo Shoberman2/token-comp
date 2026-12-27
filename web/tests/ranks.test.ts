@@ -1,9 +1,10 @@
 import { readdirSync } from "node:fs";
 import { beforeAll, expect, it, vi } from "vitest";
+import { AuthRetryableFetchError } from "@supabase/supabase-js";
 import { NextRequest } from "next/server";
 import { GET as leaderboard } from "@/app/api/leaderboard/route";
 import { POST as block } from "@/app/api/blocks/route";
-import { usageDays } from "@/lib/insights";
+import { buildInsights, usageDays } from "@/lib/insights";
 import { nextStep } from "@/lib/ranks";
 import { SITE_PAGES, sitePage } from "@/lib/site-pages";
 import type { Board } from "@/lib/types";
@@ -70,6 +71,7 @@ it("a blocked friend is gone from your ranks", async () => {
 // The website's address opens the landing page for visitors and the portal for members.
 it("opening the site signed in goes to the portal and keeps the renewed session", async () => {
   const claims = vi.fn();
+  let failure: Error | null = null;
   vi.resetModules();
   vi.doMock("@supabase/ssr", () => ({
     createServerClient: (_url: string, _key: string, { cookies }: { cookies: { setAll(list: object[]): void } }) => ({
@@ -77,7 +79,7 @@ it("opening the site signed in goes to the portal and keeps the renewed session"
         getClaims: async () => {
           const signedIn = claims();
           if (signedIn) cookies.setAll([{ name: "sb-test-auth-token", value: "renewed", options: { path: "/" } }]);
-          return { data: signedIn ? { claims: { sub: "1" } } : null };
+          return { data: signedIn ? { claims: { sub: "1" } } : null, error: failure };
         },
       },
     }),
@@ -100,6 +102,9 @@ it("opening the site signed in goes to the portal and keeps the renewed session"
   expect((await open("/feed")).headers.get("x-middleware-rewrite")).toBeNull();
   claims.mockReturnValue(false);
   expect((await open("/guides")).headers.get("x-middleware-rewrite")).toBeNull();
+  // A session that can't be checked right now: the portal decides, not the website's nav.
+  failure = new AuthRetryableFetchError("down", 503);
+  expect((await open("/")).headers.get("location")).toBe("https://www.aitokenmaxxing.co/profile");
   vi.doUnmock("@supabase/ssr");
 });
 
@@ -159,6 +164,11 @@ it("counts a day that has only begun further east, and shows a long time in week
   const long = summarize([day("2026-10-01", 10), day("2026-12-27", 20)], "2026-12-27", null);
   expect(long.bars.at(-1)).toEqual({ from: "2026-12-21", to: "2026-12-27", tokens: 20 });
   expect(long.bars.reduce((n, b) => n + b.tokens, 0)).toBe(30);
+});
+
+it("a public profile counts a day that has only begun further east", () => {
+  const sync = (date: string, tokens: number) => ({ day: date, tokens, cost: 0, cacheShare: null, sessions: 1, tools: [], models: [] });
+  expect(buildInsights([sync("2026-12-21", 5), sync("2026-12-22", 10), sync("2026-12-28", 20)], "2026-12-27")).toMatchObject({ last7: 30, activeDays: 3 });
 });
 
 it("puts models past the first five together", () => {

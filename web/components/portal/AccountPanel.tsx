@@ -1,7 +1,7 @@
 "use client";
 
 import type { Ref } from "react";
-import { useRef, useImperativeHandle } from "react";
+import { useImperativeHandle, useRef, useState } from "react";
 import Link from "next/link";
 import { Laptop, LifeBuoy, LogOut, Settings2, UserRoundPen, UserRoundPlus, Users, type LucideIcon } from "lucide-react";
 import { Avatar } from "../Avatar";
@@ -21,6 +21,8 @@ export function AccountPanel({ me, ref }: { me: Account; ref: Ref<HTMLDialogElem
   const panel = useRef<HTMLDialogElement>(null);
   useImperativeHandle(ref, () => panel.current!, []);
 
+  const [stuck, setStuck] = useState(false);
+
   function then(open: () => void) {
     panel.current?.close();
     open();
@@ -28,8 +30,9 @@ export function AccountPanel({ me, ref }: { me: Account; ref: Ref<HTMLDialogElem
 
   async function signOut() {
     // WatchAccount sees it, and leaves the portal here and in every other tab.
+    setStuck(false);
     const { error } = await createClient().auth.signOut();
-    if (error) window.location.assign("/login?mode=sign-in");
+    if (error) setStuck(true);
   }
 
   return (
@@ -84,6 +87,9 @@ export function AccountPanel({ me, ref }: { me: Account; ref: Ref<HTMLDialogElem
           <Row icon={LifeBuoy} label="Help" href="/support" />
           <Row icon={LogOut} label="Sign out" onClick={signOut} />
         </div>
+        {stuck ? (
+          <p role="alert" className="text-[16px]">You&apos;re still signed in. Check your connection and try again.</p>
+        ) : null}
         <p className="flex gap-5 text-[15px] text-fog">
           <Link href="/privacy" className="hover:text-bone">Privacy</Link>
           <Link href="/terms" className="hover:text-bone">Terms</Link>
