@@ -1,0 +1,134 @@
+// Someone's own usage over a stretch of time, for their Usage page. Pure, so the page can switch
+// between stretches without asking the server again.
+
+export type UsageDay = {
+  day: string; // YYYY-MM-DD, the person's local day
+  tokens: number;
+  cost: number;
+  cacheShare: number | null;
+  sessions: number;
+  tools: { name: string; tokens: number }[];
+  models: { name: string; tokens: number; cost: number }[];
+};
+
+/** How many days back, today included. Null is everything. */
+export type Span = 7 | 30 | null;
+
+export type UsageRow = { name: string; tokens: number; cost: number; share: number };
+/** One bar: a day, or a week starting on `from` when everything is shown and that is a lot of days. */
+export type UsageBar = { from: string; to: string; tokens: number };
+
+export type UsageSummary = {
+  tokens: number;
+  cost: number;
+  sessions: number;
+  activeDays: number;
+  /** Days the stretch covers: 7, 30, or everything since the first synced day. */
+  length: number;
+  /** Against the same number of days just before it (0.25 = up 25%). Null unless those were synced too. */
+  change: number | null;
+  /** Tokens read again from a cache, and the rest. Null when no day says. */
+  repeated: number | null;
+  models: UsageRow[];
+  tools: UsageRow[];
+  bars: UsageBar[];
+  best: { day: string; tokens: number } | null;
+  /** The most days in a row. */
+  longestRun: number;
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_ROWS = 6;
+const MAX_DAY_BARS = 45;
+
+export const dayNumber = (day: string) => Math.floor(Date.parse(`${day}T00:00:00Z`) / DAY_MS);
+export const dayKey = (n: number) => new Date(n * DAY_MS).toISOString().slice(0, 10);
+
+function ranked(rows: { name: string; tokens: number; cost?: number }[], other: string): UsageRow[] {
+  const sums = new Map<string, { tokens: number; cost: number }>();
+  for (const row of rows) {
+    const sum = sums.get(row.name) ?? { tokens: 0, cost: 0 };
+    sum.tokens += row.tokens;
+    sum.cost += row.cost ?? 0;
+    sums.set(row.name, sum);
+  }
+  const total = [...sums.values()].reduce((sum, row) => sum + row.tokens, 0) || 1;
+  const all = [...sums].map(([name, sum]) => ({ name, ...sum, share: sum.tokens / total })).sort((a, b) => b.tokens - a.tokens);
+  if (all.length <= MAX_ROWS) return all;
+  const rest = all.slice(MAX_ROWS - 1);
+  const sum = (key: "tokens" | "cost" | "share") => rest.reduce((n, row) => n + row[key], 0);
+  return [...all.slice(0, MAX_ROWS - 1), { name: `${rest.length} other ${other}`, tokens: sum("tokens"), cost: sum("cost"), share: sum("share") }];
+}
+
+export function summarize(all: UsageDay[], today: string, span: Span): UsageSummary {
+  const end = dayNumber(today);
+  const synced = all.filter((d) => d.tokens > 0).sort((a, b) => a.day.localeCompare(b.day));
+  const first = synced.length ? Math.min(dayNumber(synced[0].day), end) : end;
+  const start = span ? end - span + 1 : first;
+  // Someone east of here may have synced a day that has not begun for the clock being used.
+  const days = synced.filter((d) => dayNumber(d.day) >= start);
+  const last = days.length ? Math.max(end, dayNumber(days[days.length - 1].day)) : end;
+  const sum = (list: UsageDay[], key: "tokens" | "cost" | "sessions") => list.reduce((n, d) => n + d[key], 0);
+
+  const tokens = sum(days, "tokens");
+  const before = span ? synced.filter((d) => dayNumber(d.day) >= start - span && dayNumber(d.day) < start) : [];
+  const prior = sum(before, "tokens");
+
+  let known = 0;
+  let cached = 0;
+  for (const d of days) {
+    if (d.cacheShare == null) continue;
+    known += d.tokens;
+    cached += d.cacheShare * d.tokens;
+  }
+
+  const byDay = new Map(days.map((d) => [d.day, d.tokens]));
+  const length = last - start + 1;
+  const step = length > MAX_DAY_BARS ? 7 : 1;
+  const bars: UsageBar[] = [];
+  // Weeks count back from today, so the newest one is always whole.
+  for (let to = last; to >= start; to -= step) {
+    const from = Math.max(start, to - step + 1);
+    let total = 0;
+    for (let n = from; n <= to; n++) total += byDay.get(dayKey(n)) ?? 0;
+    bars.unshift({ from: dayKey(from), to: dayKey(to), tokens: total });
+  }
+
+  let longestRun = 0;
+  let run = 0;
+  days.forEach((d, i) => {
+    run = i > 0 && dayNumber(d.day) - dayNumber(days[i - 1].day) === 1 ? run + 1 : 1;
+    longestRun = Math.max(longestRun, run);
+  });
+
+  const best = days.reduce<UsageDay | null>((top, d) => (!top || d.tokens > top.tokens ? d : top), null);
+
+  return {
+    tokens,
+    cost: sum(days, "cost"),
+    sessions: sum(days, "sessions"),
+    activeDays: days.length,
+    length,
+    change: span && prior > 0 && first <= start - span ? tokens / prior - 1 : null,
+    repeated: known > 0 ? tokens * (cached / known) : null,
+    models: ranked(days.flatMap((d) => d.models), "models"),
+    tools: ranked(days.flatMap((d) => d.tools), "tools"),
+    bars,
+    best: best && { day: best.day, tokens: best.tokens },
+    longestRun,
+  };
+}
+
+/** Average per synced day for Monday to Sunday, once two weeks cover most of the week. Null before that. */
+export function weekdays(all: UsageDay[]): { name: string; tokens: number }[] | null {
+  const names = ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"];
+  const sums = names.map(() => ({ tokens: 0, days: 0 }));
+  const synced = all.filter((d) => d.tokens > 0);
+  for (const d of synced) {
+    const at = (new Date(`${d.day}T00:00:00Z`).getUTCDay() + 6) % 7;
+    sums[at].tokens += d.tokens;
+    sums[at].days += 1;
+  }
+  if (synced.length < 14 || sums.filter((s) => s.days > 0).length < 5) return null;
+  return names.map((name, i) => ({ name, tokens: sums[i].days ? sums[i].tokens / sums[i].days : 0 }));
+}

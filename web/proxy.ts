@@ -30,7 +30,14 @@ export async function proxy(request: NextRequest) {
     const agent = agentClient(request.headers.get("user-agent") ?? "");
     after(() => track("Agent file read", { path, agent }, { headers: request.headers }));
   }
-  const response = await updateSession(request);
+  const { response, signedIn } = await updateSession(request);
+  // The landing page is for people who aren't signed in. Everyone else goes straight to the portal.
+  if (signedIn && request.nextUrl.pathname === "/") {
+    const portal = NextResponse.redirect(new URL("/profile", request.url), 307);
+    for (const cookie of response.cookies.getAll()) portal.cookies.set(cookie);
+    portal.headers.set("Cache-Control", "private, no-store");
+    return portal;
+  }
   if (!canonical) response.headers.set("X-Robots-Tag", "noindex");
   return response;
 }

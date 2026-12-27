@@ -16,7 +16,8 @@ function getTheme(): "light" | "dark" {
   return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
 
-export function ThemeToggle({ className = "" }: { className?: string }) {
+/** The theme someone picked, and the switch to the other one. */
+export function useTheme() {
   // Server snapshot says "light" (the default theme); the client corrects on hydration.
   const theme = useSyncExternalStore(subscribe, getTheme, () => "light" as const);
 
@@ -31,15 +32,21 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
     window.dispatchEvent(new Event(CHANGE_EVENT));
   }
 
+  return { dark: theme === "dark", toggle };
+}
+
+export function ThemeToggle({ className = "" }: { className?: string }) {
+  const { dark, toggle } = useTheme();
+
   return (
     <button
       type="button"
       onClick={toggle}
-      aria-label={theme === "light" ? "Switch to dark mode" : "Switch to light mode"}
-      title={theme === "light" ? "Dark mode" : "Light mode"}
+      aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+      title={dark ? "Light mode" : "Dark mode"}
       className={`btn btn-quiet btn-round ${className}`}
     >
-      {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
+      {dark ? <Sun size={17} /> : <Moon size={17} />}
     </button>
   );
 }

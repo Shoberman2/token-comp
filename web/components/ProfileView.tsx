@@ -7,13 +7,14 @@ import { Avatar } from "./Avatar";
 import { ModerationActions } from "./ModerationActions";
 import { FollowButton } from "./FollowButton";
 import { NudgeButton } from "./NudgeButton";
+import { openEditProfile } from "./portal/EditProfile";
 import { Counter } from "./Counter";
 import { compact } from "@/lib/format";
 import type { Burn, Profile } from "@/lib/types";
 
 /**
  * Someone's public profile. Others see who they are, their streak and how many tokens they burn,
- * and the days they posted. What they use (models, tools, cost) stays on their own profile.
+ * and the days they posted. Each post has that day's models and cost; the sums are on their own Usage page.
  * On a computer: who they are on the left, the numbers and posts on the right.
  */
 export function ProfileView({ handle, insights }: { handle?: string; insights?: React.ReactNode }) {
@@ -74,13 +75,13 @@ export function ProfileView({ handle, insights }: { handle?: string; insights?: 
   const p = data.profile;
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-12 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-16 xl:grid-cols-[320px_minmax(0,1fr)]">
-      <aside className="flex flex-col gap-6 lg:sticky lg:top-28">
-        <div className="flex items-center gap-5 lg:flex-col lg:items-start">
-          <Avatar name={p.displayName} handle={p.handle} src={p.avatarUrl} size={112} className="hidden lg:grid" />
-          <Avatar name={p.displayName} handle={p.handle} src={p.avatarUrl} size={80} className="lg:hidden" />
+    <div className="below-account grid grid-cols-[minmax(0,1fr)] items-start gap-12 @4xl/page:grid-cols-[300px_minmax(0,1fr)] @4xl/page:gap-16">
+      <aside className="flex flex-col gap-6 @4xl/page:sticky @4xl/page:top-24">
+        <div className="flex items-center gap-5 @4xl/page:flex-col @4xl/page:items-start">
+          <Avatar name={p.displayName} handle={p.handle} src={p.avatarUrl} size={112} className="hidden @4xl/page:grid" />
+          <Avatar name={p.displayName} handle={p.handle} src={p.avatarUrl} size={80} className="@4xl/page:hidden" />
           <div className="min-w-0">
-            <h1 className="truncate font-display text-[30px] font-bold leading-tight tracking-[-0.03em] lg:text-[34px]">
+            <h1 className="truncate font-display text-[30px] font-bold leading-tight tracking-[-0.03em] @4xl/page:text-[34px]">
               {p.displayName}
             </h1>
             <div className="truncate text-[16px] text-fog">
@@ -120,9 +121,9 @@ export function ProfileView({ handle, insights }: { handle?: string; insights?: 
 
         <div className="flex flex-wrap items-center gap-2">
           {data.isSelf ? (
-            <Link href="/profile" className="btn btn-primary btn-md">
+            <button type="button" onClick={openEditProfile} className="btn btn-primary btn-md">
               Edit profile
-            </Link>
+            </button>
           ) : (
             <>
               <FollowButton handle={p.handle} initialFollowing={data.isFollowing} onChange={load} />
@@ -151,12 +152,14 @@ export function ProfileView({ handle, insights }: { handle?: string; insights?: 
       </aside>
 
       <div className="flex min-w-0 flex-col gap-14">
-        <section className="grid grid-cols-2 gap-x-8 gap-y-8 md:grid-cols-4" aria-label="Totals">
-          <Stat label="Day streak" value={p.streak} />
-          <Stat label="Tokens burned" value={p.totalTokens} />
-          <Stat label="Best day" value={p.bestDayTokens} />
-          <Stat label="Burns" value={p.posts} />
-        </section>
+        {p.posts > 0 ? (
+          <section className="grid grid-cols-2 gap-x-8 gap-y-8 @2xl/page:grid-cols-4" aria-label="Totals">
+            <Stat label="Day streak" value={p.streak} />
+            <Stat label="Tokens, all time" value={p.totalTokens} />
+            <Stat label="Best day" value={p.bestDayTokens} />
+            <Stat label="Burns posted" value={p.posts} />
+          </section>
+        ) : null}
 
         {insights}
 
@@ -171,7 +174,7 @@ export function ProfileView({ handle, insights }: { handle?: string; insights?: 
                   Connect your computer
                 </Link>
               ) : (
-                "Nothing synced yet."
+                `${p.displayName} hasn't posted any tokens yet.`
               )}
             </div>
           ) : (
@@ -220,7 +223,7 @@ function Stat({ label, value }: { label: string; value: number }) {
 
 function ProfileSkeleton() {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-12 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-16" aria-busy>
+    <div className="below-account grid grid-cols-[minmax(0,1fr)] items-start gap-12 @4xl/page:grid-cols-[300px_minmax(0,1fr)] @4xl/page:gap-16" aria-busy>
       <div className="flex flex-col gap-4">
         <div className="h-28 w-28 animate-pulse rounded-full bg-panel-2" />
         <div className="h-8 w-2/3 animate-pulse rounded-full bg-panel-2" />

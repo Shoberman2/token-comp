@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { createPublicSupabaseClient } from "./supabase/server";
+import { dayNumber, type UsageDay } from "./usage";
 
 // Stats built from synced days (`npx aitokenmaxxing sync`). Every synced day is a public burn row
 // whose `breakdown` holds the tool and model split, the cache share and the session count, so
@@ -17,25 +18,13 @@ export type SyncDay = {
   models: { name: string; tokens: number }[];
 };
 
+/** What everyone may see of someone's synced days, on their public profile. */
 export type Insights = {
-  wallet: Pick<SyncDay, "day" | "tokens" | "models">[];
   activeDays: number;
   firstDay: string;
-  totalTokens: number;
-  totalCost: number;
   last7: number;
-  prev7: number;
-  /** last7 vs prev7 as a ratio change (0.25 = up 25%), null without a previous week. */
+  /** last7 vs the week before as a ratio change (0.25 = up 25%), null without a previous week. */
   weekChange: number | null;
-  cacheShare: number | null;
-  freshTokens: number;
-  topModels: Share[];
-  modelCount: number;
-  topTools: Share[];
-  busiestWeekday: { name: string; avg: number; vsAvg: number } | null;
-  bestDay: { day: string; tokens: number };
-  sessions: number;
-  tokensPerSession: number | null;
   longestStreak: number;
   heat: { day: string; tokens: number }[];
   percentile: { value: number; people: number } | null;
@@ -66,8 +55,6 @@ export type WeekSnapshot = {
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const WEEKDAYS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
-const HEAT_WEEKS = 26;
 
 function num(value: unknown): number {
   const n = Number(value);
@@ -116,14 +103,6 @@ export function toSyncDay(row: BurnRow): SyncDay | null {
   };
 }
 
-function dayNumber(day: string): number {
-  return Math.floor(Date.parse(`${day}T00:00:00Z`) / DAY_MS);
-}
-
-function dayString(n: number): string {
-  return new Date(n * DAY_MS).toISOString().slice(0, 10);
-}
-
 function shares(totals: Map<string, number>, limit: number): Share[] {
   const sum = [...totals.values()].reduce((s, v) => s + v, 0) || 1;
   return [...totals.entries()]
@@ -132,41 +111,18 @@ function shares(totals: Map<string, number>, limit: number): Share[] {
     .map(([name, tokens]) => ({ name, tokens, share: tokens / sum }));
 }
 
-/** Pure: turns someone's synced days into the stats on their profile. */
+/** Pure: turns someone's synced days into the numbers on their public profile. */
 export function buildInsights(input: SyncDay[], todayKey: string, peers?: Map<string, number>, userId?: string): Insights | null {
   const days = input.filter((d) => d.tokens > 0).sort((a, b) => a.day.localeCompare(b.day));
   if (days.length === 0) return null;
 
   const today = dayNumber(todayKey);
-  let totalTokens = 0;
-  let totalCost = 0;
-  let cacheWeighted = 0;
-  let cacheKnown = 0;
-  let sessions = 0;
   let last7 = 0;
   let prev7 = 0;
-  const models = new Map<string, number>();
-  const tools = new Map<string, number>();
-  const weekday = Array.from({ length: 7 }, () => ({ sum: 0, n: 0 }));
-  let best = days[0];
-
   for (const d of days) {
-    totalTokens += d.tokens;
-    totalCost += d.cost;
-    sessions += d.sessions;
-    if (d.cacheShare != null) {
-      cacheWeighted += d.cacheShare * d.tokens;
-      cacheKnown += d.tokens;
-    }
     const age = today - dayNumber(d.day);
     if (age >= 0 && age < 7) last7 += d.tokens;
     else if (age >= 7 && age < 14) prev7 += d.tokens;
-    for (const m of d.models) models.set(m.name, (models.get(m.name) ?? 0) + m.tokens);
-    for (const t of d.tools) tools.set(t.name, (tools.get(t.name) ?? 0) + t.tokens);
-    const w = new Date(dayNumber(d.day) * DAY_MS).getUTCDay();
-    weekday[w].sum += d.tokens;
-    weekday[w].n += 1;
-    if (d.tokens > best.tokens) best = d;
   }
 
   // Longest run of consecutive synced days.
@@ -175,34 +131,6 @@ export function buildInsights(input: SyncDay[], todayKey: string, peers?: Map<st
   for (let i = 1; i < days.length; i++) {
     run = dayNumber(days[i].day) - dayNumber(days[i - 1].day) === 1 ? run + 1 : 1;
     longestStreak = Math.max(longestStreak, run);
-  }
-
-  // Busiest weekday: only meaningful after a couple of weeks covering most days of the week.
-  const covered = weekday.filter((w) => w.n > 0).length;
-  let busiestWeekday: Insights["busiestWeekday"] = null;
-  if (covered >= 5 && days.length >= 14) {
-    const avgActive = totalTokens / days.length;
-    let top = 0;
-    for (let i = 1; i < 7; i++) {
-      const avg = weekday[i].n ? weekday[i].sum / weekday[i].n : 0;
-      const topAvg = weekday[top].n ? weekday[top].sum / weekday[top].n : 0;
-      if (avg > topAvg) top = i;
-    }
-    const avg = weekday[top].sum / weekday[top].n;
-    busiestWeekday = { name: WEEKDAYS[top], avg, vsAvg: avgActive > 0 ? avg / avgActive - 1 : 0 };
-  }
-
-  const cacheShare = cacheKnown > 0 ? cacheWeighted / cacheKnown : null;
-  const freshTokens = cacheShare == null ? totalTokens : totalTokens * (1 - cacheShare);
-
-  // Heat map: the last HEAT_WEEKS full weeks, Sunday first, ending with this week.
-  const byDay = new Map(days.map((d) => [d.day, d.tokens]));
-  const todayWeekday = new Date(today * DAY_MS).getUTCDay();
-  const start = today - todayWeekday - (HEAT_WEEKS - 1) * 7;
-  const heat: Insights["heat"] = [];
-  for (let n = start; n <= today; n++) {
-    const key = dayString(n);
-    heat.push({ day: key, tokens: byDay.get(key) ?? 0 });
   }
 
   let percentile: Insights["percentile"] = null;
@@ -214,31 +142,18 @@ export function buildInsights(input: SyncDay[], todayKey: string, peers?: Map<st
   }
 
   return {
-    wallet: days.slice(-9).map(({ day, tokens, models }) => ({ day, tokens, models })),
     activeDays: days.length,
     firstDay: days[0].day,
-    totalTokens,
-    totalCost,
     last7,
-    prev7,
     // Only compare with a previous week the person was syncing for all of.
     weekChange: prev7 > 0 && dayNumber(days[0].day) <= today - 13 ? last7 / prev7 - 1 : null,
-    cacheShare,
-    freshTokens,
-    topModels: shares(models, 5),
-    modelCount: models.size,
-    topTools: shares(tools, 5),
-    busiestWeekday,
-    bestDay: { day: best.day, tokens: best.tokens },
-    sessions,
-    tokensPerSession: sessions > 0 ? totalTokens / sessions : null,
     longestStreak,
-    heat,
+    heat: days.map(({ day, tokens }) => ({ day, tokens })),
     percentile,
   };
 }
 
-function todayKey() {
+export function todayKey() {
   return new Date().toISOString().slice(0, 10);
 }
 
@@ -293,23 +208,32 @@ export async function peerRank(userId: string): Promise<{ value: number; people:
   return { value: others.filter(([, v]) => v < mine).length / others.length, people: peers.size };
 }
 
-/** One person's stats, for their profile. Returns null when they have not synced yet. */
-export async function userInsights(userId: string): Promise<Insights | null> {
+/** Someone's newest synced days, with what each model cost. Throws when they can't be read. */
+export async function usageDays(userId: string): Promise<UsageDay[]> {
   const supabase = createPublicSupabaseClient();
-  if (!supabase || !userId) return null;
+  if (!supabase || !userId) return [];
+  const { data, error } = await supabase
+    .from("burns")
+    .select("usage_day, tokens, cost, breakdown")
+    .eq("user_id", userId)
+    .eq("source", "sync")
+    .not("usage_day", "is", null)
+    .order("usage_day", { ascending: false })
+    .limit(400);
+  if (error) throw error;
+  return (data ?? []).flatMap((row) => {
+    const day = toSyncDay(row);
+    if (!day) return [];
+    const costs = new Map(modelCosts(row.breakdown).map((m) => [m.name, m.cost]));
+    return [{ ...day, models: day.models.map((m) => ({ ...m, cost: costs.get(m.name) ?? 0 })) }];
+  }).reverse();
+}
+
+/** One person's public numbers. Returns null when they have not synced yet. */
+export async function userInsights(userId: string): Promise<Insights | null> {
   try {
-    const { data, error } = await supabase
-      .from("burns")
-      .select("usage_day, tokens, cost, breakdown")
-      .eq("user_id", userId)
-      .eq("source", "sync")
-      .not("usage_day", "is", null)
-      .order("usage_day", { ascending: false })
-      .limit(400);
-    if (error) throw error;
-    const days = (data ?? []).map(toSyncDay).filter((d): d is SyncDay => d !== null);
-    const peers = new Map(await peerTotals().catch(() => []));
-    return buildInsights(days, todayKey(), peers, userId);
+    const [days, peers] = await Promise.all([usageDays(userId), peerTotals().catch((): [string, number][] => [])]);
+    return buildInsights(days, todayKey(), new Map(peers), userId);
   } catch {
     return null;
   }

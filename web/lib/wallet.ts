@@ -163,3 +163,6 @@ function fold(i: number) {
 }
 
 const art = palette.map((_, i) => fold(i));
+
+/** The folded paper on a card of that color. */
+export const foldArt = (index: number) => art[index];

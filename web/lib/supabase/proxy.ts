@@ -3,9 +3,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { supabasePublishableKey, supabaseUrl } from "./env";
 import type { Database } from "./types";
 
-export async function updateSession(request: NextRequest) {
+/** Renews the session cookies when needed, and says whether anyone is signed in. */
+export async function updateSession(request: NextRequest): Promise<{ response: NextResponse; signedIn: boolean }> {
   if (!supabaseUrl || !supabasePublishableKey) {
-    return NextResponse.next({ request });
+    return { response: NextResponse.next({ request }), signedIn: false };
   }
 
   let response = NextResponse.next({ request });
@@ -25,7 +26,7 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
 
-  return response;
+  return { response, signedIn: Boolean(data?.claims) };
 }

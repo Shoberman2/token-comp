@@ -172,7 +172,7 @@ export function PairComputer({ tools }: { tools: number }) {
 
   // Said once per change. The cards and the moving number are for the eyes only.
   const said = leaving
-    ? `Posted${total ? ` ${compact(total.tokens)} ${overDays(total.days)}: ${total.cards.map((c) => `${c.name} ${compact(c.tokens)}`).join(", ")}` : ""}. Opening your profile.`
+    ? `Posted${total ? ` ${compact(total.tokens)} ${overDays(total.days)}: ${total.cards.map((c) => `${c.name} ${compact(c.tokens)}`).join(", ")}` : ""}. Opening your usage.`
     : posted
       ? ""
       : computer
@@ -180,7 +180,7 @@ export function PairComputer({ tools }: { tools: number }) {
         : copyResult;
 
   return (
-    <div className={styles.screen}>
+    <div className={`below-account ${styles.screen}`}>
       <p className="sr-only" role="status">{said}</p>
       <div>
         <h1 className={styles.title}>
@@ -189,7 +189,7 @@ export function PairComputer({ tools }: { tools: number }) {
         {error && !computer ? null : (
           <p className={styles.lead}>
             {posted ? (
-              "Your wallet is on your profile."
+              "Your wallet is on your Usage page."
             ) : computer ? (
               <>
                 <strong className="font-semibold text-bone">{computer}</strong> is connected. Reading your logs can take a few
@@ -215,7 +215,7 @@ export function PairComputer({ tools }: { tools: number }) {
               {total ? <span className={`mt-2 block text-lg ${wallet.quiet}`}>{overDays(total.days)}</span> : null}
             </p>
             <Link href="/profile" replace className="btn btn-lg">
-              See your profile
+              See your usage
             </Link>
           </>
         ) : computer ? (
@@ -230,7 +230,7 @@ export function PairComputer({ tools }: { tools: number }) {
               replace
               className={`flex min-h-11 shrink-0 items-center justify-center font-semibold underline underline-offset-4 ${wallet.quiet}`}
             >
-              Go to your profile
+              Go to your usage
             </Link>
           </>
         ) : error ? (
