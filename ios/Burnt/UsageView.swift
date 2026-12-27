@@ -2,7 +2,7 @@ import Charts
 import SwiftUI
 import UIKit
 
-/// The command people run on their computer to fill this screen.
+/// The command that updates a computer that is already connected. Connecting has its own (Pairing.swift).
 /// @latest because npx prefers a copy already installed, and versions before 0.3.0 post without asking.
 let kSyncCommand = "npx aitokenmaxxing@latest sync"
 
@@ -88,8 +88,19 @@ struct UsageSummary {
 struct UsageView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var range: UsageRange = .today
     @State private var copied = false
+
+    /// Nothing posted yet. Stays on screen while the numbers are read again, also when that fails:
+    /// it is waiting for a computer.
+    private var connecting: Bool { model.usage.isEmpty && model.usageLoaded }
+
+    /// The app watches for the computer again after coming back to the front, and after every tap.
+    private struct PairingTurn: Equatable {
+        let open: Bool
+        let round: Int
+    }
 
     private var inRange: [UsageDay] {
         guard let span = range.span else { return model.usage }
@@ -101,13 +112,25 @@ struct UsageView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 16) {
-                    header
-                    if model.usage.isEmpty && model.usageFailed {
+                    if !connecting { header }
+                    if model.usage.isEmpty && model.usageFailed && !connecting {
                         retryWallet
-                    } else if model.usage.isEmpty && (model.loadingUsage || !model.usageLoaded) {
+                    } else if model.usage.isEmpty && !model.usageLoaded {
                         ProgressView().tint(Palette.bone).padding(.top, 60)
-                    } else if model.usage.isEmpty {
-                        gettingStarted
+                    } else if connecting {
+                        ConnectView(pairing: model.pairing)
+                            .padding(.top, 16)
+                            .task(id: PairingTurn(open: scenePhase == .active, round: model.pairing.round)) {
+                                guard scenePhase == .active else { return }
+                                // The numbers are there, so a read that fails is tried again, for two hours.
+                                for wait in [2.0, 4, 8, 15, 30] + Array(repeating: 60, count: 120) {
+                                    guard await model.pairing.watch() else { return }
+                                    // On its own, so changing tabs now doesn't stop it halfway.
+                                    await Task { await model.loadUsage() }.value
+                                    guard model.usage.isEmpty else { return }
+                                    try? await Task.sleep(for: .seconds(wait))
+                                }
+                            }
                     } else {
                         let trends = UsageTrends(days: model.usage, rank: model.usageRank)
                         DailyWallet(records: model.usage, handle: model.profile?.handle, inviteURL: model.inviteURL)
@@ -127,6 +150,7 @@ struct UsageView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .padding(.bottom, 130)
+                .animation(reduceMotion ? nil : .smooth(duration: 0.5), value: connecting)
             }
             .refreshable { await refreshWallet() }
             #if DEBUG
@@ -297,51 +321,13 @@ struct UsageView: View {
             Text("Run \(Text(kSyncCommand).font(.geistMono(15)).foregroundStyle(Palette.bone)) on your computer to update.")
                 .font(.geist(15)).foregroundStyle(Palette.fog)
                 .multilineTextAlignment(.center)
-            copyButton(primary: false)
+            copyButton
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 6)
     }
 
     // MARK: Empty states
-
-    private var gettingStarted: some View {
-        VStack(spacing: 20) {
-            TokenMark(size: 64)
-            VStack(spacing: 8) {
-                Text("Track Your Tokens").font(.display(26, .bold)).foregroundStyle(Palette.bone)
-                Text("Run this once on your computer. It reads Claude Code, Codex, Gemini CLI, OpenCode, Copilot and 20 more AI coding tools, and your daily usage shows up here.")
-                    .font(.geist(16)).foregroundStyle(Palette.fog)
-                    .multilineTextAlignment(.center)
-            }
-            Text(kSyncCommand)
-                .font(.geistMono(17, .medium))
-                .foregroundStyle(Palette.bone)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .padding(.horizontal, 14)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
-                .background(Palette.panel2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .textSelection(.enabled)
-            Text("To check your totals privately first, run it without sync.")
-                .font(.geist(16)).foregroundStyle(Palette.fog)
-                .multilineTextAlignment(.center)
-            copyButton(primary: true)
-            ShareLink(item: kSyncCommand) {
-                Text("Send to my computer")
-                    .font(.geist(16, .semibold))
-                    .foregroundStyle(Palette.bone)
-                    .frame(minHeight: 44)
-            }
-            Text("Already ran it? Pull down to refresh.")
-                .font(.geist(14)).foregroundStyle(Palette.dim)
-        }
-        .padding(.vertical, 32)
-        .padding(.horizontal, 22)
-        .frame(maxWidth: .infinity)
-        .glass(stroke: true)
-    }
 
     private var retryWallet: some View {
         VStack(spacing: 16) {
@@ -357,7 +343,7 @@ struct UsageView: View {
         .padding(.top, 56)
     }
 
-    private func copyButton(primary: Bool) -> some View {
+    private var copyButton: some View {
         Button {
             UIPasteboard.general.string = kSyncCommand
             copied = true
@@ -366,14 +352,10 @@ struct UsageView: View {
                 copied = false
             }
         } label: {
-            if primary {
-                Text(copied ? "Copied" : "Copy command").primaryButton()
-            } else {
-                Text(copied ? "Copied" : "Copy command")
-                    .font(.geist(16, .semibold))
-                    .foregroundStyle(Palette.bone)
-                    .frame(minHeight: 44)
-            }
+            Text(copied ? "Copied" : "Copy command")
+                .font(.geist(16, .semibold))
+                .foregroundStyle(Palette.bone)
+                .frame(minHeight: 44)
         }
         .contentTransition(.opacity)
     }

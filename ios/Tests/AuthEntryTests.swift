@@ -1,5 +1,5 @@
 // Local regression check from the project root. The doubles below live outside the app target.
-// xcrun swiftc -j 1 ios/Burnt/{Models,Store}.swift ios/Tests/AuthEntryTests.swift -o /tmp/check-app-entry && /tmp/check-app-entry
+// xcrun swiftc -j 1 ios/Burnt/{Models,Pairing,Store}.swift ios/Tests/AuthEntryTests.swift -o /tmp/check-app-entry && /tmp/check-app-entry
 import Foundation
 
 @main @MainActor
@@ -19,6 +19,30 @@ enum AuthEntryTests {
         await model.loadProduct()
         precondition(model.usage.count == 1 && model.stats != nil)
         precondition(API.calls.contains("feed") && API.calls.contains("board"))
+
+        // A refresh from before the computer posted answers last. The new wallet stays.
+        API.holdUsage = true
+        API.noUsage = true
+        let slow = Task { await model.loadUsage() }
+        while API.pendingUsage == nil { await Task.yield() }
+        API.holdUsage = false
+        API.noUsage = false
+        await model.loadUsage()
+        API.pendingUsage?.resume()
+        API.pendingUsage = nil
+        await slow.value
+        precondition(model.usage.count == 1 && !model.usageFailed, "An older answer must not empty the wallet")
+
+        // Two reads at once, and the first one fails. The second one's answer takes the error away.
+        API.holdUsage = true
+        let good = Task { await model.loadUsage() }
+        while API.pendingUsage == nil { await Task.yield() }
+        model.usageFailed = true
+        API.holdUsage = false
+        API.pendingUsage?.resume()
+        API.pendingUsage = nil
+        await good.value
+        precondition(!model.usageFailed, "Usage that loaded must not show an error")
 
         // Every button reads one place: people to follow start unfollowed, friends followed.
         precondition(model.suggestions.map(\.handle) == ["ana"] && model.nudges.map(\.handle) == ["ben"])
@@ -203,6 +227,7 @@ struct ProfileUpdate {}
     static var calls: [String] = []
     static var offline = false
     static var holdUsage = false
+    static var noUsage = false
     static var pendingUsage: CheckedContinuation<Void, Never>?
 
     static func signUp(email: String, password: String, handle: String, displayName: String, company: String) async throws -> Bool { true }
@@ -222,12 +247,15 @@ struct ProfileUpdate {}
 
     static func usage() async throws -> UsageResponse {
         calls.append("usage")
+        let none = noUsage
         if holdUsage { await withCheckedContinuation { pendingUsage = $0 } }
         let row = UsageDay(id: "day", day: "2026-12-21", tokens: 100, cost: 0, tools: [], models: [],
                            cacheShare: nil, sessions: 1, computers: 1, lastActivityAt: "")
-        return UsageResponse(days: [row], rank: nil)
+        return UsageResponse(days: none ? [] : [row], rank: nil)
     }
 
+    static func newPairCode() async throws -> PairCode { PairCode(id: "1", code: "fixture") }
+    static func pairStatus(id: String) async throws -> PairStatus { PairStatus(expired: false, computer: nil, posted: false) }
     static func me() async throws -> Me {
         Me(handle: "test", displayName: nil, avatarUrl: nil, streak: 0, postedToday: false,
            posts: 0, totalTokens: 0, bestDayTokens: 0, bestDayDate: nil)

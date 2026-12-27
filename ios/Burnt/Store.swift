@@ -34,6 +34,8 @@ final class AppModel {
     var usageRank: PeerRank?
     var loadingUsage = false
     var usageFailed = false
+    /// Here, not in the screen, so changing tabs keeps the command someone just copied.
+    private(set) var pairing = Pairing()
     // A saved session with a temporarily unavailable profile is not a guest.
     private(set) var hasStoredSession = SessionStore.load() != nil
 
@@ -46,6 +48,8 @@ final class AppModel {
     var moderationNotice: String?
     private var feedRequest = 0
     private var boardRequest = 0
+    private var usageRequest = 0
+    private var usageAnswered = 0
     private var friendsRequest = 0
     private var friendsAnswered = 0
 
@@ -233,6 +237,8 @@ final class AppModel {
             return
         }
         let generation = accountGeneration
+        usageRequest += 1
+        let request = usageRequest
         usageFailed = false
         loadingUsage = true
         defer { if generation == accountGeneration { loadingUsage = false } }
@@ -249,12 +255,16 @@ final class AppModel {
             }
             #endif
             let response = try await API.usage()
-            guard generation == accountGeneration else { return }
+            // An answer older than the one on screen may be from before the computer posted.
+            guard generation == accountGeneration, request > usageAnswered else { return }
+            usageAnswered = request
             usage = response.days
             usageRank = response.rank
             usageLoaded = true
+            usageFailed = false
+            if !usage.isEmpty { pairing = Pairing() }
         } catch {
-            guard generation == accountGeneration else { return }
+            guard generation == accountGeneration, request > usageAnswered else { return }
             if SessionStore.load() == nil {
                 sessionDidEnd()
             } else {
@@ -378,6 +388,7 @@ final class AppModel {
         usageRank = nil
         usageLoaded = false
         usageFailed = false
+        pairing = Pairing()
         feed = []
         suggestions = []
         nudges = []
