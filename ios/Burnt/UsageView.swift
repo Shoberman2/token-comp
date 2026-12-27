@@ -122,8 +122,8 @@ struct UsageView: View {
                             .padding(.top, 16)
                             .task(id: PairingTurn(open: scenePhase == .active, round: model.pairing.round)) {
                                 guard scenePhase == .active else { return }
-                                // The numbers are there, so a read that fails is tried again.
-                                for wait in [2.0, 4, 8, 15, 30, 60] {
+                                // The numbers are there, so a read that fails is tried again, for two hours.
+                                for wait in [2.0, 4, 8, 15, 30] + Array(repeating: 60, count: 120) {
                                     guard await model.pairing.watch() else { return }
                                     // On its own, so changing tabs now doesn't stop it halfway.
                                     await Task { await model.loadUsage() }.value
