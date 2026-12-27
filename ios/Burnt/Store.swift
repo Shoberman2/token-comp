@@ -4,7 +4,8 @@ import Observation
 @MainActor
 @Observable
 final class AppModel {
-    var range: Timeframe = .day
+    /// Ranks open on the week: nobody has posted yet early in most days.
+    var range: Timeframe = .week
     var entries: [RankEntry] = []
     var feed: [Burn] = []
     /// The feed shows everyone while the people you follow have no posts.

@@ -152,6 +152,15 @@ enum Timeframe: String, CaseIterable, Identifiable {
         case .all: return "All-Time"
         }
     }
+    /// The site counts back from now, not from midnight or Monday.
+    var during: String {
+        switch self {
+        case .day: return "in the last 24 hours"
+        case .week: return "in the last 7 days"
+        case .month: return "in the last 30 days"
+        case .all: return "anything"
+        }
+    }
 }
 
 let kModels = [
