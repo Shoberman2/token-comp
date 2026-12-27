@@ -97,7 +97,7 @@ export function InviteDialog({ joinCode, handle }: { joinCode?: string; handle: 
           ))}
         </div>
 
-        {tab === "friends" ? <FriendsPanel joinCode={joinCode} handle={handle} /> : <TeamPanel />}
+        {tab === "friends" ? <FriendsPanel joinCode={joinCode} handle={handle} /> : <TeamPanel onOpen={close} />}
       </div>
     </dialog>
   );
@@ -228,7 +228,7 @@ function LinkField({ label, value }: { label: string; value: string }) {
   );
 }
 
-function TeamPanel() {
+function TeamPanel({ onOpen }: { onOpen: () => void }) {
   const [orgs, setOrgs] = useState<Org[] | null>(null);
   const [name, setName] = useState("");
   const [isPrivate, setIsPrivate] = useState(false);
@@ -289,7 +289,7 @@ function TeamPanel() {
                   {org.visibility === "private" ? "Only members can see it" : "Anyone can see it"}
                 </div>
               </div>
-              <Link href={`/o/${org.slug}`} className="btn btn-soft btn-sm shrink-0">
+              <Link href={`/o/${org.slug}`} onClick={onOpen} className="btn btn-soft btn-sm shrink-0">
                 Open
               </Link>
             </div>

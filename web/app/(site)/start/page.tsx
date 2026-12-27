@@ -38,7 +38,7 @@ export default function StartPage() {
         }}
       />
 
-      <header className="below-account rise flex flex-col items-center gap-5 py-6 text-center md:py-10">
+      <header className="rise flex flex-col items-center gap-5 py-6 text-center md:py-10">
         <h1 className="text-balance font-display text-[clamp(2.75rem,9vw,4.5rem)] font-semibold leading-none tracking-[-0.055em]">
           Sync Your AI Tokens
         </h1>

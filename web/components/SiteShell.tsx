@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { TokenMark } from "./Logo";
+import { WatchVisitor } from "./AuthWatch";
 import { SiteNav } from "./SiteNav";
 import { COMPANY_LEGAL } from "@/lib/site";
 import { TOOLS } from "@/lib/tools";
@@ -47,6 +48,7 @@ const FOOTER: { title: string; links: { label: string; href: string }[] }[] = [
 export function SiteShell({ children }: { children: React.ReactNode }) {
   return (
     <>
+      <WatchVisitor />
       <SiteNav />
       <main className="page @container/page flex-1 pt-7 md:pt-12">{children}</main>
       <footer className="page pb-[max(104px,env(safe-area-inset-bottom))] pt-24 md:pb-14 md:pt-36">

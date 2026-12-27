@@ -16,12 +16,14 @@ export async function updateSession(request: NextRequest): Promise<{ response: N
       getAll() {
         return request.cookies.getAll();
       },
-      setAll(cookiesToSet) {
+      setAll(cookiesToSet, headers) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
         response = NextResponse.next({ request });
         cookiesToSet.forEach(({ name, value, options }) => {
           response.cookies.set(name, value, options);
         });
+        // Nobody else may be given an answer that carries someone's new session.
+        Object.entries(headers ?? {}).forEach(([name, value]) => response.headers.set(name, value));
       },
     },
   });

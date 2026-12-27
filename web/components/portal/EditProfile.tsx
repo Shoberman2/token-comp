@@ -98,7 +98,9 @@ export function EditProfile({ me }: { me: Account }) {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Could not save profile.");
-      window.location.reload();
+      // Your own page moves with your handle.
+      if (window.location.pathname === `/u/${me.handle}`) window.location.assign(`/u/${handle}`);
+      else window.location.reload();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not save profile.");
     } finally {
@@ -174,7 +176,7 @@ export function EditProfile({ me }: { me: Account }) {
           </p>
         ) : null}
 
-        <button type="submit" disabled={saving || handle.length < 3 || !displayName.trim()} className="btn btn-primary btn-lg w-full">
+        <button type="submit" disabled={saving || uploading || handle.length < 3 || !displayName.trim()} className="btn btn-primary btn-lg w-full">
           {saving ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
           Save profile
         </button>

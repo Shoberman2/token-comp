@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
@@ -13,17 +13,9 @@ const pageLinks = [
   { href: "/developers", label: "For developers" },
 ];
 
-const never = () => () => {};
-
-/** Members reading a guide or the terms get one way back into the portal. Pages stay the same for everyone else. */
-function useSignedIn() {
-  return useSyncExternalStore(never, () => /(?:^|;\s*)sb-[^=;]*-auth-token/.test(document.cookie), () => false);
-}
-
 /** The public website's nav. The signed-in portal has its own way around: PortalNav. */
 export function SiteNav() {
   const pathname = usePathname();
-  const signedIn = useSignedIn();
   const menu = useRef<HTMLDialogElement>(null);
   const menuTop = useRef<HTMLDivElement>(null);
 
@@ -65,12 +57,12 @@ export function SiteNav() {
 
           <div className="hidden items-center gap-2 justify-self-end lg:flex">
             <ThemeToggle />
-            <Account signedIn={signedIn} size="btn-sm" />
+            <Account size="btn-sm" />
           </div>
 
           <div className="flex items-center gap-1.5 lg:hidden">
-            <Link href={signedIn ? "/profile" : "/login?mode=sign-in"} className="btn btn-primary btn-sm">
-              {signedIn ? "Open app" : "Sign in"}
+            <Link href="/login?mode=sign-in" className="btn btn-primary btn-sm">
+              Sign in
             </Link>
             <button
               type="button"
@@ -116,7 +108,7 @@ export function SiteNav() {
           </nav>
           <div className="flex items-center justify-between gap-3">
             <ThemeToggle />
-            <Account signedIn={signedIn} size="btn-md" />
+            <Account size="btn-md" />
           </div>
         </div>
       </dialog>
@@ -124,14 +116,7 @@ export function SiteNav() {
   );
 }
 
-function Account({ signedIn, size }: { signedIn: boolean; size: string }) {
-  if (signedIn) {
-    return (
-      <Link href="/profile" className={`btn btn-primary ${size}`}>
-        Open app
-      </Link>
-    );
-  }
+function Account({ size }: { size: string }) {
   return (
     <span className="flex items-center gap-1">
       <Link href="/login?mode=sign-in" className={`btn btn-quiet ${size}`}>

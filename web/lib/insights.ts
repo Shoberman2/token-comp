@@ -208,25 +208,29 @@ export async function peerRank(userId: string): Promise<{ value: number; people:
   return { value: others.filter(([, v]) => v < mine).length / others.length, people: peers.size };
 }
 
-/** Someone's newest synced days, with what each model cost. Throws when they can't be read. */
+/** Someone's synced days, oldest first, with what each model cost. Throws when they can't be read. */
 export async function usageDays(userId: string): Promise<UsageDay[]> {
   const supabase = createPublicSupabaseClient();
   if (!supabase || !userId) return [];
-  const { data, error } = await supabase
-    .from("burns")
-    .select("usage_day, tokens, cost, breakdown")
-    .eq("user_id", userId)
-    .eq("source", "sync")
-    .not("usage_day", "is", null)
-    .order("usage_day", { ascending: false })
-    .limit(400);
-  if (error) throw error;
-  return (data ?? []).flatMap((row) => {
+  // One post a day, so no two share a day. Posts without one don't pass `gt`.
+  const rows = await everyRow(
+    (after) =>
+      supabase
+        .from("burns")
+        .select("usage_day, tokens, cost, breakdown")
+        .eq("user_id", userId)
+        .eq("source", "sync")
+        .gt("usage_day", after)
+        .order("usage_day"),
+    (row) => row.usage_day!,
+    "0001-01-01",
+  );
+  return rows.flatMap((row) => {
     const day = toSyncDay(row);
     if (!day) return [];
     const costs = new Map(modelCosts(row.breakdown).map((m) => [m.name, m.cost]));
     return [{ ...day, models: day.models.map((m) => ({ ...m, cost: costs.get(m.name) ?? 0 })) }];
-  }).reverse();
+  });
 }
 
 /** One person's public numbers. Returns null when they have not synced yet. */

@@ -257,9 +257,8 @@ function Ranked({ title, rows, withCost }: { title: string; rows: UsageRow[]; wi
 }
 
 function NewAndRepeated({ usage }: { usage: UsageSummary }) {
-  if (usage.repeated == null) return null;
-  const share = usage.repeated / usage.tokens;
-  const fresh = usage.tokens - usage.repeated;
+  const share = usage.repeated;
+  if (share == null) return null;
   return (
     <Section title="New And Repeated Text">
       <div aria-hidden className="flex h-12 gap-1 overflow-hidden rounded-2xl">
@@ -267,12 +266,12 @@ function NewAndRepeated({ usage }: { usage: UsageSummary }) {
         <span className="min-w-1.5 flex-1 bg-[#f15724]" />
       </div>
       <dl className="grid grid-cols-2 gap-8">
-        <Fact value={compact(usage.repeated)} label={`Repeated, ${pct(share)}`} note="Earlier parts of a conversation, read again." />
-        <Fact value={compact(fresh)} label={`New, ${pct(1 - share)}`} note="What you and the models wrote." />
+        <Fact value={pct(share)} label="Repeated" note="Earlier parts of a conversation, sent again." />
+        <Fact value={pct(1 - share)} label="New" note="Sent to the models for the first time." />
       </dl>
       <p className="max-w-[62ch] text-[16px] leading-relaxed text-fog">
-        A coding tool sends the whole conversation again with every message, so most tokens are repeats. They are read from a
-        cache, which costs less than new text.
+        Shares of the text your tools send. They send the whole conversation again with every message, so most of it is
+        repeated. That part is read from a cache, which costs less.
       </p>
     </Section>
   );

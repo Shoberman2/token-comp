@@ -7,25 +7,23 @@ import { Avatar } from "../Avatar";
 import { openInvite } from "../InviteDialog";
 import { NudgeButton } from "../NudgeButton";
 import { RangeTabs } from "../RangeTabs";
-import { compact } from "@/lib/format";
+import { compact, timeAgo } from "@/lib/format";
+import { during, nextStep, ranked, type Scope } from "@/lib/ranks";
 import { foldArt, palette } from "@/lib/wallet";
 import { type Board, type BoardEntry, type Range } from "@/lib/types";
 import styles from "../connect-wallet.module.css";
 
-type Scope = "everyone" | "friends";
 type Loaded = { board: Board | null; failed: boolean };
 
-const during: Record<Range, string> = {
-  day: "in the last 24 hours",
-  week: "in the last 7 days",
-  month: "in the last 30 days",
-  all: "of all time",
-};
+const titled: Record<Range, string> = { day: "In The Last 24 Hours", week: "In The Last 7 Days", month: "In The Last 30 Days", all: "" };
 /** Where to look next when nobody posted in a range. */
 const wider: Partial<Record<Range, Range>> = { day: "week", week: "month", month: "all" };
 const CARDS = 4;
 
-const ranked = (board: Board) => board.entries.filter((e) => e.rank != null);
+/** "3 burns · 2h ago", as in how much and how recent. */
+function posted(e: BoardEntry) {
+  return `${e.posts} burn${e.posts === 1 ? "" : "s"}${e.lastBurnAt ? ` · ${timeAgo(e.lastBurnAt)}` : ""}`;
+}
 
 export function Ranks() {
   const [scope, setScope] = useState<Scope>("everyone");
@@ -132,6 +130,10 @@ function BoardView({ board, scope, asked, shown }: { board: Board; scope: Scope;
                           {e.rank}. {e.handle === mine?.handle ? "You" : e.displayName}
                         </span>
                         <span className={`${styles.tokens} tabular`}>{compact(e.totalTokens)}</span>
+                        <span className={styles.more}>
+                          {posted(e)}
+                          {e.streak > 0 ? <span className="block">{e.streak} day streak</span> : null}
+                        </span>
                       </span>
                       <svg viewBox="0 0 245 225" className={styles.art} aria-hidden>
                         {foldArt(3 - place).map(({ d, dx, dy, shadow, face, edge }, layer) => (
@@ -165,7 +167,9 @@ function BoardView({ board, scope, asked, shown }: { board: Board; scope: Scope;
 
       {waiting.length ? (
         <section className="flex flex-col gap-3">
-          <h2 className="font-display text-[26px] font-bold leading-tight tracking-[-0.03em]">Not Synced Yet</h2>
+          <h2 className="font-display text-[26px] font-bold leading-tight tracking-[-0.03em]">
+            {shown === "all" ? "Not Synced Yet" : `Nothing ${titled[shown]}`}
+          </h2>
           <ul className="flex flex-col gap-1">
             {waiting.map((e) => (
               <li key={e.handle} className="flex items-center justify-between gap-4 py-2">
@@ -200,23 +204,12 @@ function YourPlace({ board, people, shown, scope }: { board: Board; people: Boar
       </>
     );
   }
-  const at = people.findIndex((e) => e.handle === me.handle);
-  const ahead = people[at - 1];
-  const behind = people[at + 1];
-  const gap = (other: BoardEntry) => compact(Math.abs(other.totalTokens - me.totalTokens));
-  const next = ahead
-    ? `${gap(ahead)} more puts you ahead of ${ahead.displayName}.`
-    : behind
-      ? `${gap(behind)} ahead of ${behind.displayName}.`
-      : at === 0
-        ? scope === "friends" ? "Your friends haven't synced yet." : "Nobody else has synced yet."
-        : "";
   return (
     <>
       <div className="min-w-0">
         <p className="text-[28px] font-semibold leading-tight tracking-[-0.045em] sm:text-[34px]">You&apos;re #{me.rank}</p>
         <p className={`mt-1.5 text-[17px] ${styles.quiet}`}>
-          {compact(me.totalTokens)} tokens {shown === "all" ? "in all" : during[shown]}. {next}
+          {compact(me.totalTokens)} tokens {shown === "all" ? "in all" : during[shown]}. {nextStep(board, shown, scope)}
         </p>
       </div>
       <button type="button" onClick={() => openInvite()} className="btn btn-lg">
@@ -248,11 +241,14 @@ function Person({ e, me }: { e: BoardEntry; me?: boolean }) {
 
 function Row({ e, me, share }: { e: BoardEntry; me: boolean; share: number }) {
   return (
-    <li className={`grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-2xl py-2.5 pr-3 @3xl/page:grid-cols-[2.5rem_minmax(0,17rem)_minmax(0,1fr)_6rem] ${me ? "bg-panel-2" : ""}`}>
+    <li className={`grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-2xl py-2.5 pr-3 @3xl/page:grid-cols-[2.5rem_minmax(0,17rem)_minmax(0,1fr)_9rem] ${me ? "bg-panel-2" : ""}`}>
       <span className="text-center font-display text-[17px] font-bold text-fog tabular">{e.rank}</span>
       <Person e={e} me={me} />
       <span aria-hidden className="hidden h-2.5 rounded-full bg-bone @3xl/page:block" style={{ width: `${Math.max(1, share * 100)}%` }} />
-      <span className="text-right font-display text-[19px] font-bold tabular">{compact(e.totalTokens)}</span>
+      <span className="text-right">
+        <span className="block font-display text-[19px] font-bold tabular">{compact(e.totalTokens)}</span>
+        <span className="block whitespace-nowrap text-[14px] text-fog">{posted(e)}</span>
+      </span>
     </li>
   );
 }

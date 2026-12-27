@@ -81,7 +81,7 @@ export function Feed() {
           </Link>
         </div>
       ) : null}
-      {suggestions ? <FollowList suggestions={suggestions.slice(0, 6)} signedIn={Boolean(viewerId)} /> : null}
+      {suggestions ? <FollowList suggestions={suggestions} signedIn={Boolean(viewerId)} /> : null}
     </aside>
   );
 
@@ -127,7 +127,10 @@ export function Feed() {
   );
 }
 
+const FIRST = 6;
+
 function FollowList({ suggestions, signedIn }: { suggestions: Suggestion[]; signedIn: boolean }) {
+  const [all, setAll] = useState(false);
   if (!suggestions.length && !signedIn) return null;
   return (
     <section aria-label="People to follow" className="flex flex-col gap-3">
@@ -135,22 +138,29 @@ function FollowList({ suggestions, signedIn }: { suggestions: Suggestion[]; sign
         People To Follow
       </h2>
       {suggestions.length ? (
-        <ul className="flex flex-col gap-1">
-          {suggestions.map((s) => (
-            <li key={s.handle} className="flex items-center gap-3 py-1.5">
-              <Link href={`/u/${s.handle}`} className="flex min-w-0 flex-1 items-center gap-3">
-                <Avatar name={s.displayName} handle={s.handle} src={s.avatarUrl ?? undefined} size={44} />
-                <span className="min-w-0">
-                  <span className="block truncate text-[16px] font-semibold text-bone">{s.displayName}</span>
-                  <span className="block truncate text-[15px] text-fog">
-                    {s.posts > 0 ? `${compact(s.totalTokens)} tokens` : "New here"}
+        <>
+          <ul className="flex flex-col gap-1">
+            {(all ? suggestions : suggestions.slice(0, FIRST)).map((s) => (
+              <li key={s.handle} className="flex items-center gap-3 py-1.5">
+                <Link href={`/u/${s.handle}`} className="flex min-w-0 flex-1 items-center gap-3">
+                  <Avatar name={s.displayName} handle={s.handle} src={s.avatarUrl ?? undefined} size={44} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-[16px] font-semibold text-bone">{s.displayName}</span>
+                    <span className="block truncate text-[15px] text-fog">
+                      {s.posts > 0 ? `${compact(s.totalTokens)} tokens` : "New here"}
+                    </span>
                   </span>
-                </span>
-              </Link>
-              <FollowButton handle={s.handle} size="sm" />
-            </li>
-          ))}
-        </ul>
+                </Link>
+                <FollowButton handle={s.handle} size="sm" />
+              </li>
+            ))}
+          </ul>
+          {suggestions.length > FIRST && !all ? (
+            <button type="button" onClick={() => setAll(true)} className="btn btn-quiet btn-md w-fit px-0">
+              Show more
+            </button>
+          ) : null}
+        </>
       ) : (
         <p className="text-[16px] leading-relaxed text-fog">
           You already follow everyone here. New people show up in this list as they join.

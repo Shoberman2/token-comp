@@ -27,7 +27,10 @@ export type UsageSummary = {
   length: number;
   /** Against the same number of days just before it (0.25 = up 25%). Null unless those were synced too. */
   change: number | null;
-  /** Tokens read again from a cache, and the rest. Null when no day says. */
+  /**
+   * How much of what was sent to the models had been sent before and was read from a cache, 0 to 1.
+   * Bigger days count for more; what was sent is not known by itself. Null when no day says.
+   */
   repeated: number | null;
   models: UsageRow[];
   tools: UsageRow[];
@@ -44,7 +47,8 @@ const MAX_DAY_BARS = 45;
 export const dayNumber = (day: string) => Math.floor(Date.parse(`${day}T00:00:00Z`) / DAY_MS);
 export const dayKey = (n: number) => new Date(n * DAY_MS).toISOString().slice(0, 10);
 
-function ranked(rows: { name: string; tokens: number; cost?: number }[], other: string): UsageRow[] {
+/** Biggest first. What the days don't name (a day lists its six biggest models) is in the last row. */
+function ranked(rows: { name: string; tokens: number; cost?: number }[], all: { tokens: number; cost: number }, other: string): UsageRow[] {
   const sums = new Map<string, { tokens: number; cost: number }>();
   for (const row of rows) {
     const sum = sums.get(row.name) ?? { tokens: 0, cost: 0 };
@@ -52,22 +56,26 @@ function ranked(rows: { name: string; tokens: number; cost?: number }[], other: 
     sum.cost += row.cost ?? 0;
     sums.set(row.name, sum);
   }
-  const total = [...sums.values()].reduce((sum, row) => sum + row.tokens, 0) || 1;
-  const all = [...sums].map(([name, sum]) => ({ name, ...sum, share: sum.tokens / total })).sort((a, b) => b.tokens - a.tokens);
-  if (all.length <= MAX_ROWS) return all;
-  const rest = all.slice(MAX_ROWS - 1);
-  const sum = (key: "tokens" | "cost" | "share") => rest.reduce((n, row) => n + row[key], 0);
-  return [...all.slice(0, MAX_ROWS - 1), { name: `${rest.length} other ${other}`, tokens: sum("tokens"), cost: sum("cost"), share: sum("share") }];
+  const named = [...sums].map(([name, sum]) => ({ name, ...sum })).sort((a, b) => b.tokens - a.tokens);
+  if (!named.length) return [];
+  const sum = (list: typeof named, key: "tokens" | "cost") => list.reduce((n, row) => n + row[key], 0);
+  const total = Math.max(all.tokens, sum(named, "tokens")) || 1;
+  const missing = total - sum(named, "tokens");
+  const extra = missing / total >= 0.005; // less is rounding
+  const shown = named.slice(0, named.length + (extra ? 1 : 0) > MAX_ROWS ? MAX_ROWS - 1 : MAX_ROWS);
+  const top = shown.map((row) => ({ ...row, share: row.tokens / total }));
+  if (shown.length === named.length && !extra) return top;
+  const tokens = total - sum(shown, "tokens");
+  return [...top, { name: `Other ${other}`, tokens, cost: Math.max(0, all.cost - sum(shown, "cost")), share: tokens / total }];
 }
 
 export function summarize(all: UsageDay[], today: string, span: Span): UsageSummary {
-  const end = dayNumber(today);
   const synced = all.filter((d) => d.tokens > 0).sort((a, b) => a.day.localeCompare(b.day));
-  const first = synced.length ? Math.min(dayNumber(synced[0].day), end) : end;
-  const start = span ? end - span + 1 : first;
   // Someone east of here may have synced a day that has not begun for the clock being used.
+  const last = Math.max(dayNumber(today), synced.length ? dayNumber(synced[synced.length - 1].day) : 0);
+  const first = synced.length ? dayNumber(synced[0].day) : last;
+  const start = span ? last - span + 1 : first;
   const days = synced.filter((d) => dayNumber(d.day) >= start);
-  const last = days.length ? Math.max(end, dayNumber(days[days.length - 1].day)) : end;
   const sum = (list: UsageDay[], key: "tokens" | "cost" | "sessions") => list.reduce((n, d) => n + d[key], 0);
 
   const tokens = sum(days, "tokens");
@@ -110,9 +118,9 @@ export function summarize(all: UsageDay[], today: string, span: Span): UsageSumm
     activeDays: days.length,
     length,
     change: span && prior > 0 && first <= start - span ? tokens / prior - 1 : null,
-    repeated: known > 0 ? tokens * (cached / known) : null,
-    models: ranked(days.flatMap((d) => d.models), "models"),
-    tools: ranked(days.flatMap((d) => d.tools), "tools"),
+    repeated: known > 0 ? cached / known : null,
+    models: ranked(days.flatMap((d) => d.models), { tokens, cost: sum(days, "cost") }, "models"),
+    tools: ranked(days.flatMap((d) => d.tools), { tokens, cost: 0 }, "tools"),
     bars,
     best: best && { day: best.day, tokens: best.tokens },
     longestRun,

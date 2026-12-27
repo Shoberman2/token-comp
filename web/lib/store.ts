@@ -218,6 +218,8 @@ export async function friendsLeaderboard(range: Range, client: ServerSupabaseCli
     displayName: row.display_name,
     avatar: row.avatar_url || "",
     totalTokens: Number(row.total_tokens),
+    posts: Number(row.posts),
+    lastBurnAt: row.last_burn_at,
     streak: row.streak,
     postedToday: row.posted_today,
   }));

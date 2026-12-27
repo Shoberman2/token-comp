@@ -24,8 +24,9 @@ export function PortalNav({ me }: { me: Account }) {
   // Connecting a computer is a single task: no tabs over its buttons.
   const isTask = pathname === "/connect";
 
+  // A new page is never left behind a pop-up.
   useEffect(() => {
-    panel.current?.close();
+    for (const open of document.querySelectorAll<HTMLDialogElement>("dialog[open]")) open.close();
   }, [pathname]);
 
   return (
@@ -79,7 +80,7 @@ export function PortalNav({ me }: { me: Account }) {
 
       {isTask ? null : (
         <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(12px,env(safe-area-inset-bottom))] lg:hidden">
-          <div className="glass-blur mx-auto grid max-w-md grid-cols-3 rounded-full p-1 shadow-[0_10px_32px_-18px_rgba(0,0,0,0.6)]">
+          <div className="mx-auto grid max-w-md grid-cols-3 rounded-full bg-ink p-1 shadow-[0_0_0_1px_var(--line),0_10px_32px_-12px_rgba(0,0,0,0.4)]">
             {places.map(({ href, label, icon: Icon }) => (
               <Link
                 key={href}

@@ -33,6 +33,8 @@ export type RankEntry = {
 /** Someone on a leaderboard. Friends who posted nothing in that time have no rank. */
 export type BoardEntry = Pick<RankEntry, "handle" | "displayName" | "avatar" | "totalTokens" | "streak"> & {
   rank: number | null;
+  posts: number;
+  lastBurnAt: string | null;
   /** Only known among friends. */
   postedToday?: boolean;
 };
