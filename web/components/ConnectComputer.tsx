@@ -2,6 +2,8 @@
 
 import { useRef, useState } from "react";
 import { copyText } from "@/lib/copy";
+import { ConnectWallet } from "./ConnectWallet";
+import wallet from "./connect-wallet.module.css";
 import styles from "./pair-computer.module.css";
 
 type Status = "idle" | "connecting" | "sent" | "show-code";
@@ -71,47 +73,38 @@ export function ConnectComputer({
           {showingCode ? "Your Login Code" : sent ? "You’re Connected" : "Connect Your Computer"}
         </h1>
         <p className={styles.lead}>
-          {showingCode ? (
-            "Paste this into the terminal or coding agent that asked for it."
-          ) : sent ? (
-            "Go back to your terminal."
-          ) : (
-            <>
-              Allow npx aitokenmaxxing to post your usage to{" "}
-              {handle ? <strong className="font-semibold text-bone">@{handle}</strong> : "your profile"}?
-            </>
-          )}
+          {showingCode
+            ? "Paste this into the terminal or coding agent that asked for it. It works once, within 10 minutes."
+            : sent
+              ? "Go back to your terminal."
+              : "Each sync updates one post per day with your token totals, models used and estimated API costs."}
         </p>
       </div>
 
-      {showingCode ? (
-        <>
-          <div className={`${styles.command} ${styles.arrive}`}>
-            <code ref={shown} className="select-all font-mono max-[420px]:max-w-[18ch]">{code}</code>
-            <button type="button" onClick={copy} className="btn btn-primary btn-lg">
+      <ConnectWallet stage={showingCode || sent ? "connected" : "ready"}>
+        {showingCode ? (
+          <>
+            <code ref={shown} className="select-all font-mono">{code}</code>
+            <button type="button" onClick={copy} className="btn btn-lg">
               {copied || "Copy code"}
             </button>
-          </div>
-          <p className="mt-5 text-balance text-fog">Use it once within 10 minutes.</p>
-        </>
-      ) : sent ? null : (
-        <>
-          <button
-            type="button"
-            onClick={connect}
-            disabled={status === "connecting"}
-            className="btn btn-primary btn-lg mt-8 h-auto min-h-13 min-w-52 max-w-full whitespace-normal py-3 leading-snug"
-          >
-            {status === "connecting" ? "Connecting…" : `Connect ${name}`}
-          </button>
-          {error ? <p role="alert" className="mt-4 text-balance">{error}</p> : null}
-        </>
-      )}
+          </>
+        ) : sent ? (
+          <p className="text-2xl font-medium tracking-[-0.03em]">{name} is connected.</p>
+        ) : (
+          <>
+            <p className="text-balance text-[21px] font-medium leading-snug tracking-[-0.03em] sm:text-2xl">
+              Allow npx aitokenmaxxing to post your usage to {handle ? `@${handle}` : "your profile"}?
+              {error ? <span role="alert" className={`mt-2 block text-base ${wallet.quiet}`}>{error}</span> : null}
+            </p>
+            <button type="button" onClick={connect} disabled={status === "connecting"} className="btn btn-lg max-w-full">
+              <span className="truncate">{status === "connecting" ? "Connecting…" : `Connect ${name}`}</span>
+            </button>
+          </>
+        )}
+      </ConnectWallet>
 
-      <div className="mt-10 flex max-w-lg flex-col gap-2 text-balance text-fog sm:mt-14">
-        <p>Each sync updates one post per day with your token totals, models used and estimated API costs.</p>
-        <p><strong className="font-semibold text-bone">Never sends</strong> prompts, code, file names or project names.</p>
-      </div>
+      <p className="mt-8 text-balance text-fog">Never sends prompts, code, file names or project names.</p>
     </div>
   );
 }

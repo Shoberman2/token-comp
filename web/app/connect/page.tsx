@@ -3,6 +3,7 @@ import { ConnectComputer } from "@/components/ConnectComputer";
 import { PairComputer } from "@/components/PairComputer";
 import { getUserById, hasPosted } from "@/lib/social";
 import { createServerSupabaseClient, getCurrentSupabaseUser } from "@/lib/supabase/server";
+import { TOOLS } from "@/lib/tools";
 
 export const metadata = {
   title: "Connect your computer",
@@ -35,7 +36,7 @@ export default async function ConnectPage({
     if (!user) redirect(`/login?next=${encodeURIComponent(first ? "/connect?first=1" : "/connect")}`);
     // Sign-in sends everyone here. People who already post go on to their profile.
     if (first && (await hasPosted(user.id, await createServerSupabaseClient()))) redirect("/profile");
-    return <PairComputer />;
+    return <PairComputer tools={TOOLS.length} />;
   }
   if (!user) {
     const query = new URLSearchParams();

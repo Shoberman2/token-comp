@@ -4,6 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { copyText } from "@/lib/copy";
+import { splitDay, walletCards, type WalletCard, type WalletDay } from "@/lib/wallet";
+import { ConnectWallet } from "./ConnectWallet";
+import { Counter } from "./Counter";
+import wallet from "./connect-wallet.module.css";
 import styles from "./pair-computer.module.css";
 
 const CHECK_EVERY_MS = 2500;
@@ -14,6 +18,7 @@ const CHECK_FOR_MS = 15 * 60_000;
 const OLD_AFTER_MS = 55 * 60_000;
 const LATE_COPY_MS = 50 * 60_000;
 const GONE_AFTER_MS = 60 * 60_000;
+const SHOW_TOTAL_MS = 4500;
 
 type Pair = { id: string; code: string; made: number };
 type Status = { expired: boolean; computer: string | null; posted: boolean };
@@ -27,11 +32,12 @@ function isOld({ made }: Pair, copiedAt: number) {
  * The one thing to do after signing up: paste a command that already knows the account. The page
  * watches for the computer and moves on by itself, so nobody has to come back and press anything.
  */
-export function PairComputer() {
+export function PairComputer({ tools }: { tools: number }) {
   const router = useRouter();
   const [pair, setPair] = useState<Pair | null>(null);
   const [computer, setComputer] = useState<string | null>(null);
   const [posted, setPosted] = useState(false);
+  const [total, setTotal] = useState<{ tokens: number; cards: WalletCard[] } | null>(null);
   const [copied, setCopied] = useState({ command: "", result: "" });
   const [error, setError] = useState("");
   const shown = useRef<HTMLElement>(null);
@@ -114,10 +120,24 @@ export function PairComputer() {
     };
   }, [pair, posted, newCode]);
 
+  // Their own models take over the cards. If they can't be read, the profile shows them anyway.
   useEffect(() => {
     if (!posted) return;
-    const timer = window.setTimeout(() => router.replace("/profile"), 1200);
-    return () => window.clearTimeout(timer);
+    let here = true;
+    void fetch("/api/usage")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((usage: { days: WalletDay[] } | null) => {
+        const tokens = usage?.days.reduce((sum, d) => sum + d.tokens, 0);
+        if (!here || !usage || !tokens) return;
+        const top = splitDay(tokens, usage.days.flatMap((d) => d.models), 4);
+        setTotal({ tokens, cards: walletCards({ day: "", tokens, models: top.map(([name, tokens]) => ({ name, tokens })) }) });
+      })
+      .catch(() => {});
+    const timer = window.setTimeout(() => router.replace("/profile"), SHOW_TOTAL_MS);
+    return () => {
+      here = false;
+      window.clearTimeout(timer);
+    };
   }, [posted, router]);
 
   const command = pair ? `npx -y aitokenmaxxing@latest ${pair.code}` : "";
@@ -142,67 +162,80 @@ export function PairComputer() {
         <h1 className={styles.title}>
           <span key={title} className={`block ${styles.arrive}`}>{title}</span>
         </h1>
-        {posted ? (
-          <p className={styles.lead}>Your totals are posted. Opening your profile.</p>
-        ) : computer ? (
-          <div className={styles.arrive}>
-            <p className={styles.lead}>
-              <strong className="font-semibold text-bone">{computer}</strong> is connected.
-            </p>
-            <p className="mt-2 text-balance text-fog">Reading your logs can take a few minutes the first time.</p>
-            <p className="mx-auto mt-9 max-w-lg text-balance text-[19px] leading-loose sm:text-[21px]">
-              Nothing posts until you press&nbsp;
-              <kbd className="rounded-lg bg-panel-2 px-3 py-1 font-sans font-semibold shadow-[0_2px_0_var(--smoke)]">Enter</kbd>{" "}
-              in your terminal or confirm with your coding agent.
-            </p>
-          </div>
-        ) : error ? null : (
-          <p className={styles.lead}>
-            Paste this into your <span className="sm:hidden">computer’s </span>terminal and press{" "}
-            <strong className="font-semibold text-bone">Enter</strong>.
-          </p>
-        )}
+        <p className={styles.lead}>
+          {posted ? (
+            "Your wallet is on your profile."
+          ) : computer ? (
+            <>
+              <strong className="font-semibold text-bone">{computer}</strong> is connected. Reading your logs can take a few
+              minutes the first time.
+            </>
+          ) : (
+            <>
+              Paste this into your <span className="sm:hidden">computer’s </span>terminal and press Enter. Claude&nbsp;Code, Codex
+              and other coding agents can run it too.
+            </>
+          )}
+        </p>
       </div>
 
-      {posted ? null : computer ? (
-        <Link href="/profile" className="btn btn-quiet btn-lg mt-8">
-          Go to your profile
-        </Link>
-      ) : error ? (
-        <div className="mt-5 flex flex-col items-center gap-7">
-          <p role="alert" className="text-balance text-lg text-fog">{error.replace(/ Try again\.$/, "")}</p>
-          <button type="button" onClick={() => void newCode()} className="btn btn-primary btn-lg">
-            Get a new command
-          </button>
-        </div>
-      ) : (
-        <>
-          <div className={styles.command}>
-            <code ref={shown} className="select-all text-balance font-mono max-[440px]:max-w-[30ch]">
-              {command || <span className="font-sans tracking-normal text-fog">Making your command…</span>}
+      <ConnectWallet stage={posted ? "posted" : computer ? "connected" : "ready"} models={total?.cards}>
+        {posted ? (
+          <>
+            <p>
+              <span className={`block ${wallet.big}`}>{total ? <Counter value={total.tokens} /> : "Posted"}</span>
+              {total ? <span className={`mt-2 block text-lg ${wallet.quiet}`}>tokens in your wallet</span> : null}
+            </p>
+            <Link href="/profile" className="btn btn-lg">
+              See your profile
+            </Link>
+          </>
+        ) : computer ? (
+          <>
+            <p className="text-balance text-[21px] font-medium leading-snug tracking-[-0.03em] sm:text-2xl">
+              Nothing posts until you press{" "}
+              <kbd className="rounded-lg bg-white px-2.5 py-0.5 font-sans text-[0.85em] font-semibold text-[#101014]">Enter</kbd> in
+              your terminal or confirm with your coding agent.
+            </p>
+            <Link href="/profile" className={`shrink-0 text-center font-semibold underline underline-offset-4 ${wallet.quiet}`}>
+              Go to your profile
+            </Link>
+          </>
+        ) : error ? (
+          <>
+            <p role="alert" className="text-balance text-xl font-medium">{error}</p>
+            <button type="button" onClick={() => void newCode()} className="btn btn-lg">
+              Get a new command
+            </button>
+          </>
+        ) : (
+          <>
+            <code ref={shown} className="select-all font-mono">
+              {command || <span className={`font-sans ${wallet.quiet}`}>Making your command…</span>}
             </code>
-            <button type="button" onClick={copy} disabled={!pair} className="btn btn-primary btn-lg">
+            <button type="button" onClick={copy} disabled={!pair} className="btn btn-lg">
               {copyResult || "Copy command"}
             </button>
             <span className="sr-only" role="status">{copyResult}</span>
-          </div>
-          <p className="mt-4 text-balance text-fog sm:mt-5">
-            Or paste it into Claude Code, Codex or another coding agent.
-          </p>
+          </>
+        )}
+      </ConnectWallet>
 
-          <div className="mt-7 flex flex-col gap-1 text-balance text-fog sm:mt-14 sm:gap-2">
-            <p><strong className="font-semibold text-bone">Sends</strong> daily token totals, models used and estimated costs.</p>
-            <p><strong className="font-semibold text-bone">Never sends</strong> prompts, code, file names or project names.</p>
-          </div>
-          <details className="faq group mt-3 max-w-md sm:mt-4">
-            <summary className="mx-auto flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 font-semibold">
+      {posted || computer ? null : (
+        <div className="mt-8 flex max-w-xl flex-col items-center gap-1 text-balance text-fog">
+          <p>
+            It reads {tools} coding tools and sends daily token totals, models used and estimated costs. Never prompts, code,
+            file names or project names.
+          </p>
+          <details className="faq group max-w-md">
+            <summary className="mx-auto flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 font-semibold text-bone">
               npx not found?
               <span aria-hidden="true" className="relative size-3">
                 <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-current" />
                 <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rotate-90 rounded-full bg-current transition-transform group-open:rotate-0" />
               </span>
             </summary>
-            <p className="text-balance leading-relaxed text-fog sm:mt-1">
+            <p>
               Install{" "}
               <a href="https://nodejs.org/en/download" target="_blank" rel="noreferrer" className="font-medium text-bone underline underline-offset-4">
                 Node.js
@@ -210,7 +243,7 @@ export function PairComputer() {
               , open a new terminal and paste the command again.
             </p>
           </details>
-        </>
+        </div>
       )}
     </div>
   );
