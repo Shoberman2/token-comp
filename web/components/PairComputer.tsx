@@ -39,9 +39,10 @@ export function PairComputer() {
   const newCode = useCallback(async () => {
     setPair(null); // an old command must not be copied while the new one is on its way
     setError("");
+    const made = Date.now(); // before asking, so the page never counts longer than the server
     const res = await fetch("/api/sync/pair", { method: "POST" }).catch(() => null);
     const data = await res?.json().catch(() => null);
-    if (res?.ok && data?.code) setPair({ id: data.id, code: data.code, made: Date.now() });
+    if (res?.ok && data?.code) setPair({ id: data.id, code: data.code, made });
     else setError(data?.error || "Could not make your command.");
   }, []);
 
