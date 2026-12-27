@@ -145,10 +145,12 @@ struct ConnectWallet<Content: View>: View {
     let lifted: Bool
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .body) private var lip: CGFloat = 42
+    @ScaledMetric(relativeTo: .body) private var scaledLip: CGFloat = 42
     @State private var out = false
 
     static var quiet: Color { Color(hex: 0xB4B4BC) }
+    /// The cards are only decoration, so at large text sizes the room goes to the command.
+    private var lip: CGFloat { min(scaledLip, 50) }
     private let overlap: CGFloat = 28
     private let cards: [(name: String, tone: WalletTone)] =
         [("Grok Build", .grok), ("Gemini CLI", .gemini), ("Codex", .gpt), ("Claude Code", .claude)]
@@ -179,7 +181,6 @@ struct ConnectWallet<Content: View>: View {
             }
             .padding(.horizontal, 10)
             .accessibilityHidden(true)
-            // They are only decoration, so at large sizes the room goes to the command.
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
 
             VStack(spacing: 12) { content }
