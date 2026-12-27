@@ -43,7 +43,7 @@ const field =
  */
 export function AuthForm({
   joinCode,
-  next = "/profile",
+  next = "/connect?first=1",
   initialMode = "sign-up",
   initialError,
 }: {
@@ -73,7 +73,8 @@ export function AuthForm({
       return "/profile";
     }
   }, [next]);
-  const connecting = cleanedNext.startsWith("/connect");
+  // A command is waiting for this computer to be approved.
+  const connecting = cleanedNext.startsWith("/connect") && cleanedNext.includes("challenge=");
   const copy = COPY[mode];
 
   function switchMode(to: AuthMode) {

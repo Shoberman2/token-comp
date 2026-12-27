@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { DailyWallet } from "./DailyWallet";
-import { CopyCommand } from "./CopyCommand";
 import { compact, usd, withCommas } from "@/lib/format";
 import type { Insights, Share } from "@/lib/insights";
 
@@ -35,28 +34,25 @@ export function UsageInsights({
 }) {
   if (!insights) {
     return (
-      <section aria-labelledby="stats-title" className="flex flex-col gap-4">
-        <h2 id="stats-title" className="font-display text-2xl font-bold tracking-tight">
-          Token Stats
+      <section aria-labelledby="stats-title" className="flex flex-col items-center gap-3 py-4 text-center sm:py-8">
+        <h2 id="stats-title" className="text-balance font-display text-[36px] font-semibold leading-none tracking-[-0.045em] sm:text-5xl">
+          {isSelf ? "See Your Token Stats" : "Token Stats"}
         </h2>
-        <div className="flex flex-col items-start gap-4 rounded-[24px] bg-panel-2 p-6 sm:p-8">
-          <p className="text-[16px] leading-relaxed text-fog">
-            {isSelf
-              ? "Sync your computer to see your stats here: your last 7 days, your streak calendar, your favorite models and more."
-              : `${name} hasn't synced any token usage yet.`}
-          </p>
-          {isSelf ? (
-            <>
-              <CopyCommand command="npx aitokenmaxxing@latest sync" />
-              <p className="text-[16px] leading-relaxed text-fog">
-                Run it in a terminal to review your last 7 days. It asks before it posts, unless you turned on daily posts. The first time, approve this computer in your browser.{" "}
-                <Link href="/start" className="font-semibold text-bone underline underline-offset-4">
-                  How syncing works
-                </Link>
-              </p>
-            </>
-          ) : null}
-        </div>
+        <p className="max-w-md text-balance text-[17px] leading-relaxed text-fog [overflow-wrap:anywhere]">
+          {isSelf
+            ? "Run one command to see your last 7 days of usage, your streak and your most-used models."
+            : `${name} hasn't synced any token usage yet.`}
+        </p>
+        {isSelf ? (
+          <div className="mt-3 flex flex-col items-center gap-1">
+            <Link href="/connect" className="btn btn-primary btn-lg">
+              Connect your computer
+            </Link>
+            <Link href="/start" className="btn btn-quiet btn-lg">
+              How syncing works
+            </Link>
+          </div>
+        ) : null}
       </section>
     );
   }

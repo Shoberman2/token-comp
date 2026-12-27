@@ -9,7 +9,7 @@ export const metadata = pageMeta({
 });
 
 const faq = [
-  { question: "How do I post my AI usage?", answer: "Run npx aitokenmaxxing@latest sync in a terminal. The first time, a browser page opens so you can approve your computer. Then your daily totals post to your profile, one burn per day, and update each time you sync." },
+  { question: "How do I post my AI usage?", answer: "Sign in and open aitokenmaxxing.co/connect. Paste the command it shows into the terminal on your computer and press Enter to post. Your daily totals go on your profile, one burn per day. To update them later, run npx aitokenmaxxing@latest sync." },
   { question: "How do I report abuse?", answer: "Open the more menu on a post or profile, choose Report, and tell us what happened. You can also block the account from the same menu." },
   { question: "How do I delete my account?", answer: "Open your profile and choose Delete account. Confirm to permanently delete your account, posts, and uploads." },
 ];

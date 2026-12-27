@@ -31,8 +31,8 @@ export function Nav() {
   const pathname = usePathname();
   // The home page is marketing: no streak badge and no app tab bar covering its buttons.
   const isHome = pathname === "/";
-  // The sign-in page is a single task: no app tab bar over its buttons.
-  const isAuth = pathname === "/login";
+  // Signing in and connecting a computer are a single task: no app tab bar over their buttons.
+  const isTask = pathname === "/login" || pathname === "/connect";
   const [profile, setProfile] = useState<Profile | null>(null);
   const menu = useRef<HTMLDialogElement>(null);
   const menuTop = useRef<HTMLDivElement>(null);
@@ -208,7 +208,7 @@ export function Nav() {
 
       {profile ? (
         <nav
-          className={`fixed inset-x-0 bottom-0 z-50 md:hidden ${isHome || isAuth ? "hidden" : ""}`}
+          className={`fixed inset-x-0 bottom-0 z-50 md:hidden ${isHome || isTask ? "hidden" : ""}`}
           aria-label="Mobile navigation"
         >
           <div className="mx-auto max-w-2xl px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-2">

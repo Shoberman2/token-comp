@@ -65,7 +65,7 @@ export function Feed() {
           <p className="font-display text-xl font-bold">No burns yet</p>
           <p className="mt-1 text-[16px] text-fog">Be the first to sync today&apos;s usage.</p>
         </div>
-        <Link href="/start" className="btn btn-primary btn-md">
+        <Link href="/connect" className="btn btn-primary btn-md">
           Sync your tokens
         </Link>
       </div>

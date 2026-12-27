@@ -1,7 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { CopyCommand } from "./CopyCommand";
+import { useRef, useState } from "react";
+import { copyText } from "@/lib/copy";
+import { ConnectWallet } from "./ConnectWallet";
+import wallet from "./connect-wallet.module.css";
+import styles from "./pair-computer.module.css";
 
 type Status = "idle" | "connecting" | "sent" | "show-code";
 
@@ -10,15 +13,18 @@ export function ConnectComputer({
   state,
   challenge,
   name,
+  handle,
 }: {
   port: number | null;
   state: string | null;
-  challenge: string | null;
+  challenge: string;
   name: string;
+  handle?: string;
 }) {
   const [status, setStatus] = useState<Status>("idle");
   const [code, setCode] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState("");
+  const shown = useRef<HTMLElement>(null);
   const [error, setError] = useState("");
 
   async function connect() {
@@ -54,59 +60,51 @@ export function ConnectComputer({
   }
 
   async function copy() {
-    await navigator.clipboard.writeText(code).catch(() => {});
-    setCopied(true);
+    setCopied(await copyText(code, shown.current));
   }
 
+  const showingCode = status === "show-code";
+  const sent = status === "sent";
+
   return (
-    <div className="glass flex flex-col gap-5 rounded-card p-5">
-      <div className="flex flex-col gap-3 text-sm">
-        <p className="text-bone">
-          <span className="font-semibold">Sent:</span>{" "}
-          <span className="text-fog">each day&apos;s token totals, the models used, and the estimated API cost.</span>
+    <div className={styles.screen}>
+      <div aria-live="polite">
+        <h1 className={styles.title}>
+          {showingCode ? "Your Login Code" : sent ? "You’re Connected" : "Connect Your Computer"}
+        </h1>
+        <p className={styles.lead}>
+          {showingCode
+            ? "Paste this into the terminal or coding agent that asked for it. It works once, within 10 minutes."
+            : sent
+              ? "Go back to your terminal."
+              : "Each sync updates one post per day with your token totals, models used and estimated API costs."}
         </p>
-        <p className="text-bone">
-          <span className="font-semibold">Never sent:</span>{" "}
-          <span className="text-fog">prompts, code, file names or project names.</span>
-        </p>
-        <p className="text-fog">Each synced day becomes one post on your profile, updated every time you sync.</p>
       </div>
 
-      {!challenge ? (
-        <div className="flex flex-col gap-3">
-          <p className="text-[16px] text-fog">
-            Run this in the terminal of the computer you want to connect. It opens this page again with a Connect button.
-          </p>
-          <CopyCommand command="npx aitokenmaxxing@latest login" />
-        </div>
-      ) : status === "show-code" ? (
-        <div className="flex flex-col gap-3">
-          <p className="text-sm text-fog">Paste this code into the terminal or AI agent that asked for it. It works once, within 10 minutes.</p>
-          <code className="break-all rounded-2xl bg-panel-2 px-5 py-4 font-mono text-[15px] text-bone">
-            {code}
-          </code>
-          <button
-            type="button"
-            onClick={copy}
-            className="btn btn-primary btn-md"
-          >
-            {copied ? "Copied" : "Copy code"}
-          </button>
-        </div>
-      ) : status === "sent" ? (
-        <p className="text-sm text-fog">Connected. Go back to your terminal.</p>
-      ) : (
-        <button
-          type="button"
-          onClick={connect}
-          disabled={status === "connecting"}
-          className="btn btn-primary btn-md h-auto! min-h-11 py-3! leading-snug! whitespace-normal! [overflow-wrap:anywhere]"
-        >
-          {status === "connecting" ? "Connecting…" : `Connect ${name}`}
-        </button>
-      )}
+      <ConnectWallet stage={showingCode || sent ? "connected" : "ready"}>
+        {showingCode ? (
+          <>
+            <code ref={shown} className="select-all font-mono">{code}</code>
+            <button type="button" onClick={copy} className="btn btn-lg">
+              {copied || "Copy code"}
+            </button>
+          </>
+        ) : sent ? (
+          <p className="text-2xl font-medium tracking-[-0.03em]">{name} is connected.</p>
+        ) : (
+          <>
+            <p className="text-balance text-[21px] font-medium leading-snug tracking-[-0.03em] sm:text-2xl">
+              Allow {name} to post your usage to {handle ? `@${handle}` : "your profile"}?
+              {error ? <span role="alert" className={`mt-2 block text-base ${wallet.quiet}`}>{error}</span> : null}
+            </p>
+            <button type="button" onClick={connect} disabled={status === "connecting"} className="btn btn-lg">
+              {status === "connecting" ? "Connecting…" : "Connect computer"}
+            </button>
+          </>
+        )}
+      </ConnectWallet>
 
-      {error ? <p className="text-sm text-red-400">{error}</p> : null}
+      <p className="mt-8 text-balance text-fog">Never sends prompts, code, file names or project names.</p>
     </div>
   );
 }

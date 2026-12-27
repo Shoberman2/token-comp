@@ -7,6 +7,8 @@ npx aitokenmaxxing                 # show usage locally without posting it
 npx aitokenmaxxing@latest sync     # post your last 7 days (asks first, unless daily posts are on)
 ```
 
+New here? Sign in at [aitokenmaxxing.co/connect](https://www.aitokenmaxxing.co/connect), paste the one command it shows and press Enter.
+
 Free. Needs Node.js 18 or newer on macOS, Linux or Windows. [npm](https://www.npmjs.com/package/aitokenmaxxing) · [Website](https://www.aitokenmaxxing.co) · [For developers](https://www.aitokenmaxxing.co/developers)
 
 ## What You Get

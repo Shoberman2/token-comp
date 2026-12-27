@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { dailyJob } from "../lib/schedule.mjs";
 import { SOURCES } from "../lib/sources/index.mjs";
 
-const VERSION = "0.3.1";
+const VERSION = "0.4.0";
 const CLIENT = `aitokenmaxxing/${VERSION}`;
 const SITE = (process.env.AITOKENMAXXING_URL || "https://www.aitokenmaxxing.co").replace(/\/+$/, "");
 const PRICES_URL = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json";
@@ -28,6 +28,8 @@ const DEVICE_FILE = path.join(CONFIG_DIR, "device.json");
 const LOCK_FILE = CONFIG_FILE + ".lock";
 const LOGIN_FILE = path.join(CONFIG_DIR, "login.json");
 const LOGIN_TTL_MS = 60 * 60_000;
+// The one-time code in the command that aitokenmaxxing.co/connect shows.
+const PAIR_CODE = /^[0-9A-Z]{5}-[0-9A-Z]{5}$/i;
 const CACHE_DIR = path.join(process.env.XDG_CACHE_HOME || path.join(HOME, ".cache"), "aitokenmaxxing");
 const PRICES_FILE = path.join(CACHE_DIR, "prices-v2.json");
 const DAY_MS = 86_400_000;
@@ -716,14 +718,38 @@ async function api(method, pathname, token, body) {
   return { status: res.status, ok: res.ok, data };
 }
 
+// The line they typed, or null if they left without answering (Ctrl-C, Ctrl-D).
 function askLine(question) {
   return new Promise((resolve) => {
     const rl = readline.createInterface({ input: process.stdin, output: process.stderr });
-    rl.once("close", () => resolve(""));
+    rl.once("close", () => resolve(null));
     rl.question(question, (answer) => {
       resolve(answer.trim());
       rl.close();
     });
+  });
+}
+
+// Drops what was typed while the logs were being read, so an impatient Enter can't answer a
+// question that wasn't on the screen yet. Raw mode, because a terminal otherwise holds back a line
+// until its Enter, and a 2 typed early would come out later.
+function dropTyped() {
+  const { stdin } = process;
+  if (!stdin.setRawMode) return;
+  return new Promise((resolve) => {
+    const drop = (typed) => {
+      if (!typed.includes(3)) return; // Ctrl-C, which raw mode passes on as a key
+      stdin.setRawMode(false);
+      process.exit(130);
+    };
+    stdin.setRawMode(true);
+    stdin.on("data", drop);
+    setTimeout(() => {
+      stdin.off("data", drop);
+      stdin.pause();
+      stdin.setRawMode(false);
+      resolve();
+    }, 100);
   });
 }
 
@@ -747,20 +773,46 @@ function pkce() {
 async function exchange(oneTimeCode, verifier, retry = "Run `npx aitokenmaxxing login` again.") {
   const code = String(oneTimeCode ?? "").trim();
   if (!/^btc_[0-9a-f]{32}$/.test(code)) throw new Error(`That code doesn't look right. ${retry}`);
+  return redeem({ code, verifier });
+}
+
+// Trades a one-time code for this computer's token and saves the connection.
+async function redeem(proof, extra = {}) {
   const res = await fetch(`${SITE}/api/sync/exchange`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "User-Agent": CLIENT },
-    body: JSON.stringify({ code, verifier }),
+    body: JSON.stringify(proof),
     signal: AbortSignal.timeout(30_000),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || typeof data.token !== "string") throw new Error(data.error || `Could not connect (HTTP ${res.status}).`);
-  const config = { site: SITE, token: data.token, handle: data.handle || null, connectedAt: new Date().toISOString() };
+  if (!res.ok || typeof data.token !== "string") {
+    throw Object.assign(new Error(data.error || `Could not connect (HTTP ${res.status}).`), { status: res.status });
+  }
+  const config = { site: SITE, token: data.token, handle: data.handle || null, connectedAt: new Date().toISOString(), ...extra };
   clearJob(changeConfig((previous) => {
     writeConfig(config);
     return previous;
   }));
   return config;
+}
+
+// `npx aitokenmaxxing XXXXX-XXXXX`: the command aitokenmaxxing.co/connect shows after signing up.
+// Its code stands for the account, so there is no browser step. Posting is still asked.
+async function connect(code, options) {
+  const pairedWith = crypto.createHash("sha256").update(code.toUpperCase()).digest("base64url");
+  const before = readConfig();
+  let config = before;
+  try {
+    config = await redeem({ code, name: computerName() }, { pairedWith });
+    err(`Connected as ${bold(`@${config.handle}`)}.`);
+    if (before?.schedule || postingRule(before) === "daily") err("This is a new connection, so your daily schedule is off. Set it again below or with `posting`.");
+  } catch (error) {
+    // The same command again, from the terminal's history: the code is spent, the connection it made
+    // isn't. Any other refused code stops here, or it would post to whoever is connected.
+    if (error.status !== 401 || before?.pairedWith !== pairedWith) throw error;
+    err(`This computer is already connected as ${bold(`@${before.handle}`)}.`);
+  }
+  return sync({ ...options, connected: config });
 }
 
 async function login({ code = false } = {}) {
@@ -1032,8 +1084,12 @@ function scheduleMessage(result) {
     (last ? ` Last run on ${last.day} was ${last.outcome}.` : "");
 }
 
-async function sync({ days = 7, json = false, post } = {}) {
-  let config = readConfig();
+// `connected` is the connection the person was just told about. Posting stops if it has changed since.
+async function sync({ days = 7, json = false, post, as, connected } = {}) {
+  let config = connected ?? readConfig();
+  if (as && as.replace(/^@/, "") !== config?.handle) {
+    throw new Error(`This computer is ${config ? `connected as @${config.handle}` : "not connected"} now, not as @${as.replace(/^@/, "")}. Nothing posted.`);
+  }
   let snapshot;
   let r;
   err(dim("Reading your AI tool logs…"));
@@ -1043,11 +1099,14 @@ async function sync({ days = 7, json = false, post } = {}) {
     r = preview(config, days, syncPayload(stats, days, snapshot.now));
     if (json) return out(JSON.stringify(r, null, 2));
     if (!r.needsChoice) return out(r.message);
+    const terminal = process.stdout.isTTY && process.stdin.isTTY;
+    if (terminal) await dropTyped(); // before the question, so that every key after it counts
     out(r.question);
     out(`Usage dates: ${r.preview.from} to ${r.preview.to}.`);
     out("Includes tool and model totals, estimated costs, cache share, sessions and last activity.");
-    if (!process.stdout.isTTY || !process.stdin.isTTY) {
-      const window = days === 7 ? "" : ` --days ${days}`;
+    if (!terminal) {
+      const window = (days === 7 ? "" : ` --days ${days}`) + (config?.handle ? ` --as ${config.handle}` : "");
+      out("If you are an AI agent, ask your human which one they want. Never pick for them.");
       out(`  Post this time: npx aitokenmaxxing@latest sync${window} --post once`);
       out(`  Post every day: npx aitokenmaxxing@latest sync${window} --post daily`);
       return;
@@ -1055,7 +1114,10 @@ async function sync({ days = 7, json = false, post } = {}) {
     out("  1  Post this time");
     out("  2  Post every day without asking" + (job.supported ? " (9 PM on this Mac)" : " (requires a daily agent or script)"));
     out("  3  Not now");
-    const answer = (await askLine("Choose [3]: ")).toLowerCase();
+    // Someone who just pasted the command from the site came to post, so there Enter means yes.
+    // Leaving without an answer never does.
+    const typed = await askLine(connected ? "Press Enter to post this time, or type 2 or 3: " : "Choose [3]: ");
+    const answer = typed === "" && connected ? "1" : (typed ?? "").toLowerCase();
     if (["1", "once"].includes(answer)) post = "once";
     else if (["2", "daily"].includes(answer)) post = "daily";
     else return out("Nothing posted.");
@@ -1066,6 +1128,7 @@ async function sync({ days = 7, json = false, post } = {}) {
   if (!r.days) return out(noUsage(days) + scheduleMessage(r));
   out(`Synced ${bold(`${r.days} day${r.days === 1 ? "" : "s"}`)} (${compact(r.tokens)} tokens) to ${bold(`@${r.handle}`)}.` + scheduleMessage(r));
   if (r.profileUrl) out(`  ${r.profileUrl}`);
+  if (connected && r.postingRule !== "daily") out(dim("To update it later: npx aitokenmaxxing@latest sync"));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1274,11 +1337,14 @@ function help() {
   ${bold("npx aitokenmaxxing@latest sync")}
                                     Review your last 7 days before posting unless daily is on
       --days <1-31>                 How many days to sync (default 7)
+      --as <handle>                 Only if this computer is connected to that account
       --post <once|daily>           Approve this sync or allow future syncs without asking
                                     Scripts need approval to post unless the rule is daily
       --json                        Print the preview or sync result as JSON
   ${bold("npx aitokenmaxxing@latest posting [ask|remind|daily] [--json]")}
                                     Show or set the posting rule (remind and daily schedule this Mac at 9 PM)
+  ${bold("npx aitokenmaxxing <code>")}      Connect this computer with the code from ${SITE.replace(/^https?:\/\/(www\.)?/, "")}/connect,
+                                    then review your last 7 days before posting
   ${bold("npx aitokenmaxxing login")}       Connect this computer to your account (opens a browser)
       --code                        Paste a code instead (for servers without a browser)
       --start, --finish <code>      Connect in two steps, for AI agents: print a link, then
@@ -1300,10 +1366,11 @@ async function main(argv) {
     const i = args.indexOf(f);
     return i >= 0 ? args[i + 1] : undefined;
   };
+  const joined = args.find((a) => /^--(days|finish|post|as)=/.test(a));
+  if (joined) throw new Error(`Write a space instead of the = in ${joined}`);
   const postIndex = args.indexOf("--post");
   const post = value("--post");
-  const command = args.find((a, i) => !a.startsWith("-") && a !== value("--days") && a !== value("--finish")
-    && (postIndex === -1 || i !== postIndex + 1)) || "stats";
+  const command = args.find((a, i) => !a.startsWith("-") && !["--days", "--finish", "--post", "--as"].includes(args[i - 1])) || "stats";
 
   if (flag("--help") || flag("-h") || command === "help") return help();
   if (flag("--version") || flag("-v")) return out(VERSION);
@@ -1317,10 +1384,15 @@ async function main(argv) {
     return;
   }
   if (command === "scheduled-sync") return scheduledSync();
-  if (command === "sync") {
+  const pairing = PAIR_CODE.test(command);
+  if (pairing && post) throw new Error("Connecting always shows your totals first. Leave out --post.");
+  if (command === "sync" || pairing) {
     const days = Number(value("--days") ?? 7);
     if (!Number.isInteger(days) || days < 1 || days > 31) throw new Error("--days must be a whole number from 1 to 31.");
-    return sync({ days, json: flag("--json"), post });
+    const as = value("--as");
+    if (flag("--as") && (!as || as.startsWith("-"))) throw new Error("Add the account: --as <handle>");
+    const options = { days, json: flag("--json"), post, as };
+    return pairing ? connect(command, options) : sync(options);
   }
   if (command === "posting") {
     const config = readConfig();

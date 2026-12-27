@@ -382,6 +382,9 @@ export type Database = {
       }
       create_sync_code: { Args: { p_label: string; p_challenge: string }; Returns: string }
       exchange_sync_code: { Args: { p_code: string; p_verifier: string }; Returns: Json }
+      create_pair_code: { Args: never; Returns: Json }
+      use_pair_code: { Args: { p_code: string; p_label: string }; Returns: Json }
+      pair_code_status: { Args: { p_id: string }; Returns: Json }
       revoke_sync_token: { Args: { p_token: string }; Returns: boolean }
       sync_usage: { Args: { p_token: string; p_device: string; p_days: Json }; Returns: Json }
       befriend_with_code: {

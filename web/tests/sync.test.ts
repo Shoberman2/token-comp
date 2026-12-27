@@ -2,7 +2,10 @@ import { createHash, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { DELETE, POST as sync } from "@/app/api/sync/route";
 import { POST as exchange } from "@/app/api/sync/exchange/route";
+import { GET as pairStatus, POST as pair } from "@/app/api/sync/pair/route";
 import { POST as approve } from "@/app/api/sync/token/route";
+import { hasPosted } from "@/lib/social";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { call, person, sql, startSupabase, type Person } from "./support/supabase";
 
 startSupabase();
@@ -56,6 +59,114 @@ describe("connecting a computer", () => {
     for (const body of [{}, { code: "btc_1", verifier }, { code: late, verifier: "short" }, { code: late, verifier: "x".repeat(129) }, "not json"]) {
       expect((await call(exchange, "POST", { body })).status).toBe(400);
     }
+  });
+});
+
+describe("connecting with one pasted command", () => {
+  const newPair = async (who: Person) => (await call(pair, "POST", { as: who })).body as { id: string; code: string };
+  const use = (code: string, name = "Ana's MacBook") => call(exchange, "POST", { body: { code, name } });
+  const status = async (who: Person, id: string) => (await call(pairStatus, "GET", { as: who, path: `/?id=${id}` })).body;
+
+  it("gives a code only to the signed-in person, on this site", async () => {
+    const ana = await person("ana");
+    expect((await call(pair, "POST")).status).toBe(401);
+    expect((await call(pair, "POST", { as: "token-nobody" })).status).toBe(401);
+    expect((await call(pair, "POST", { as: ana, headers: { origin: "https://evil.example" } })).status).toBe(403);
+    const { id, code } = await newPair(ana);
+    expect(code).toMatch(/^[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}$/);
+    expect(JSON.stringify(await sql("select * from public.pair_codes where id = $1", [id]))).not.toContain(code.slice(0, 5));
+  });
+
+  it("connects the computer once and tells the page when usage arrives", async () => {
+    const [ana, bob] = [await person("ana"), await person("bob")];
+    const { id, code } = await newPair(ana);
+    expect(await status(ana, id)).toEqual({ expired: false, computer: null, posted: false });
+
+    const first = await use(code);
+    expect(first.status).toBe(200);
+    expect(first.body).toEqual({ token: expect.stringMatching(/^btm_[0-9a-f]{48}$/), handle: ana.handle });
+    expect((await use(code)).status).toBe(401);
+    expect(await status(ana, id)).toEqual({ expired: false, computer: "Ana's MacBook", posted: false });
+
+    const supabase = await createServerSupabaseClient(new Request("http://site.test", { headers: { authorization: `Bearer ${ana.token}` } }));
+    expect(await hasPosted(ana.id, supabase)).toBe(false);
+    await call(sync, "POST", { as: first.body.token, body: { device: "device-one", days: [day(500)] } });
+    expect(await status(ana, id)).toEqual({ expired: false, computer: "Ana's MacBook", posted: true });
+    expect(await hasPosted(ana.id, supabase)).toBe(true);
+
+    // Someone else's code says nothing.
+    expect(await status(bob, id)).toEqual({ expired: true, computer: null, posted: false });
+    expect((await call(pairStatus, "GET", { path: `/?id=${id}` })).status).toBe(401);
+    expect((await call(pairStatus, "GET", { as: ana, path: "/?id=nope" })).status).toBe(400);
+  });
+
+  it("reads a code typed by hand", async () => {
+    const ana = await person("ana");
+    await sql("insert into public.pair_codes (user_id, code_hash) values ($1, encode(extensions.digest('01AB101XYZ', 'sha256'), 'hex'))", [ana.id]);
+    expect((await use("oiabl-oixyz")).status).toBe(200);
+  });
+
+  it("refuses a late code, and one from the approval page without its verifier", async () => {
+    const ana = await person("ana");
+    const { id, code: late } = await newPair(ana);
+    await sql("update public.pair_codes set expires_at = now() - interval '1 second' where id = $1", [id]);
+    expect((await use(late)).status).toBe(401);
+    expect(await status(ana, id)).toMatchObject({ expired: true });
+    expect((await use(await code(ana, newVerifier()))).status).toBe(400);
+    expect(await sql("select 1 from public.sync_tokens where user_id = $1", [ana.id])).toEqual([]);
+  });
+
+  it("still counts the post of a computer that logged out since", async () => {
+    const ana = await person("ana");
+    const { id, code } = await newPair(ana);
+    const { body } = await use(code);
+    await call(sync, "POST", { as: body.token, body: { device: "device-one", days: [day(500)] } });
+    await call(DELETE, "DELETE", { as: body.token });
+    expect(await status(ana, id)).toMatchObject({ posted: true });
+  });
+
+  it("still tells a page that comes back after the hour what happened", async () => {
+    const ana = await person("ana");
+    const [used, unused] = [await newPair(ana), await newPair(ana)];
+    const { body } = await use(used.code);
+    await call(sync, "POST", { as: body.token, body: { device: "device-one", days: [day(500)] } });
+    await sql("update public.pair_codes set created_at = now() - interval '2 hours', expires_at = now() - interval '1 hour', used_at = used_at - interval '90 minutes' where user_id = $1", [ana.id]);
+    await newPair(await person("bob")); // tidies up
+    expect(await status(ana, used.id)).toEqual({ expired: false, computer: "Ana's MacBook", posted: true });
+    expect(await status(ana, unused.id)).toMatchObject({ expired: true });
+    expect((await use(used.code)).status).toBe(401);
+  });
+
+  it("keeps every command working when the page is open many times, up to a limit", async () => {
+    const ana = await person("ana");
+    const pairs = [];
+    for (let i = 0; i < 30; i += 1) pairs.push(await newPair(ana));
+    expect((await call(pair, "POST", { as: ana })).status).toBe(429);
+    for (const { id } of [pairs[0], pairs[29]]) expect(await status(ana, id)).toMatchObject({ expired: false });
+    expect((await use(pairs[0].code)).status).toBe(200);
+    expect((await call(pair, "POST", { as: await person("bob") })).status).toBe(200);
+  });
+
+  it("does not take another computer's post for this one's", async () => {
+    const ana = await person("ana");
+    const old = await connect(ana);
+    const { id, code } = await newPair(ana);
+    await use(code, "New laptop");
+    await call(sync, "POST", { as: old, body: { device: "device-old", days: [day(500)] } });
+    expect(await status(ana, id)).toEqual({ expired: false, computer: "New laptop", posted: false });
+  });
+
+  it("never disconnects a computer in use to make room, only ones that stopped posting", async () => {
+    const ana = await person("ana");
+    const works = async (token: string) => (await call(sync, "POST", { as: token, body: { days: [] } })).status === 200;
+    const tokens: string[] = [];
+    for (let i = 0; i < 10; i += 1) tokens.push((await use((await newPair(ana)).code)).body.token);
+    await use((await newPair(ana)).code);
+    expect(await works(tokens[0])).toBe(true);
+    await sql("update public.sync_tokens set created_at = now() - interval '40 days', last_used_at = null where user_id = $1 and token_hash = encode(extensions.digest($2, 'sha256'), 'hex')", [ana.id, tokens[1]]);
+    await use((await newPair(ana)).code);
+    expect(await works(tokens[1])).toBe(false);
+    expect(await works(tokens[2])).toBe(true);
   });
 });
 

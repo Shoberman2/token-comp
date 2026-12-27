@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 import { ConnectComputer } from "@/components/ConnectComputer";
-import { PageHeader } from "@/components/PageHeader";
-import { getUserById } from "@/lib/social";
+import { PairComputer } from "@/components/PairComputer";
+import { getUserById, hasPosted } from "@/lib/social";
 import { createServerSupabaseClient, getCurrentSupabaseUser } from "@/lib/supabase/server";
+import { TOOLS } from "@/lib/tools";
 
 export const metadata = {
   title: "Connect your computer",
@@ -14,8 +15,9 @@ function one(value: string | string[] | undefined) {
   return typeof value === "string" ? value : "";
 }
 
-// `npx aitokenmaxxing login` opens this page. Approving it sends a sync token back to the
-// command, which listens on 127.0.0.1 on the same computer.
+// Where people land after signing up (`?first=1`), and where they add another computer: it shows one
+// command to paste. `npx aitokenmaxxing login` also opens it, with a challenge. Approving that sends
+// a one-time code back to the command, which listens on 127.0.0.1 on the same computer.
 export default async function ConnectPage({
   searchParams,
 }: {
@@ -29,8 +31,14 @@ export default async function ConnectPage({
   const challenge = /^[A-Za-z0-9_-]{43}$/.test(one(params.challenge)) ? one(params.challenge) : null;
 
   const user = await getCurrentSupabaseUser();
-  // Without a challenge there is nothing to approve, only the command to show, so no sign-in first.
-  if (!user && challenge) {
+  if (!challenge) {
+    const first = one(params.first) === "1";
+    if (!user) redirect(`/login?next=${encodeURIComponent(first ? "/connect?first=1" : "/connect")}`);
+    // Sign-in sends everyone here. People who already post go on to their profile.
+    if (first && (await hasPosted(user.id, await createServerSupabaseClient()))) redirect("/profile");
+    return <PairComputer tools={TOOLS.length} />;
+  }
+  if (!user) {
     const query = new URLSearchParams();
     if (port && state) {
       query.set("port", String(port));
@@ -41,20 +49,15 @@ export default async function ConnectPage({
     redirect(`/login?next=${encodeURIComponent(`/connect?${query}`)}`);
   }
 
-  const profile = user ? await getUserById(user.id, await createServerSupabaseClient()) : null;
+  const profile = await getUserById(user.id, await createServerSupabaseClient());
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
-      <PageHeader
-        title="Connect your computer"
-        sub={`Post your daily AI coding totals${profile ? ` to @${profile.handle}` : ""} with npx aitokenmaxxing.`}
-      />
-      <ConnectComputer
-        port={port && state ? port : null}
-        state={port && state ? state : null}
-        challenge={challenge}
-        name={name}
-      />
-    </div>
+    <ConnectComputer
+      port={port && state ? port : null}
+      state={port && state ? state : null}
+      challenge={challenge}
+      name={name}
+      handle={profile?.handle}
+    />
   );
 }

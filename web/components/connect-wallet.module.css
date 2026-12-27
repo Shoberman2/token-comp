@@ -1,0 +1,196 @@
+.wallet {
+  --radius: 30px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --lift: 0px;
+  width: 100%;
+  max-width: 860px;
+  margin: clamp(2rem, 5svh, 3.5rem) auto 0;
+  text-align: left;
+}
+
+.wallet[data-stage="connected"] { --lift: -14px; }
+.wallet[data-stage="posted"] { --lift: -26px; }
+
+.cards {
+  display: flex;
+  height: clamp(200px, 27svh, 250px);
+  padding-inline: 20px;
+  isolation: isolate;
+}
+
+.card {
+  position: relative;
+  overflow: hidden;
+  flex: 1 1 0;
+  min-width: 0;
+  border-radius: 26px 26px 0 0;
+  box-shadow: -5px 0 16px rgb(16 16 24 / 0.13);
+  transform: translateY(calc(var(--lift) * (0.55 + var(--i) * 0.15)));
+  transition: transform 0.7s var(--ease) calc(var(--i) * 50ms);
+}
+
+.card:not(:first-child) { margin-left: -24px; }
+.card:last-child { flex-grow: 1.35; }
+
+/* Always the same size as its card, so the art has one place to stand, also while it moves. */
+.face {
+  position: absolute;
+  inset: 0;
+}
+
+.label {
+  position: absolute;
+  z-index: 1;
+  inset: 20px 44px auto 22px; /* the next card covers 24px of this one */
+  display: grid;
+  gap: 2px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.card:last-child .label { right: 22px; }
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tokens {
+  font-size: 27px;
+  letter-spacing: -0.055em;
+}
+
+.art {
+  position: absolute;
+  top: 31%;
+  right: -7%;
+  width: clamp(170px, 96%, 220px);
+}
+
+/* The pocket is cut with a thumb notch, so its shadow has to come from the layer around it. */
+.shade {
+  position: relative;
+  margin-top: -64px;
+  filter: drop-shadow(0 -5px 12px rgb(16 16 24 / 0.24));
+}
+
+.pocket {
+  --notch: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem 2rem;
+  min-height: 176px;
+  padding: 44px 32px 32px;
+  border-radius: var(--radius);
+  background: #101014;
+  color: #fafafa;
+  mask: radial-gradient(circle var(--notch) at 50% 0, transparent calc(var(--notch) - 0.5px), #000 var(--notch));
+  overflow-wrap: anywhere;
+}
+
+:global([data-theme="dark"]) .pocket { background: #222228; }
+.pocket :focus-visible { outline-color: #fff; }
+
+.pocket code {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.3125rem;
+  line-height: 1.5;
+  letter-spacing: -0.035em;
+}
+
+.pocket :global(.btn) {
+  flex: none;
+  background: #fff;
+  color: #101014;
+}
+
+.quiet { color: #b4b4bc; }
+
+.big {
+  font-size: clamp(3.5rem, 8vw, 5rem);
+  font-weight: 600;
+  line-height: 0.95;
+  letter-spacing: -0.065em;
+}
+
+@media (width < 48rem) {
+  .wallet {
+    --radius: 28px;
+    max-width: 27rem;
+    margin-top: 1.75rem;
+  }
+
+  .cards {
+    --lip: 48px;
+    flex-direction: column;
+    height: calc(4 * var(--lip) + 28px);
+    padding-inline: 10px;
+  }
+
+  .card,
+  .card:last-child {
+    flex: none;
+    height: calc(var(--lip) + 28px);
+    border-radius: 24px 24px 0 0;
+    box-shadow: 0 -4px 14px rgb(16 16 24 / 0.13);
+  }
+
+  .card:not(:first-child) { margin: -28px 0 0; }
+  /* Longer than it shows, so the notch still has a card behind it when they rise. */
+  .card:last-child { height: calc(var(--lip) + 68px); margin-bottom: -40px; }
+  /* With fewer than four models the one at the back fills the rest, so the pocket stays put. */
+  .card:first-child { flex-grow: 1; }
+
+  .label,
+  .card:last-child .label {
+    inset: 0 20px auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    height: var(--lip);
+    font-size: 18px;
+  }
+
+  .tokens {
+    flex: none;
+    font-size: 20px;
+  }
+
+  .art { display: none; }
+  .shade { margin-top: -28px; }
+
+  .pocket {
+    --notch: 24px;
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
+    padding: 42px 18px 18px;
+    text-align: center;
+  }
+
+  .pocket code { font-size: 1.0625rem; }
+}
+
+/* Small phones: the button has to stay above the tab bar. */
+@media (width < 48rem) and (height < 46rem) {
+  .cards { --lip: 38px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card { animation: out-of-pocket 0.8s var(--ease) calc(120ms + var(--i) * 70ms) backwards; }
+  .face { animation: turn-over 0.45s var(--ease) calc(var(--i) * 70ms) backwards; }
+
+  @keyframes out-of-pocket { from { transform: translateY(75%); } }
+  @keyframes turn-over { from { opacity: 0; transform: translateY(14px); } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card { transition: none; }
+}
