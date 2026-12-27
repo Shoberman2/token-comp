@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Check, Loader2, Shuffle, X } from "lucide-react";
 
 /** Opens the invite pop-up from anywhere on the page (the nav listens for it). */
@@ -97,7 +98,7 @@ export function InviteDialog({ joinCode, handle }: { joinCode?: string; handle: 
           ))}
         </div>
 
-        {tab === "friends" ? <FriendsPanel joinCode={joinCode} handle={handle} /> : <TeamPanel />}
+        {tab === "friends" ? <FriendsPanel joinCode={joinCode} handle={handle} /> : <TeamPanel onOpen={close} />}
       </div>
     </dialog>
   );
@@ -228,7 +229,7 @@ function LinkField({ label, value }: { label: string; value: string }) {
   );
 }
 
-function TeamPanel() {
+function TeamPanel({ onOpen }: { onOpen: () => void }) {
   const [orgs, setOrgs] = useState<Org[] | null>(null);
   const [name, setName] = useState("");
   const [isPrivate, setIsPrivate] = useState(false);
@@ -236,6 +237,7 @@ function TeamPanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const origin = useOrigin();
+  const router = useRouter();
 
   const load = useCallback(() => {
     fetch("/api/orgs")
@@ -258,6 +260,7 @@ function TeamPanel() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || fallback);
       load();
+      router.refresh(); // the rail lists your teams
       setName("");
       setCode("");
     } catch (e) {
@@ -289,7 +292,7 @@ function TeamPanel() {
                   {org.visibility === "private" ? "Only members can see it" : "Anyone can see it"}
                 </div>
               </div>
-              <Link href={`/o/${org.slug}`} className="btn btn-soft btn-sm shrink-0">
+              <Link href={`/o/${org.slug}`} onClick={onOpen} className="btn btn-soft btn-sm shrink-0">
                 Open
               </Link>
             </div>

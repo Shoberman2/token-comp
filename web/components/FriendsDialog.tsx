@@ -108,8 +108,8 @@ export function FriendsDialog({ userId, followers, following }: { userId?: strin
             </div>
           ) : lists ? (
             <>
-              <People title="Following" people={lists.following} empty="You don't follow anyone yet." />
-              <People title="Followers" people={lists.followers} empty="Nobody follows you yet." />
+              <People onOpen={() => dialog.current?.close()} title="Following" people={lists.following} empty="You don't follow anyone yet." />
+              <People onOpen={() => dialog.current?.close()} title="Followers" people={lists.followers} empty="Nobody follows you yet." />
             </>
           ) : (
             <div className="h-32 animate-pulse rounded-[20px] bg-panel-2" aria-busy aria-label="Loading your friends" />
@@ -120,7 +120,7 @@ export function FriendsDialog({ userId, followers, following }: { userId?: strin
   );
 }
 
-function People({ title, people, empty }: { title: string; people: FollowPerson[]; empty: string }) {
+function People({ title, people, empty, onOpen }: { title: string; people: FollowPerson[]; empty: string; onOpen: () => void }) {
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-[16px] font-semibold text-bone">{title}</h3>
@@ -130,7 +130,7 @@ function People({ title, people, empty }: { title: string; people: FollowPerson[
         <ul className="-mx-2 flex flex-col">
           {people.map((p) => (
             <li key={p.handle}>
-              <Link href={`/u/${p.handle}`} className="flex items-center gap-3 rounded-2xl px-2 py-2 transition hover:bg-panel-2">
+              <Link href={`/u/${p.handle}`} onClick={onOpen} className="flex items-center gap-3 rounded-2xl px-2 py-2 transition hover:bg-panel-2">
                 <Avatar name={p.displayName} handle={p.handle} src={p.avatarUrl} size={44} />
                 <span className="min-w-0">
                   <span className="block truncate text-[16px] font-semibold text-bone">{p.displayName}</span>

@@ -30,6 +30,18 @@ export type RankEntry = {
   lastBurnAt: string;
 };
 
+/** Someone on a leaderboard. Friends who posted nothing in that time have no rank. */
+export type BoardEntry = Pick<RankEntry, "handle" | "displayName" | "avatar" | "totalTokens" | "streak"> & {
+  rank: number | null;
+  posts: number;
+  lastBurnAt: string | null;
+  /** Only known among friends. */
+  postedToday?: boolean;
+};
+
+/** GET /api/leaderboard. `me` is the signed-in person's own place, also when it is below the list. */
+export type Board = { range: Range; entries: BoardEntry[]; me: { handle: string; rank: number | null; totalTokens: number } | null };
+
 export type Me = {
   handle: string;
   displayName?: string;
@@ -79,6 +91,19 @@ export type Profile = {
   burns: Burn[];
 };
 
+/** The signed-in person, as the portal around every page needs them. */
+export type Account = Pick<
+  Profile,
+  | "handle" | "displayName" | "company" | "avatarUrl" | "bio" | "website" | "defaultModel" | "joinCode"
+  | "followers" | "following" | "streak" | "postedToday" | "totalTokens" | "rank"
+> & {
+  id: string;
+  email?: string;
+  teams: { name: string; slug: string }[];
+  /** False when they couldn't be read, so nobody is shown a zero that isn't theirs. */
+  knows: { stats: boolean; friends: boolean };
+};
+
 export type FeedItem = Burn;
 
 export type Suggestion = {
@@ -95,10 +120,10 @@ export type FollowLists = { following: FollowPerson[]; followers: FollowPerson[]
 export type ViewerFollowLists = FollowLists & { viewerId: string };
 
 export const RANGES: { key: Range; label: string; short: string }[] = [
-  { key: "day", label: "Today", short: "24h" },
-  { key: "week", label: "This Week", short: "7d" },
-  { key: "month", label: "This Month", short: "30d" },
-  { key: "all", label: "All-Time", short: "∞" },
+  { key: "day", label: "24 hours", short: "24h" },
+  { key: "week", label: "7 days", short: "7d" },
+  { key: "month", label: "30 days", short: "30d" },
+  { key: "all", label: "All time", short: "∞" },
 ];
 
 export function rangeWindowMs(range: Range): number {

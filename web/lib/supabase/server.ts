@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabasePublishableKey, supabaseUrl } from "./env";
+import { isOutage } from "./outage";
 import type { Database } from "./types";
 
 export { isSupabaseConfigured };
@@ -26,7 +27,10 @@ export function createPublicSupabaseClient(): ServerSupabaseClient | null {
   });
 }
 
-export async function createServerSupabaseClient(request?: Request): Promise<ServerSupabaseClient | null> {
+/** `mayEnd`: this request is meant to end the session, as deleting an account does. */
+type SessionOptions = { mayEnd?: boolean };
+
+export async function createServerSupabaseClient(request?: Request, { mayEnd = false }: SessionOptions = {}): Promise<ServerSupabaseClient | null> {
   if (!supabaseUrl || !supabasePublishableKey) return null;
 
   const token = bearerToken(request);
@@ -49,6 +53,8 @@ export async function createServerSupabaseClient(request?: Request): Promise<Ser
         return cookieStore.getAll();
       },
       setAll(cookiesToSet) {
+        // Supabase also drops a session it was too busy to renew. Whether one is over is for the proxy to say.
+        if (!mayEnd && !cookiesToSet.some(({ value }) => value)) return;
         try {
           cookiesToSet.forEach(({ name, value, options }) => {
             cookieStore.set(name, value, options);
@@ -72,14 +78,16 @@ export async function getCurrentSupabaseUser(request?: Request) {
     error,
   } = await supabase.auth.getUser(token || undefined);
 
+  if (isOutage(error)) throw error;
   if (error || !user) return null;
   return user;
 }
 
 export async function getAuthenticatedRequest(
-  request: Request
+  request: Request,
+  options?: SessionOptions
 ): Promise<{ supabase: ServerSupabaseClient | null; user: User | null }> {
-  const supabase = await createServerSupabaseClient(request);
+  const supabase = await createServerSupabaseClient(request, options);
   if (!supabase) return { supabase: null, user: null };
 
   const token = bearerToken(request);

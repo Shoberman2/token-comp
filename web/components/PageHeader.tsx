@@ -8,7 +8,7 @@ export function PageHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <header className="rise flex flex-wrap items-end justify-between gap-4">
+    <header className="rise flex min-h-11 flex-wrap items-end justify-between gap-4 in-data-portal:max-lg:pr-32">
       <div className="min-w-0">
         <h1 className="font-display text-[34px] font-bold leading-[1.05] tracking-[-0.035em] md:text-[48px]">{title}</h1>
         {sub ? <p className="mt-2 text-[16px] text-fog">{sub}</p> : null}

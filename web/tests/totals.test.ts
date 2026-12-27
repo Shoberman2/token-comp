@@ -10,7 +10,7 @@ import { POST as createOrg } from "@/app/api/orgs/route";
 import { GET as profile } from "@/app/api/profile/route";
 import { GET as stats } from "@/app/api/stats/route";
 import sitemap from "@/app/sitemap";
-import ToolPage from "@/app/tools/[slug]/page";
+import ToolPage from "@/app/(site)/tools/[slug]/page";
 import { everyRow, weekSnapshot } from "@/lib/insights";
 import { teamTotals } from "@/lib/store";
 import { createServerSupabaseClient } from "@/lib/supabase/server";

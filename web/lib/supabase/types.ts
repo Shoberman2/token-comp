@@ -492,6 +492,20 @@ export type Database = {
         }[]
       }
       site_totals: { Args: never; Returns: { burned: number; posts: number; burners: number }[] }
+      friends_leaderboard: {
+        Args: { p_since?: string }
+        Returns: {
+          rank: number | null
+          handle: string
+          display_name: string
+          avatar_url: string | null
+          total_tokens: number
+          posts: number
+          last_burn_at: string | null
+          streak: number
+          posted_today: boolean
+        }[]
+      }
       suggested_people: {
         Args: { p_handle: string; p_limit?: number }
         Returns: { handle: string; display_name: string; avatar_url: string | null; total_tokens: number; posts: number }[]

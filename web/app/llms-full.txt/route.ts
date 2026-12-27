@@ -47,7 +47,7 @@ export function GET() {
 - Price: free
 - npm: https://www.npmjs.com/package/aitokenmaxxing
 - Source: https://github.com/Shoberman2/token-comp
-- Leaderboard (for signed-in members): ${SITE_URL}/leaderboard
+- Ranks (for signed-in members): ${SITE_URL}/leaderboard
 - Support: ${SUPPORT_EMAIL}
 - Agent skill: ${SITE_URL}/skill.md (developer docs: ${SITE_URL}/developers)
 

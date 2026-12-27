@@ -1,31 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
+import ErrorPage from "@/components/ErrorPage";
 
-export default function ErrorPage({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
-  useEffect(() => {
-    console.error(error);
-  }, [error]);
-
+/** When not even the frame around a page could be made, for example because sign-in can't be reached. */
+export default function RootError(props: React.ComponentProps<typeof ErrorPage>) {
   return (
-    <div className="reading glass flex flex-col items-start gap-4 rounded-card p-6">
-      <div>
-        <h1 className="font-display text-2xl font-bold">That didn’t load</h1>
-        <p className="mt-1 text-sm text-fog">The connection may have dropped. Your account and posts are safe.</p>
-      </div>
-      <button
-        type="button"
-        onClick={reset}
-        className="btn btn-primary btn-md"
-      >
-        Try again
-      </button>
-    </div>
+    <main className="page flex-1 py-10">
+      <ErrorPage {...props} />
+    </main>
   );
 }

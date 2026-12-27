@@ -20,7 +20,7 @@ export function RangeTabs({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(r.key)}
-            className={`relative h-10 flex-1 rounded-full px-5 text-center text-[15px] font-semibold transition-colors sm:flex-none ${
+            className={`relative h-10 flex-1 rounded-full whitespace-nowrap px-1 text-center text-[15px] font-semibold transition-colors sm:flex-none sm:px-5 ${
               active ? "text-ink" : "text-fog hover:text-bone"
             }`}
           >

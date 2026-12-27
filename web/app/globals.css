@@ -357,6 +357,14 @@ body {
   overflow-y: auto;
   box-shadow: 0 -12px 48px -16px rgba(0, 0, 0, 0.35);
 }
+/* In the dark a pop-up is lighter than the page behind it, since a shadow doesn't show. */
+:root[data-theme="dark"] .sheet {
+  --ink: #18181c;
+  --panel-2: #232328;
+  --ash: #2b2b31;
+  --smoke: #3a3a42;
+  --fog: #a0a0a8;
+}
 .sheet[open] {
   animation: sheet-up 0.32s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
@@ -378,6 +386,28 @@ body {
   .sheet[open] {
     animation: sheet-in 0.26s cubic-bezier(0.2, 0.7, 0.2, 1);
   }
+}
+/* The account panel hangs under the profile picture. On a phone it is a sheet like the rest. */
+@media (min-width: 640px) {
+  .account-panel {
+    width: 380px;
+    max-height: calc(100dvh - 92px);
+    margin: 72px 24px auto auto;
+    transform-origin: top right;
+  }
+  .account-panel::backdrop {
+    background: rgba(9, 9, 11, 0.12);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+@media (min-width: 1024px) {
+  .account-panel { max-height: calc(100dvh - 124px); margin-top: 108px; }
+}
+/* Phones keep the profile picture at the top right. Pages without a title start below it. */
+[data-portal] .below-account { padding-top: 60px; }
+@media (min-width: 1024px) {
+  [data-portal] .below-account { padding-top: 0; }
 }
 @keyframes sheet-up {
   from { transform: translateY(40px); opacity: 0; }

@@ -89,7 +89,7 @@ export function DailyWallet({ days, todayKey }: { days: WalletDay[]; todayKey: s
         }}
       >
         <div className="wm-top">
-          <h2>Usage</h2>
+          <h2>Daily Wallet</h2>
           <button type="button" className="wm-control" onClick={() => setTheme(!night)}>
             {night ? "Light mode" : "Dark mode"}
           </button>

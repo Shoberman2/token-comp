@@ -10,7 +10,7 @@ import {
 import { createPublicSupabaseClient, createServerSupabaseClient, isSupabaseConfigured } from "./supabase/server";
 import type { ServerSupabaseClient } from "./supabase/server";
 import type { Database } from "./supabase/types";
-import type { Burn, Me, Profile, Range, RankEntry, Suggestion } from "./types";
+import type { BoardEntry, Burn, Me, Profile, Range, RankEntry, Suggestion } from "./types";
 import { rangeWindowMs } from "./types";
 
 type BurnRow = Database["public"]["Tables"]["burns"]["Row"];
@@ -179,12 +179,16 @@ export async function me(handle: string, client?: ServerSupabaseClient | null): 
   };
 }
 
+function since(range: Range) {
+  return range === "all" ? undefined : new Date(Date.now() - rangeWindowMs(range)).toISOString();
+}
+
 export async function leaderboard(range: Range, limit = 100, client?: ServerSupabaseClient | null): Promise<RankEntry[]> {
   const supabase = client ?? (await createServerSupabaseClient());
   if (!supabase) return [];
 
   const { data, error } = await supabase.rpc("leaderboard", {
-    p_since: range === "all" ? undefined : new Date(Date.now() - rangeWindowMs(range)).toISOString(),
+    p_since: since(range),
     p_limit: limit,
   });
   if (error) throw error;
@@ -202,6 +206,30 @@ export async function leaderboard(range: Range, limit = 100, client?: ServerSupa
     lastBurnAt: row.last_burn_at,
     streak: row.streak,
   }));
+}
+
+/** The signed-in person and everyone they follow. Those who posted nothing come last, without a rank. */
+export async function friendsLeaderboard(range: Range, client: ServerSupabaseClient): Promise<BoardEntry[]> {
+  const { data, error } = await client.rpc("friends_leaderboard", { p_since: since(range) });
+  if (error) throw error;
+  return (data ?? []).map((row) => ({
+    rank: row.rank == null ? null : Number(row.rank),
+    handle: row.handle,
+    displayName: row.display_name,
+    avatar: row.avatar_url || "",
+    totalTokens: Number(row.total_tokens),
+    posts: Number(row.posts),
+    lastBurnAt: row.last_burn_at,
+    streak: row.streak,
+    postedToday: row.posted_today,
+  }));
+}
+
+/** Someone's own place among everyone, also when the list ends before them. */
+export async function placeOf(userId: string, range: Range, client: ServerSupabaseClient): Promise<{ rank: number; totalTokens: number } | null> {
+  const { data, error } = await client.rpc("burn_totals", { p_since: since(range) }).eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  return data ? { rank: Number(data.rank), totalTokens: Number(data.total_tokens) } : null;
 }
 
 export async function totals(): Promise<{ burned: number; posts: number; burners: number }> {
@@ -258,7 +286,7 @@ export async function discover(handle: string, limit = 20, client?: ServerSupaba
   }));
 }
 
-async function profileStats(userId: string, client?: ServerSupabaseClient | null) {
+export async function profileStats(userId: string, client?: ServerSupabaseClient | null) {
   const supabase = client ?? (await createServerSupabaseClient());
   if (!supabase) return null;
 
