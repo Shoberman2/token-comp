@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 import { beforeAll, expect, it, vi } from "vitest";
-import { AuthRetryableFetchError } from "@supabase/supabase-js";
+import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 import { NextRequest } from "next/server";
 import { GET as leaderboard } from "@/app/api/leaderboard/route";
 import { POST as block } from "@/app/api/blocks/route";
@@ -103,8 +103,12 @@ it("opening the site signed in goes to the portal and keeps the renewed session"
   claims.mockReturnValue(false);
   expect((await open("/guides")).headers.get("x-middleware-rewrite")).toBeNull();
   // A session that can't be checked right now: the portal decides, not the website's nav.
-  failure = new AuthRetryableFetchError("down", 503);
-  expect((await open("/")).headers.get("location")).toBe("https://www.aitokenmaxxing.co/profile");
+  for (const error of [new AuthRetryableFetchError("down", 503), new AuthApiError("busy", 429, undefined)]) {
+    failure = error;
+    expect((await open("/")).headers.get("location")).toBe("https://www.aitokenmaxxing.co/profile");
+  }
+  failure = new AuthApiError("no such session", 403, undefined);
+  expect((await open("/")).headers.get("location")).toBeNull();
   vi.doUnmock("@supabase/ssr");
 });
 

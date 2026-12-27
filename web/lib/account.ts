@@ -26,9 +26,7 @@ export const account = cache(async (): Promise<Account | null> => {
     supabase.rpc("my_join_code"),
     supabase.from("organization_members").select("organizations(name, slug)").eq("user_id", user.id),
   ]);
-  const counts = person
-    ? await followCounts(person.handle, supabase).catch(() => ({ followers: 0, following: 0 }))
-    : { followers: 0, following: 0 };
+  const counts = person ? await followCounts(person.handle, supabase).catch(() => null) : null;
 
   return {
     id: user.id,
@@ -41,7 +39,8 @@ export const account = cache(async (): Promise<Account | null> => {
     website: person?.website,
     defaultModel: person?.defaultModel,
     joinCode: typeof code.data === "string" && code.data ? code.data : undefined,
-    ...counts,
+    ...(counts ?? { followers: 0, following: 0 }),
+    knows: { stats: Boolean(stats), friends: Boolean(counts) },
     streak: stats?.streak ?? 0,
     postedToday: stats?.posted_today ?? false,
     totalTokens: Number(stats?.total_tokens ?? 0),

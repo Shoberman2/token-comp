@@ -4,10 +4,10 @@ import { useEffect } from "react";
 
 export default function ErrorPage({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   useEffect(() => {
     console.error(error);
@@ -21,7 +21,7 @@ export default function ErrorPage({
       </div>
       <button
         type="button"
-        onClick={reset}
+        onClick={() => retry()}
         className="btn btn-primary btn-md"
       >
         Try again

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, Loader2 } from "lucide-react";
 import { Avatar } from "../Avatar";
 import { ModelSelect } from "../ModelSelect";
@@ -20,28 +20,54 @@ function cleanHandle(value: string) {
   return value.replace(/^@+/, "").replace(/[^a-zA-Z0-9_]/g, "").toLowerCase().slice(0, 24);
 }
 
-/** Your name, picture and what others read about you. Starts from what is saved each time it opens. */
-export function EditProfile({ me }: { me: Account }) {
+type Saved = Pick<Account, "handle" | "displayName" | "company" | "bio" | "website" | "avatarUrl" | "defaultModel">;
+
+/** Your name, picture and what others read about you, as saved right now: saving writes all of it. */
+export function EditProfile() {
   const popup = useRef<HTMLDialogElement>(null);
-  const [opened, setOpened] = useState(0);
+  const [saved, setSaved] = useState<Saved | null>(null);
+  const [failed, setFailed] = useState(false);
+  const latest = useRef(0);
+
+  const load = useCallback(async () => {
+    const request = ++latest.current;
+    setSaved(null);
+    setFailed(false);
+    const res = await fetch("/api/profile").catch(() => null);
+    const profile: Saved | null = res?.ok ? ((await res.json().catch(() => null))?.profile ?? null) : null;
+    if (request !== latest.current) return;
+    setSaved(profile);
+    setFailed(!profile);
+  }, []);
 
   useEffect(() => {
     function open() {
-      setOpened((times) => times + 1);
       popup.current?.showModal();
+      void load();
     }
     window.addEventListener(OPEN, open);
     return () => window.removeEventListener(OPEN, open);
-  }, []);
+  }, [load]);
 
   return (
     <Popup ref={popup} title="Edit Profile">
-      {opened ? <ProfileForm key={opened} me={me} /> : null}
+      {saved ? (
+        <ProfileForm me={saved} />
+      ) : failed ? (
+        <div role="alert" className="flex flex-col items-start gap-4 text-[16px] text-fog">
+          Your profile couldn&apos;t be loaded.
+          <button type="button" onClick={load} className="btn btn-soft btn-md">
+            Try again
+          </button>
+        </div>
+      ) : (
+        <div className="h-64 animate-pulse rounded-[20px] bg-panel-2" aria-busy aria-label="Loading your profile" />
+      )}
     </Popup>
   );
 }
 
-function ProfileForm({ me }: { me: Account }) {
+function ProfileForm({ me }: { me: Saved }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);

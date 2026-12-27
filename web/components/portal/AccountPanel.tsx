@@ -59,15 +59,19 @@ export function AccountPanel({ me, ref }: { me: Account; ref: Ref<HTMLDialogElem
         </div>
         {me.bio ? <p className="text-[16px] leading-relaxed text-fog [overflow-wrap:anywhere]">{me.bio}</p> : null}
 
-        <dl className="grid grid-cols-3 gap-2 rounded-[20px] bg-panel-2 px-2 py-4 text-center">
-          <Fact label="Tokens" value={compact(me.totalTokens)} />
-          <Fact label="All-time rank" value={me.rank ? `#${me.rank}` : "None yet"} />
-          <Fact label="Streak" value={`${me.streak} day${me.streak === 1 ? "" : "s"}`} />
-        </dl>
+        {me.knows.stats ? (
+          <dl className="grid grid-cols-3 gap-2 rounded-[20px] bg-panel-2 px-2 py-4 text-center">
+            <Fact label="Tokens" value={compact(me.totalTokens)} />
+            <Fact label="All-time rank" value={me.rank ? `#${me.rank}` : "None yet"} />
+            <Fact label="Streak" value={`${me.streak} day${me.streak === 1 ? "" : "s"}`} />
+          </dl>
+        ) : (
+          <p className="rounded-[20px] bg-panel-2 p-4 text-[16px] text-fog">Your numbers couldn&apos;t be loaded.</p>
+        )}
 
         {me.handle ? (
           <div className="flex flex-wrap items-center justify-between gap-x-4">
-            <FriendsDialog userId={me.id} followers={me.followers} following={me.following} />
+            {me.knows.friends ? <FriendsDialog userId={me.id} followers={me.followers} following={me.following} /> : null}
             <Link
               href={`/u/${me.handle}`}
               onClick={() => panel.current?.close()}

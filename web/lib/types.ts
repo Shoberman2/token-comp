@@ -96,7 +96,13 @@ export type Account = Pick<
   Profile,
   | "handle" | "displayName" | "company" | "avatarUrl" | "bio" | "website" | "defaultModel" | "joinCode"
   | "followers" | "following" | "streak" | "postedToday" | "totalTokens" | "rank"
-> & { id: string; email?: string; teams: { name: string; slug: string }[] };
+> & {
+  id: string;
+  email?: string;
+  teams: { name: string; slug: string }[];
+  /** False when they couldn't be read, so nobody is shown a zero that isn't theirs. */
+  knows: { stats: boolean; friends: boolean };
+};
 
 export type FeedItem = Burn;
 

@@ -111,7 +111,7 @@ export function PortalNav({ me }: { me: Account }) {
       )}
 
       <AccountPanel ref={panel} me={me} />
-      <EditProfile me={me} />
+      <EditProfile />
       <Settings email={me.email} />
       <InviteDialog joinCode={me.joinCode} handle={me.handle} />
     </>

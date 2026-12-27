@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
-import { createClient, isAuthRetryableFetchError, type SupabaseClient, type User } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabasePublishableKey, supabaseUrl } from "./env";
+import { isOutage } from "./outage";
 import type { Database } from "./types";
 
 export { isSupabaseConfigured };
@@ -72,8 +73,7 @@ export async function getCurrentSupabaseUser(request?: Request) {
     error,
   } = await supabase.auth.getUser(token || undefined);
 
-  // Not reaching the sign-in service says nothing about who this is.
-  if (error && isAuthRetryableFetchError(error)) throw error;
+  if (isOutage(error)) throw error;
   if (error || !user) return null;
   return user;
 }

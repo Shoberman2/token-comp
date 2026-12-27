@@ -1,7 +1,7 @@
-import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabasePublishableKey, supabaseUrl } from "./env";
+import { isOutage } from "./outage";
 import type { Database } from "./types";
 
 /** Renews the session cookies when needed, and says whether anyone is signed in. */
@@ -32,5 +32,5 @@ export async function updateSession(request: NextRequest): Promise<{ response: N
   const { data, error } = await supabase.auth.getClaims();
 
   // Someone with a session that can't be checked right now is sent to the portal, which checks it itself.
-  return { response, signedIn: Boolean(data?.claims) || Boolean(error && isAuthRetryableFetchError(error)) };
+  return { response, signedIn: Boolean(data?.claims) || isOutage(error) };
 }
