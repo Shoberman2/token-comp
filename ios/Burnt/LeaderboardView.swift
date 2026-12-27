@@ -106,7 +106,7 @@ struct LeaderboardView: View {
 
     private var emptyState: some View {
         VStack(spacing: 10) {
-            Text(model.loadError == nil ? "Nobody has posted \(model.range.during) yet." : "The ranks couldn't be loaded. Pull down to try again.")
+            Text(!model.boardFailed ? "Nobody has posted \(model.range.during) yet." : "The ranks couldn't be loaded. Pull down to try again.")
                 .font(.geist(.subheadline)).foregroundStyle(Palette.fog)
                 .multilineTextAlignment(.center)
         }

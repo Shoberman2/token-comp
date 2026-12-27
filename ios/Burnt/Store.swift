@@ -7,6 +7,8 @@ final class AppModel {
     /// Ranks open on the week: nobody has posted yet early in most days.
     var range: Timeframe = .week
     var entries: [RankEntry] = []
+    /// The last try for the ranks failed. `loadError` is shared with the feed, which may load fine after.
+    var boardFailed = false
     var feed: [Burn] = []
     /// The feed shows everyone while the people you follow have no posts.
     private(set) var feedIsEveryone = false
@@ -87,9 +89,13 @@ final class AppModel {
             guard request == boardRequest else { return }
             entries = nextEntries
             stats = nextStats
+            boardFailed = false
             loadError = nil
         } catch {
-            if request == boardRequest { loadError = friendly(error) }
+            if request == boardRequest {
+                boardFailed = true
+                loadError = friendly(error)
+            }
         }
     }
 
@@ -403,6 +409,7 @@ final class AppModel {
         followVersion = [:]
         nudgedOn = [:]
         entries = []
+        boardFailed = false
         stats = nil
         loadingAccount = false
         loadingUsage = false
