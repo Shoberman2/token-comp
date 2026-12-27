@@ -12,7 +12,8 @@ export const metadata = pageMeta({
 
 /** Only same-site paths. Parse rather than pattern-match: "/\t/host" resolves to another site. */
 function sameSite(next: string | undefined) {
-  if (!next) return "/profile";
+  // Connecting a computer comes first. That page passes people who already post on to their profile.
+  if (!next) return "/connect?first=1";
   try {
     const base = "https://same.site";
     const target = new URL(next, base);

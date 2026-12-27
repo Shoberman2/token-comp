@@ -47,7 +47,7 @@ export function FriendClaim({ code }: { code: string }) {
   }
 
   if (!signedIn) {
-    return <AuthForm joinCode={code} next="/profile" />;
+    return <AuthForm joinCode={code} />;
   }
 
   return (

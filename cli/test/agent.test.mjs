@@ -100,7 +100,7 @@ function stubFetch(t, fetch) {
   t.after(() => { globalThis.fetch = originalFetch; });
 }
 
-function runCli(args, { tty = false, expectUpload = false, input = "", answer = "", fail = false, file = cliFile } = {}) {
+function runCli(args, { tty = false, expectUpload = false, input = "", answer = "", fail = false, file = cliFile, exchange } = {}) {
   return spawnSync(process.execPath, [
     "--input-type=module", "-e", `
       import assert from "node:assert/strict";
@@ -114,7 +114,15 @@ function runCli(args, { tty = false, expectUpload = false, input = "", answer = 
       Object.defineProperty(process.stdin, "isTTY", { value: ${tty} });
       Object.defineProperty(process.stdout, "isTTY", { value: ${tty} });
       let calls = 0;
+      const exchange = ${JSON.stringify(exchange ?? null)};
       globalThis.fetch = async (url, options) => {
+        if (exchange && url === process.env.AITOKENMAXXING_URL + "/api/sync/exchange") {
+          const { code, name, ...rest } = JSON.parse(options.body);
+          assert.equal(code, exchange.code);
+          assert.ok(name, "the computer says its name");
+          assert.deepEqual(rest, {});
+          return { ok: !exchange.error, status: exchange.error ? 401 : 200, json: async () => exchange.error ? { error: exchange.error } : { token: "paired-token", handle: "ana" } };
+        }
         calls++;
         assert.equal(url, process.env.AITOKENMAXXING_URL + "/api/sync");
         assert.equal(options.method, "POST");
@@ -712,4 +720,76 @@ test("turning posting off reports a newer choice instead of hiding it, and leave
   assert.deepEqual(JSON.parse(fs.readFileSync(configFile)), body);
   assert.equal(runCli(["posting", "ask"]).stdout.trim(), "Posting rule: ask.");
   assert.equal(fs.existsSync(path.join(tmp, "fake-loaded")), false);
+});
+
+test("cli: the command from the site connects, then Enter posts and leaving does not", (t) => {
+  setupSync(t, config, { cachePrices: true });
+  const code = "4F7QX-M9P2K";
+  const saved = () => JSON.parse(fs.readFileSync(configFile, "utf8"));
+
+  for (const input of ["", "3\n", "no\n"]) {
+    fs.rmSync(configFile, { force: true });
+    const skip = runCli([code], { tty: true, input, exchange: { code } });
+    assert.equal(skip.status, 0, skip.stderr);
+    assert.match(skip.stderr, /Connected as @ana/);
+    assert.match(skip.stdout, /300 tokens.*public/);
+    assert.match(skip.stdout, /Nothing posted/);
+    assert.equal(saved().token, "paired-token");
+  }
+
+  fs.rmSync(configFile);
+  const posted = runCli([code], { tty: true, input: "\n", exchange: { code }, expectUpload: true });
+  assert.equal(posted.status, 0, posted.stderr);
+  assert.match(posted.stderr, /Press Enter to post/);
+  assert.match(posted.stdout, /Synced 2 days/);
+  assert.equal(saved().posting, undefined, "posting once turns nothing on");
+
+  const daily = runCli([code.toLowerCase()], { tty: true, input: "2\n", exchange: { code: code.toLowerCase() }, expectUpload: true });
+  assert.equal(daily.status, 0, daily.stderr);
+  assert.equal(saved().posting, "daily");
+});
+
+test("cli: an agent that runs the command from the site is told to ask first", (t) => {
+  setupSync(t, config, { cachePrices: true });
+  const code = "4F7QX-M9P2K";
+  const agent = runCli([code], { exchange: { code } });
+  assert.equal(agent.status, 0, agent.stderr);
+  assert.match(agent.stdout, /ask your human/);
+  assert.match(agent.stdout, /sync --post once/);
+});
+
+test("cli: a spent code still works on the computer it connected, and nowhere else", (t) => {
+  setupSync(t, config, { cachePrices: true });
+  const code = "4F7QX-M9P2K";
+  const spent = { code, error: "That code has expired or was already used." };
+  const read = () => JSON.parse(fs.readFileSync(configFile, "utf8"));
+
+  // Somebody else's connection, even one that posts every day, is never used or changed.
+  for (const other of [{ ...config, posting: "daily" }, config, null]) {
+    if (other) writeJson(configFile, other);
+    else fs.rmSync(configFile);
+    for (const args of [[code], [code, "--json"]]) {
+      const refused = runCli(args, { tty: true, input: "\n", exchange: spent });
+      assert.equal(refused.status, 1);
+      assert.match(refused.stderr, /expired or was already used/);
+      assert.deepEqual(fs.existsSync(configFile) ? read() : null, other);
+    }
+  }
+
+  assert.equal(runCli([code], { tty: true, input: "3\n", exchange: { code } }).status, 0);
+  const again = runCli([code.toLowerCase()], { tty: true, input: "\n", exchange: { ...spent, code: code.toLowerCase() }, expectUpload: true });
+  assert.equal(again.status, 0, again.stderr);
+  assert.match(again.stderr, /already connected as @ana/);
+  assert.equal(read().token, "paired-token");
+  assert.equal(JSON.stringify(read()).includes(code), false, "the code itself is not kept");
+});
+
+test("cli: connecting always shows the totals first, whatever flags come along", (t) => {
+  setupSync(t, config, { cachePrices: true });
+  for (const post of ["once", "daily"]) {
+    const refused = runCli(["4F7QX-M9P2K", "--post", post]);
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, /Leave out --post/);
+    assert.deepEqual(JSON.parse(fs.readFileSync(configFile, "utf8")), config);
+  }
 });

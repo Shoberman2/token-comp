@@ -38,14 +38,17 @@ export default function StartPage() {
         }}
       />
 
-      <header className="rise flex flex-col gap-4 pt-4">
-        <h1 className="font-display text-[40px] font-bold leading-[1.02] tracking-[-0.035em] md:text-[56px]">
+      <header className="rise flex flex-col items-center gap-5 py-6 text-center md:py-10">
+        <h1 className="text-balance font-display text-[clamp(2.75rem,9vw,4.5rem)] font-semibold leading-none tracking-[-0.055em]">
           Sync Your AI Tokens
         </h1>
-        <p className="text-[17px] leading-relaxed text-fog">
-          One command reads the usage logs your AI coding tools already keep and asks before posting unless you choose daily posts. It needs
-          Node.js 18 or newer and works on macOS, Linux and Windows.
+        <p className="max-w-lg text-balance text-lg leading-relaxed text-fog">
+          One command reads your coding tools’ usage logs and asks before posting unless you enable daily posts.
         </p>
+        <Link href="/connect" className="btn btn-primary btn-lg mt-2">
+          Connect your computer
+        </Link>
+        <p className="text-balance text-fog">Requires Node.js 18 or newer on macOS, Linux or Windows.</p>
       </header>
 
       {sections.map((s) => (
@@ -112,7 +115,7 @@ export default function StartPage() {
       <section className="flex flex-col items-center gap-5 rounded-[24px] bg-panel-2 px-6 py-12 text-center">
         <h2 className="font-display text-[28px] font-bold tracking-tight md:text-[36px]">No Account Yet?</h2>
         <p className="max-w-md text-[16px] leading-relaxed text-fog">
-          Create one in seconds with GitHub or email, then run the sync command to connect your computer.
+          Create one in seconds with GitHub or email, then paste one command to connect your computer.
         </p>
         <Link
           href="/login"

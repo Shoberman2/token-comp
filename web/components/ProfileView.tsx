@@ -167,8 +167,8 @@ export function ProfileView({ handle, insights }: { handle?: string; insights?: 
           {p.burns.length === 0 ? (
             <div className="rounded-[24px] bg-panel-2 px-6 py-10 text-center text-[16px] text-fog">
               {data.isSelf ? (
-                <Link href="/start" className="font-semibold text-bone underline underline-offset-4">
-                  Sync your first day
+                <Link href="/connect" className="btn btn-primary btn-md">
+                  Connect your computer
                 </Link>
               ) : (
                 "Nothing synced yet."

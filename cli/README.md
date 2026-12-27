@@ -7,6 +7,8 @@ npx aitokenmaxxing                 # show usage locally without posting it
 npx aitokenmaxxing@latest sync     # post your last 7 days (asks first, unless daily posts are on)
 ```
 
+New here? Sign in at [aitokenmaxxing.co/connect](https://www.aitokenmaxxing.co/connect) and paste the one command it shows.
+
 ## For AI Agents
 
 Coding agents can read [aitokenmaxxing.co/skill.md](https://www.aitokenmaxxing.co/skill.md) and follow it. Everything has a form an agent can drive:
@@ -78,6 +80,8 @@ Claude Code and Codex logs can run to many gigabytes, so the first run can take 
 Claude Code deletes logs older than 30 days unless `cleanupPeriodDays` is raised in its settings, so "all time" starts at your oldest log.
 
 ## Sync
+
+The easiest way to connect: sign in at [aitokenmaxxing.co/connect](https://www.aitokenmaxxing.co/connect), paste the one command it shows into your terminal and press Enter to post. The command carries a one-time code for your account that lasts an hour, so don't share it. It shows your dates and total before you press Enter. Press 2 for daily posts or 3 to skip.
 
 At a terminal, `npx aitokenmaxxing@latest sync` previews your dates and total before you choose, unless daily posts are on. Press 1 to post once, 2 to opt in to daily posts, or Enter to skip. You also approve this computer in your browser the first time you connect. With redirected output, pass `--post once` or `--post daily` to post, or set your rule to daily. Each synced day becomes one post on your profile, updated every time you sync.
 

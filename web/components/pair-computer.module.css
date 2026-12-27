@@ -1,0 +1,103 @@
+/* Keep the heading and the footer in place as the terminal takes over. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: calc(100svh - 11rem);
+  padding-block: clamp(1.5rem, 3.5svh, 3rem) 2rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  font-size: clamp(2.75rem, 12vw, 3.75rem);
+  font-weight: 600;
+  letter-spacing: -0.055em;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.lead {
+  margin: 1.25rem auto 0;
+  max-width: 38rem;
+  font-size: clamp(1.125rem, 2vw, 1.3125rem);
+  line-height: 1.45;
+  text-wrap: balance;
+  color: var(--fog);
+}
+
+.command {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 42rem;
+  margin-top: 2.25rem;
+  border-radius: 999px;
+  background: var(--panel-2);
+}
+
+.command code {
+  flex: 1;
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  font-size: 1.125rem;
+  line-height: 1.5;
+  letter-spacing: -0.025em;
+}
+
+.command button {
+  width: 11.75rem;
+  height: 3.75rem;
+}
+
+@media (width >= 48rem) {
+  .screen {
+    min-height: calc(100svh - 15rem);
+    padding-top: clamp(3rem, 12svh, 9rem);
+  }
+
+  .title {
+    font-size: clamp(3.75rem, 7.5vw, 5rem);
+  }
+}
+
+@media (width < 44rem) {
+  .lead {
+    margin-top: 1rem;
+  }
+
+  .command {
+    flex-direction: column;
+    gap: 1rem;
+    max-width: 30rem;
+    margin-top: 1.5rem;
+    padding: 1rem;
+    border-radius: 1.5rem;
+  }
+
+  .command code {
+    flex: auto;
+    /* Leave room for the full package name even on a 320px phone. */
+    width: calc(100% + 1rem);
+    min-height: 2lh;
+    padding: 0;
+    align-content: center;
+    font-size: 1rem;
+  }
+
+  .command button {
+    width: 100%;
+    height: 3.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .arrive {
+    animation: arrive 200ms ease-out;
+  }
+}
+
+@keyframes arrive {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}

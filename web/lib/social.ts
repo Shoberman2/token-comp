@@ -74,6 +74,12 @@ export async function getUserById(
   return data ? rowToUser(data) : undefined;
 }
 
+/** Whether someone has any post yet. A failed read counts as yes: their profile offers setup too. */
+export async function hasPosted(id: string, supabase: ServerSupabaseClient | null): Promise<boolean> {
+  const { data } = (await supabase?.from("burns").select("id").eq("user_id", id).limit(1)) ?? {};
+  return !data || data.length > 0;
+}
+
 export async function searchUsers(query: string, limit = 20, client?: ServerSupabaseClient | null): Promise<User[]> {
   const q = normalizeHandle(query);
 
