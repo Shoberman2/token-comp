@@ -34,8 +34,10 @@ export function ConnectWallet({
             style={{ "--i": i, background: card.stock.paper, color: card.stock.ink } as CSSProperties}
           >
             <div key={card.name} className={styles.face}>
-              <span className={styles.name}>{card.name}</span>
-              {models ? <span className={styles.tokens}>{compact(card.tokens)}</span> : null}
+              <span className={styles.label}>
+                <span className={styles.name}>{card.name}</span>
+                {models ? <span className={styles.tokens}>{compact(card.tokens)}</span> : null}
+              </span>
               <svg viewBox="0 0 245 225" className={styles.art}>
                 {card.layers.map(({ d, dx, dy, shadow, shade, face, edge }, layer) => (
                   <g key={layer}>

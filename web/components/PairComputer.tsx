@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useReducedMotion } from "motion/react";
+import { compact } from "@/lib/format";
 import { copyText } from "@/lib/copy";
 import { splitDay, walletCards, type WalletCard, type WalletDay } from "@/lib/wallet";
 import { ConnectWallet } from "./ConnectWallet";
@@ -19,6 +21,7 @@ const OLD_AFTER_MS = 55 * 60_000;
 const LATE_COPY_MS = 50 * 60_000;
 const GONE_AFTER_MS = 60 * 60_000;
 const SHOW_TOTAL_MS = 4500;
+const REVIEW = "Nothing posts until you press Enter in your terminal or confirm with your coding agent.";
 
 type Pair = { id: string; code: string; made: number };
 type Status = { expired: boolean; computer: string | null; posted: boolean };
@@ -27,6 +30,8 @@ function isOld({ made }: Pair, copiedAt: number) {
   const age = Date.now() - made;
   return age > GONE_AFTER_MS || (age > OLD_AFTER_MS && copiedAt - made < LATE_COPY_MS);
 }
+
+const overDays = (days: number) => `tokens over ${days} day${days === 1 ? "" : "s"}`;
 
 /**
  * The one thing to do after signing up: paste a command that already knows the account. The page
@@ -37,7 +42,8 @@ export function PairComputer({ tools }: { tools: number }) {
   const [pair, setPair] = useState<Pair | null>(null);
   const [computer, setComputer] = useState<string | null>(null);
   const [posted, setPosted] = useState(false);
-  const [total, setTotal] = useState<{ tokens: number; cards: WalletCard[] } | null>(null);
+  const [total, setTotal] = useState<{ tokens: number; days: number; cards: WalletCard[] } | null>(null);
+  const still = useReducedMotion();
   const [copied, setCopied] = useState({ command: "", result: "" });
   const [error, setError] = useState("");
   const shown = useRef<HTMLElement>(null);
@@ -124,16 +130,19 @@ export function PairComputer({ tools }: { tools: number }) {
   useEffect(() => {
     if (!posted) return;
     let here = true;
+    const leave = () => router.replace("/profile");
+    let timer = window.setTimeout(leave, SHOW_TOTAL_MS);
     void fetch("/api/usage")
       .then((res) => (res.ok ? res.json() : null))
       .then((usage: { days: WalletDay[] } | null) => {
         const tokens = usage?.days.reduce((sum, d) => sum + d.tokens, 0);
         if (!here || !usage || !tokens) return;
         const top = splitDay(tokens, usage.days.flatMap((d) => d.models), 4);
-        setTotal({ tokens, cards: walletCards({ day: "", tokens, models: top.map(([name, tokens]) => ({ name, tokens })) }) });
+        window.clearTimeout(timer); // count from here, so a slow answer is seen too
+        timer = window.setTimeout(leave, SHOW_TOTAL_MS);
+        setTotal({ tokens, days: usage.days.length, cards: walletCards({ day: "", tokens, models: top.map(([name, tokens]) => ({ name, tokens })) }) });
       })
       .catch(() => {});
-    const timer = window.setTimeout(() => router.replace("/profile"), SHOW_TOTAL_MS);
     return () => {
       here = false;
       window.clearTimeout(timer);
@@ -154,39 +163,53 @@ export function PairComputer({ tools }: { tools: number }) {
   }
 
   const copyResult = copied.command === command ? copied.result : "";
-  const title = posted ? "You're In" : computer ? "Review Your Totals" : "Connect Your Computer";
+  const title = posted ? "You're In" : computer ? "Check Your Terminal" : "Connect Your Computer";
+
+  // Said once per change. The cards and the moving number are for the eyes only.
+  const said = posted
+    ? total
+      ? `Posted ${compact(total.tokens)} ${overDays(total.days)}: ${total.cards.map((c) => `${c.name} ${compact(c.tokens)}`).join(", ")}. Opening your profile.`
+      : "Posted. Opening your profile."
+    : computer
+      ? `${computer} is connected. ${REVIEW}`
+      : copyResult;
 
   return (
     <div className={styles.screen}>
-      <div aria-live="polite">
+      <p className="sr-only" role="status">{said}</p>
+      <div>
         <h1 className={styles.title}>
           <span key={title} className={`block ${styles.arrive}`}>{title}</span>
         </h1>
-        <p className={styles.lead}>
-          {posted ? (
-            "Your wallet is on your profile."
-          ) : computer ? (
-            <>
-              <strong className="font-semibold text-bone">{computer}</strong> is connected. Reading your logs can take a few
-              minutes the first time.
-            </>
-          ) : (
-            <>
-              Paste this into your <span className="sm:hidden">computer’s </span>terminal and press Enter. Claude&nbsp;Code, Codex
-              and other coding agents can run it too.
-            </>
-          )}
-        </p>
+        {error && !computer ? null : (
+          <p className={styles.lead}>
+            {posted ? (
+              "Your wallet is on your profile."
+            ) : computer ? (
+              <>
+                <strong className="font-semibold text-bone">{computer}</strong> is connected. Reading your logs can take a few
+                minutes the first time.
+              </>
+            ) : (
+              <>
+                Paste this into your <span className="sm:hidden">computer’s </span>terminal and press Enter. Claude&nbsp;Code, Codex
+                and other coding agents can run it too.
+              </>
+            )}
+          </p>
+        )}
       </div>
 
       <ConnectWallet stage={posted ? "posted" : computer ? "connected" : "ready"} models={total?.cards}>
         {posted ? (
           <>
-            <p>
-              <span className={`block ${wallet.big}`}>{total ? <Counter value={total.tokens} /> : "Posted"}</span>
-              {total ? <span className={`mt-2 block text-lg ${wallet.quiet}`}>tokens in your wallet</span> : null}
+            <p aria-hidden>
+              <span className={`block ${wallet.big}`}>
+                {!total ? "Posted" : still ? compact(total.tokens) : <Counter value={total.tokens} />}
+              </span>
+              {total ? <span className={`mt-2 block text-lg ${wallet.quiet}`}>{overDays(total.days)}</span> : null}
             </p>
-            <Link href="/profile" className="btn btn-lg">
+            <Link href="/profile" replace className="btn btn-lg">
               See your profile
             </Link>
           </>
@@ -197,7 +220,11 @@ export function PairComputer({ tools }: { tools: number }) {
               <kbd className="rounded-lg bg-white px-2.5 py-0.5 font-sans text-[0.85em] font-semibold text-[#101014]">Enter</kbd> in
               your terminal or confirm with your coding agent.
             </p>
-            <Link href="/profile" className={`shrink-0 text-center font-semibold underline underline-offset-4 ${wallet.quiet}`}>
+            <Link
+              href="/profile"
+              replace
+              className={`flex min-h-11 shrink-0 items-center justify-center font-semibold underline underline-offset-4 ${wallet.quiet}`}
+            >
               Go to your profile
             </Link>
           </>
@@ -216,7 +243,6 @@ export function PairComputer({ tools }: { tools: number }) {
             <button type="button" onClick={copy} disabled={!pair} className="btn btn-lg">
               {copyResult || "Copy command"}
             </button>
-            <span className="sr-only" role="status">{copyResult}</span>
           </>
         )}
       </ConnectWallet>
@@ -243,6 +269,10 @@ export function PairComputer({ tools }: { tools: number }) {
               , open a new terminal and paste the command again.
             </p>
           </details>
+          {/* Phones have no other way on from here. */}
+          <Link href="/profile" className="btn btn-quiet btn-md md:hidden">
+            Skip for now
+          </Link>
         </div>
       )}
     </div>

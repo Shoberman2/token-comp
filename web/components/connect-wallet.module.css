@@ -32,12 +32,18 @@
 .card:not(:first-child) { margin-left: -24px; }
 .card:last-child { flex-grow: 1.35; }
 
-.name,
-.tokens {
+/* Always the same size as its card, so the art has one place to stand, also while it moves. */
+.face {
+  position: absolute;
+  inset: 0;
+}
+
+.label {
   position: absolute;
   z-index: 1;
-  top: 20px;
-  left: 22px;
+  inset: 20px 44px auto 22px; /* the next card covers 24px of this one */
+  display: grid;
+  gap: 2px;
   font-size: 20px;
   font-weight: 600;
   letter-spacing: -0.04em;
@@ -45,8 +51,15 @@
   white-space: nowrap;
 }
 
+.card:last-child .label { right: 22px; }
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .tokens {
-  top: 45px;
   font-size: 27px;
   letter-spacing: -0.055em;
 }
@@ -81,6 +94,7 @@
 }
 
 :global([data-theme="dark"]) .pocket { background: #222228; }
+.pocket :focus-visible { outline-color: #fff; }
 
 .pocket code {
   flex: 1;
@@ -113,34 +127,39 @@
   }
 
   .cards {
+    --lip: 48px;
     flex-direction: column;
-    height: auto;
+    height: calc(4 * var(--lip) + 28px);
     padding-inline: 10px;
   }
 
   .card,
   .card:last-child {
     flex: none;
-    height: 76px;
+    height: calc(var(--lip) + 28px);
     border-radius: 24px 24px 0 0;
     box-shadow: 0 -4px 14px rgb(16 16 24 / 0.13);
   }
 
   .card:not(:first-child) { margin: -28px 0 0; }
   /* Longer than it shows, so the notch still has a card behind it when they rise. */
-  .card:last-child { height: 116px; margin-bottom: -40px; }
+  .card:last-child { height: calc(var(--lip) + 68px); margin-bottom: -40px; }
+  /* With fewer than four models the one at the back fills the rest, so the pocket stays put. */
+  .card:first-child { flex-grow: 1; }
 
-  .name,
-  .tokens {
-    top: 0;
-    left: 20px;
+  .label,
+  .card:last-child .label {
+    inset: 0 20px auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    height: var(--lip);
     font-size: 18px;
-    line-height: 48px;
   }
 
   .tokens {
-    right: 20px;
-    left: auto;
+    flex: none;
     font-size: 20px;
   }
 
@@ -157,6 +176,11 @@
   }
 
   .pocket code { font-size: 1.0625rem; }
+}
+
+/* Small phones: the button has to stay above the tab bar. */
+@media (width < 48rem) and (height < 46rem) {
+  .cards { --lip: 38px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

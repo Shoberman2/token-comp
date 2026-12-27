@@ -94,11 +94,11 @@ export function ConnectComputer({
         ) : (
           <>
             <p className="text-balance text-[21px] font-medium leading-snug tracking-[-0.03em] sm:text-2xl">
-              Allow npx aitokenmaxxing to post your usage to {handle ? `@${handle}` : "your profile"}?
+              Allow {name} to post your usage to {handle ? `@${handle}` : "your profile"}?
               {error ? <span role="alert" className={`mt-2 block text-base ${wallet.quiet}`}>{error}</span> : null}
             </p>
-            <button type="button" onClick={connect} disabled={status === "connecting"} className="btn btn-lg max-w-full">
-              <span className="truncate">{status === "connecting" ? "Connecting…" : `Connect ${name}`}</span>
+            <button type="button" onClick={connect} disabled={status === "connecting"} className="btn btn-lg">
+              {status === "connecting" ? "Connecting…" : "Connect computer"}
             </button>
           </>
         )}
