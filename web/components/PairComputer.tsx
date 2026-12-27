@@ -11,6 +11,8 @@ const CHECK_EVERY_MS = 2500;
 const CHECK_FOR_MS = 15 * 60_000;
 // A code lasts an hour. The page stops offering it a little earlier.
 const OLD_AFTER_MS = 55 * 60_000;
+// Someone who just copied it is about to run it, so the page keeps watching that one.
+const JUST_COPIED_MS = 5 * 60_000;
 
 type Pair = { id: string; code: string; made: number };
 type Status = { expired: boolean; computer: string | null; posted: boolean };
@@ -45,7 +47,7 @@ export function PairComputer() {
     void newCode();
   }, [newCode]);
 
-  const watch = useRef(() => {});
+  const watch = useRef<(copied: boolean) => void>(() => {});
   useEffect(() => {
     if (!pair || posted) return;
     const { id } = pair;
@@ -54,6 +56,7 @@ export function PairComputer() {
     let done = false;
     let connected = false;
     let hereUntil = 0; // someone copied the command or came back to the tab
+    let copiedAt = 0;
     let until = Date.now() + CHECK_FOR_MS;
 
     async function check() {
@@ -72,7 +75,8 @@ export function PairComputer() {
       if (status?.posted) return setPosted(true);
       // The answer comes first: the code may have been used while nobody looked. If it wasn't, someone
       // who is here gets a new one. An empty room gets a button, or it would go on forever.
-      if (!connected && (status?.expired || isOld(pair!))) {
+      const old = isOld(pair!) && Date.now() - copiedAt > JUST_COPIED_MS;
+      if (!connected && (status?.expired || old)) {
         if (Date.now() > hereUntil) return stop("That command has expired.");
         if (status) {
           done = true;
@@ -92,7 +96,10 @@ export function PairComputer() {
       void check();
     }
 
-    watch.current = back;
+    watch.current = (copied) => {
+      if (copied) copiedAt = Date.now();
+      back();
+    };
     timer = window.setTimeout(check, CHECK_EVERY_MS);
     const old = window.setTimeout(check, OLD_AFTER_MS + 1000);
     document.addEventListener("visibilitychange", back);
@@ -116,9 +123,9 @@ export function PairComputer() {
 
   async function copy() {
     if (!pair) return;
-    // The computer may have slept through the hour.
-    if (isOld(pair)) return void newCode();
-    watch.current(); // they are about to run it
+    // The computer may have slept through the hour. The page then asks, and gets a new one.
+    if (isOld(pair)) return watch.current(false);
+    watch.current(true);
     const result = await copyText(command, shown.current);
     setCopied({ command, result });
     window.setTimeout(() => setCopied({ command: "", result: "" }), result === "Copied" ? 1600 : 6000);

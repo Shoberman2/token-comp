@@ -310,8 +310,8 @@ test("cli: JSON and redirected sync preview, a terminal also needs explicit appr
   assert.equal(plain.status, 0, plain.stderr);
   assert.match(plain.stdout, /300 tokens/);
   assert.ok(plain.stdout.includes(`Usage dates: ${JSON.parse(preview.stdout).preview.from}`));
-  assert.match(plain.stdout, /sync --days 5 --post once/);
-  assert.match(plain.stdout, /sync --days 5 --post daily/);
+  assert.match(plain.stdout, /sync --days 5 --as tester --post once/);
+  assert.match(plain.stdout, /sync --days 5 --as tester --post daily/);
 
   for (const input of ["", "\n", "3\n", "bogus\n"]) {
     const skip = runCli(["sync"], { tty: true, input });
@@ -757,7 +757,18 @@ test("cli: an agent that runs the command from the site is told to ask first", (
   const agent = runCli([code], { exchange: { code } });
   assert.equal(agent.status, 0, agent.stderr);
   assert.match(agent.stdout, /ask your human/);
-  assert.match(agent.stdout, /sync --post once/);
+  assert.match(agent.stdout, /sync --as ana --post once/);
+
+  // The approval is for that account only, should another one be connected by then.
+  const approve = ["sync", "--as", "ana", "--post", "once"];
+  assert.equal(runCli(approve, { expectUpload: true }).status, 0);
+  writeJson(configFile, { ...config, handle: "bob" });
+  const other = runCli(approve);
+  assert.equal(other.status, 1);
+  assert.match(other.stderr, /connected as @bob now, not as @ana/);
+  fs.rmSync(configFile);
+  assert.match(runCli(approve).stderr, /not connected now/);
+  assert.match(runCli(["sync", "--as"]).stderr, /--as <handle>/);
 });
 
 test("cli: a spent code still works on the computer it connected, and nowhere else", (t) => {

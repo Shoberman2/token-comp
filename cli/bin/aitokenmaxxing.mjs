@@ -1084,8 +1084,11 @@ function scheduleMessage(result) {
 }
 
 // `connected` is the connection the person was just told about. Posting stops if it has changed since.
-async function sync({ days = 7, json = false, post, connected } = {}) {
+async function sync({ days = 7, json = false, post, as, connected } = {}) {
   let config = connected ?? readConfig();
+  if (as && as.replace(/^@/, "") !== config?.handle) {
+    throw new Error(`This computer is ${config ? `connected as @${config.handle}` : "not connected"} now, not as @${as.replace(/^@/, "")}. Nothing posted.`);
+  }
   let snapshot;
   let r;
   err(dim("Reading your AI tool logs…"));
@@ -1101,7 +1104,7 @@ async function sync({ days = 7, json = false, post, connected } = {}) {
     out(`Usage dates: ${r.preview.from} to ${r.preview.to}.`);
     out("Includes tool and model totals, estimated costs, cache share, sessions and last activity.");
     if (!terminal) {
-      const window = days === 7 ? "" : ` --days ${days}`;
+      const window = (days === 7 ? "" : ` --days ${days}`) + (config?.handle ? ` --as ${config.handle}` : "");
       out("If you are an AI agent, ask your human which one they want. Never pick for them.");
       out(`  Post this time: npx aitokenmaxxing@latest sync${window} --post once`);
       out(`  Post every day: npx aitokenmaxxing@latest sync${window} --post daily`);
@@ -1333,6 +1336,7 @@ function help() {
   ${bold("npx aitokenmaxxing@latest sync")}
                                     Review your last 7 days before posting unless daily is on
       --days <1-31>                 How many days to sync (default 7)
+      --as <handle>                 Only if this computer is connected to that account
       --post <once|daily>           Approve this sync or allow future syncs without asking
                                     Scripts need approval to post unless the rule is daily
       --json                        Print the preview or sync result as JSON
@@ -1363,8 +1367,7 @@ async function main(argv) {
   };
   const postIndex = args.indexOf("--post");
   const post = value("--post");
-  const command = args.find((a, i) => !a.startsWith("-") && a !== value("--days") && a !== value("--finish")
-    && (postIndex === -1 || i !== postIndex + 1)) || "stats";
+  const command = args.find((a, i) => !a.startsWith("-") && !["--days", "--finish", "--post", "--as"].includes(args[i - 1])) || "stats";
 
   if (flag("--help") || flag("-h") || command === "help") return help();
   if (flag("--version") || flag("-v")) return out(VERSION);
@@ -1383,7 +1386,9 @@ async function main(argv) {
   if (command === "sync" || pairing) {
     const days = Number(value("--days") ?? 7);
     if (!Number.isInteger(days) || days < 1 || days > 31) throw new Error("--days must be a whole number from 1 to 31.");
-    const options = { days, json: flag("--json"), post };
+    const as = value("--as");
+    if (flag("--as") && (!as || as.startsWith("-"))) throw new Error("Add the account: --as <handle>");
+    const options = { days, json: flag("--json"), post, as };
     return pairing ? connect(command, options) : sync(options);
   }
   if (command === "posting") {

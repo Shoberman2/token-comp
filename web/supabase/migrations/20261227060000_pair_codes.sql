@@ -109,7 +109,8 @@ revoke all on function public.use_pair_code(text, text) from public, anon, authe
 grant execute on function public.use_pair_code(text, text) to anon, authenticated;
 
 -- What /connect shows while it waits: which computer used the code, and whether that computer has
--- posted (sync_usage marks its token). Null once a code ran out unused.
+-- posted: sync_usage marks its token, and a computer that logged out since left its days behind.
+-- Null once a code ran out unused.
 create or replace function public.pair_code_status(p_id uuid)
 returns jsonb
 language sql stable security definer set search_path = ''
@@ -118,7 +119,9 @@ as $$
     'computer', p.label,
     'posted', exists (
       select 1 from public.sync_tokens t where t.id = p.token_id and t.last_used_at is not null
-    )
+    ) or (p.token_id is null and exists (
+      select 1 from public.sync_contributions c where c.user_id = p.user_id and c.updated_at >= p.used_at
+    ))
   )
   from public.pair_codes p
   where p.id = p_id and p.user_id = auth.uid() and (p.used_at is not null or p.expires_at > now());

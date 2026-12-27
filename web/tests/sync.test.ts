@@ -116,6 +116,15 @@ describe("connecting with one pasted command", () => {
     expect(await sql("select 1 from public.sync_tokens where user_id = $1", [ana.id])).toEqual([]);
   });
 
+  it("still counts the post of a computer that logged out since", async () => {
+    const ana = await person("ana");
+    const { id, code } = await newPair(ana);
+    const { body } = await use(code);
+    await call(sync, "POST", { as: body.token, body: { device: "device-one", days: [day(500)] } });
+    await call(DELETE, "DELETE", { as: body.token });
+    expect(await status(ana, id)).toMatchObject({ posted: true });
+  });
+
   it("still tells a page that comes back after the hour what happened", async () => {
     const ana = await person("ana");
     const [used, unused] = [await newPair(ana), await newPair(ana)];
