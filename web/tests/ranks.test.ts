@@ -78,6 +78,7 @@ it("opening the site signed in goes to the portal and keeps the renewed session"
       auth: {
         getClaims: async () => {
           const signedIn = claims();
+          if (failure) cookies.setAll([{ name: "sb-test-auth-token", value: "", options: { path: "/", maxAge: 0 } }]);
           if (signedIn) cookies.setAll([{ name: "sb-test-auth-token", value: "renewed", options: { path: "/" } }]);
           return { data: signedIn ? { claims: { sub: "1" } } : null, error: failure };
         },
@@ -85,7 +86,7 @@ it("opening the site signed in goes to the portal and keeps the renewed session"
     }),
   }));
   const { proxy } = await import("@/proxy");
-  const open = (path: string) => proxy(new NextRequest(`https://www.aitokenmaxxing.co${path}`, { headers: { host: "www.aitokenmaxxing.co" } }));
+  const open = (path: string) => proxy(new NextRequest(`https://www.aitokenmaxxing.co${path}`, { headers: { host: "www.aitokenmaxxing.co", cookie: "sb-test-auth-token=mine" } }));
 
   claims.mockReturnValue(false);
   expect((await open("/")).headers.get("location")).toBeNull();
@@ -105,7 +106,9 @@ it("opening the site signed in goes to the portal and keeps the renewed session"
   // A session that can't be checked right now: the portal decides, not the website's nav.
   for (const error of [new AuthRetryableFetchError("down", 503), new AuthApiError("busy", 429, undefined)]) {
     failure = error;
-    expect((await open("/")).headers.get("location")).toBe("https://www.aitokenmaxxing.co/profile");
+    const busy = await open("/");
+    expect([busy.headers.get("location"), busy.headers.get("set-cookie")]).toEqual(["https://www.aitokenmaxxing.co/profile", null]);
+    expect((await open("/guides")).headers.get("x-middleware-request-cookie")).toBe("sb-test-auth-token=mine");
   }
   failure = new AuthApiError("no such session", 403, undefined);
   expect((await open("/")).headers.get("location")).toBeNull();
