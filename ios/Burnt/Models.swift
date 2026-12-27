@@ -206,6 +206,19 @@ func timeAgo(_ iso: String) -> String {
     return "\(d / 30)mo"
 }
 
+// MARK: - Connecting a computer
+
+struct PairCode: Codable, Hashable {
+    let id: String
+    let code: String
+}
+
+struct PairStatus: Codable {
+    let expired: Bool
+    let computer: String?
+    let posted: Bool
+}
+
 // MARK: - Usage (synced from `npx aitokenmaxxing sync`)
 
 struct UsageRow: Codable, Hashable {

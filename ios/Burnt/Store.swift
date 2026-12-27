@@ -34,6 +34,8 @@ final class AppModel {
     var usageRank: PeerRank?
     var loadingUsage = false
     var usageFailed = false
+    /// Here, not in the screen, so changing tabs keeps the command someone just copied.
+    private(set) var pairing = Pairing()
     // A saved session with a temporarily unavailable profile is not a guest.
     private(set) var hasStoredSession = SessionStore.load() != nil
 
@@ -253,6 +255,7 @@ final class AppModel {
             usage = response.days
             usageRank = response.rank
             usageLoaded = true
+            if !usage.isEmpty { pairing = Pairing() }
         } catch {
             guard generation == accountGeneration else { return }
             if SessionStore.load() == nil {
@@ -378,6 +381,7 @@ final class AppModel {
         usageRank = nil
         usageLoaded = false
         usageFailed = false
+        pairing = Pairing()
         feed = []
         suggestions = []
         nudges = []

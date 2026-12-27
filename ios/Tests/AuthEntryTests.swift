@@ -1,5 +1,5 @@
 // Local regression check from the project root. The doubles below live outside the app target.
-// xcrun swiftc -j 1 ios/Burnt/{Models,Store}.swift ios/Tests/AuthEntryTests.swift -o /tmp/check-app-entry && /tmp/check-app-entry
+// xcrun swiftc -j 1 ios/Burnt/{Models,Pairing,Store}.swift ios/Tests/AuthEntryTests.swift -o /tmp/check-app-entry && /tmp/check-app-entry
 import Foundation
 
 @main @MainActor
@@ -228,6 +228,8 @@ struct ProfileUpdate {}
         return UsageResponse(days: [row], rank: nil)
     }
 
+    static func newPairCode() async throws -> PairCode { PairCode(id: "1", code: "fixture") }
+    static func pairStatus(id: String) async throws -> PairStatus { PairStatus(expired: false, computer: nil, posted: false) }
     static func me() async throws -> Me {
         Me(handle: "test", displayName: nil, avatarUrl: nil, streak: 0, postedToday: false,
            posts: 0, totalTokens: 0, bestDayTokens: 0, bestDayDate: nil)

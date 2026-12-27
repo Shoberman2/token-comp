@@ -100,6 +100,15 @@ enum API {
         try decode(UsageResponse.self, from: await get("api/usage", authorized: true))
     }
 
+    /// The code in the command that connects a computer to this account.
+    static func newPairCode() async throws -> PairCode {
+        try decode(PairCode.self, from: await sendJSON("api/sync/pair", method: "POST", value: [String: String](), authorized: true))
+    }
+
+    static func pairStatus(id: String) async throws -> PairStatus {
+        try decode(PairStatus.self, from: await get("api/sync/pair", queryItems: [URLQueryItem(name: "id", value: id)], authorized: true))
+    }
+
     static func me() async throws -> Me {
         try decode(Me.self, from: await get("api/me", authorized: true))
     }

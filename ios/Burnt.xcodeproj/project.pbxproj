@@ -14,6 +14,7 @@
 		182D05827ED170D05266CA04 /* PostView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 210CD7264B44568509FC3AED /* PostView.swift */; };
 		1BE8A38BE062AF160DEF5770 /* PeopleViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A6DF24CDCF5DD33A9B74EF /* PeopleViews.swift */; };
 		2002A1D69EBCFA4179D7C226 /* OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7B66AADB093A3126A3F1B160 /* OFL.txt */; };
+		388DA0B0ECFA16C22B69D542 /* Pairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6ADF30E9B7D7CB94CEF579D9 /* Pairing.swift */; };
 		3D836E0EFBE7BEA4291ACE1F /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DECDD5F67B94089626C697E9 /* SessionStore.swift */; };
 		4C676BEDEBAD77C75D8787FF /* CameraPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = B07E1864D257036AE5817665 /* CameraPicker.swift */; };
 		55A89186193C7EBCDFBC93C5 /* UsageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6358E2157D031C8EC2FECDF /* UsageView.swift */; };
@@ -26,6 +27,7 @@
 		777AB9D9AD72978D86B4FC16 /* GeistMono-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B28F58C2149D8F740B5E8518 /* GeistMono-Medium.ttf */; };
 		809F37F260BAB1FB928A362E /* Geist-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AEE8BFBA5EFC9550783CA34D /* Geist-SemiBold.ttf */; };
 		8A1911BAFB25E326A73D81F9 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DF35ED9B02DC24A36FC6AF2 /* Theme.swift */; };
+		8DEAEFBBDF78857F1E0242D5 /* ConnectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5595941CAFDC1CD06A9D4C3 /* ConnectView.swift */; };
 		8FC35AD40C47D13AB33492CA /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BBD28E25078BA3D0FAF3E3B /* Models.swift */; };
 		A192198C8C6D7394156B2914 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 900D7109600BC8245D21AB09 /* PrivacyInfo.xcprivacy */; };
 		AF37E191DC4DA20C30DD7C61 /* FeedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ECCEDF2FAE63105B129B5F8 /* FeedView.swift */; };
@@ -50,6 +52,7 @@
 		370FF716A488207FC161E34F /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		48FDA18B1AF56BFBFE23EF12 /* SocialSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialSignIn.swift; sourceTree = "<group>"; };
 		64FB3C58284A317C7ED03D80 /* AccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
+		6ADF30E9B7D7CB94CEF579D9 /* Pairing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pairing.swift; sourceTree = "<group>"; };
 		6BBD28E25078BA3D0FAF3E3B /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		78926E9B5CDEA7420A9F8F46 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
 		7B66AADB093A3126A3F1B160 /* OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = OFL.txt; sourceTree = "<group>"; };
@@ -65,6 +68,7 @@
 		B28F58C2149D8F740B5E8518 /* GeistMono-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "GeistMono-Medium.ttf"; sourceTree = "<group>"; };
 		B6358E2157D031C8EC2FECDF /* UsageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageView.swift; sourceTree = "<group>"; };
 		BE20D1BFE22D219EE90737C9 /* Geist-Black.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Geist-Black.ttf"; sourceTree = "<group>"; };
+		C5595941CAFDC1CD06A9D4C3 /* ConnectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectView.swift; sourceTree = "<group>"; };
 		C8A6DF24CDCF5DD33A9B74EF /* PeopleViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeopleViews.swift; sourceTree = "<group>"; };
 		CDE692A9633BF0BB51E7D70A /* Burnt.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Burnt.entitlements; sourceTree = "<group>"; };
 		CF4E355838D27F15FB247EA7 /* Geist-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Geist-Regular.ttf"; sourceTree = "<group>"; };
@@ -99,11 +103,13 @@
 				8E5B04906036B63E8084D26F /* BurntApp.swift */,
 				B07E1864D257036AE5817665 /* CameraPicker.swift */,
 				18BBCEC8566D5EB0B516FDC5 /* Components.swift */,
+				C5595941CAFDC1CD06A9D4C3 /* ConnectView.swift */,
 				2ECCEDF2FAE63105B129B5F8 /* FeedView.swift */,
 				0050648D14F9875C2D7C989B /* Info.plist */,
 				E0AB2C3C4FF6C126513ABE6E /* LeaderboardView.swift */,
 				1823AA18C9C67EA2A6889E22 /* Logos.swift */,
 				6BBD28E25078BA3D0FAF3E3B /* Models.swift */,
+				6ADF30E9B7D7CB94CEF579D9 /* Pairing.swift */,
 				C8A6DF24CDCF5DD33A9B74EF /* PeopleViews.swift */,
 				210CD7264B44568509FC3AED /* PostView.swift */,
 				900D7109600BC8245D21AB09 /* PrivacyInfo.xcprivacy */,
@@ -221,10 +227,12 @@
 				DAE710C424EE7D58DD32B559 /* BurntApp.swift in Sources */,
 				4C676BEDEBAD77C75D8787FF /* CameraPicker.swift in Sources */,
 				09CB0404668E7B550A0FD199 /* Components.swift in Sources */,
+				8DEAEFBBDF78857F1E0242D5 /* ConnectView.swift in Sources */,
 				AF37E191DC4DA20C30DD7C61 /* FeedView.swift in Sources */,
 				5EEC45143134CF465CD2B73D /* LeaderboardView.swift in Sources */,
 				DB456E68772528A218D1754C /* Logos.swift in Sources */,
 				8FC35AD40C47D13AB33492CA /* Models.swift in Sources */,
+				388DA0B0ECFA16C22B69D542 /* Pairing.swift in Sources */,
 				1BE8A38BE062AF160DEF5770 /* PeopleViews.swift in Sources */,
 				182D05827ED170D05266CA04 /* PostView.swift in Sources */,
 				EF8B9BF9889FF37553482213 /* RootView.swift in Sources */,
