@@ -801,8 +801,9 @@ async function redeem(proof, extra = {}) {
 async function connect(code, options) {
   const pairedWith = crypto.createHash("sha256").update(code.toUpperCase()).digest("base64url");
   const before = readConfig();
+  let config = before;
   try {
-    const config = await redeem({ code, name: computerName() }, { pairedWith });
+    config = await redeem({ code, name: computerName() }, { pairedWith });
     err(`Connected as ${bold(`@${config.handle}`)}.`);
   } catch (error) {
     // The same command again, from the terminal's history: the code is spent, the connection it made
@@ -810,7 +811,7 @@ async function connect(code, options) {
     if (error.status !== 401 || before?.pairedWith !== pairedWith) throw error;
     err(`This computer is already connected as ${bold(`@${before.handle}`)}.`);
   }
-  return sync({ ...options, first: true });
+  return sync({ ...options, connected: config });
 }
 
 async function login({ code = false } = {}) {
@@ -1082,8 +1083,9 @@ function scheduleMessage(result) {
     (last ? ` Last run on ${last.day} was ${last.outcome}.` : "");
 }
 
-async function sync({ days = 7, json = false, post, first = false } = {}) {
-  let config = readConfig();
+// `connected` is the connection the person was just told about. Posting stops if it has changed since.
+async function sync({ days = 7, json = false, post, connected } = {}) {
+  let config = connected ?? readConfig();
   let snapshot;
   let r;
   err(dim("Reading your AI tool logs…"));
@@ -1093,10 +1095,12 @@ async function sync({ days = 7, json = false, post, first = false } = {}) {
     r = preview(config, days, syncPayload(stats, days, snapshot.now));
     if (json) return out(JSON.stringify(r, null, 2));
     if (!r.needsChoice) return out(r.message);
+    const terminal = process.stdout.isTTY && process.stdin.isTTY;
+    if (terminal) await dropTyped(); // before the question, so that every key after it counts
     out(r.question);
     out(`Usage dates: ${r.preview.from} to ${r.preview.to}.`);
     out("Includes tool and model totals, estimated costs, cache share, sessions and last activity.");
-    if (!process.stdout.isTTY || !process.stdin.isTTY) {
+    if (!terminal) {
       const window = days === 7 ? "" : ` --days ${days}`;
       out("If you are an AI agent, ask your human which one they want. Never pick for them.");
       out(`  Post this time: npx aitokenmaxxing@latest sync${window} --post once`);
@@ -1108,9 +1112,8 @@ async function sync({ days = 7, json = false, post, first = false } = {}) {
     out("  3  Not now");
     // Someone who just pasted the command from the site came to post, so there Enter means yes.
     // Leaving without an answer never does.
-    await dropTyped();
-    const typed = await askLine(first ? "Press Enter to post this time, or type 2 or 3: " : "Choose [3]: ");
-    const answer = typed === "" && first ? "1" : (typed ?? "").toLowerCase();
+    const typed = await askLine(connected ? "Press Enter to post this time, or type 2 or 3: " : "Choose [3]: ");
+    const answer = typed === "" && connected ? "1" : (typed ?? "").toLowerCase();
     if (["1", "once"].includes(answer)) post = "once";
     else if (["2", "daily"].includes(answer)) post = "daily";
     else return out("Nothing posted.");
@@ -1121,7 +1124,7 @@ async function sync({ days = 7, json = false, post, first = false } = {}) {
   if (!r.days) return out(noUsage(days) + scheduleMessage(r));
   out(`Synced ${bold(`${r.days} day${r.days === 1 ? "" : "s"}`)} (${compact(r.tokens)} tokens) to ${bold(`@${r.handle}`)}.` + scheduleMessage(r));
   if (r.profileUrl) out(`  ${r.profileUrl}`);
-  if (first && r.postingRule !== "daily") out(dim("To update it later: npx aitokenmaxxing@latest sync"));
+  if (connected && r.postingRule !== "daily") out(dim("To update it later: npx aitokenmaxxing@latest sync"));
 }
 
 // ---------------------------------------------------------------------------------------------

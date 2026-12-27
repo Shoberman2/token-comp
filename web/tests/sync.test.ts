@@ -116,6 +116,18 @@ describe("connecting with one pasted command", () => {
     expect(await sql("select 1 from public.sync_tokens where user_id = $1", [ana.id])).toEqual([]);
   });
 
+  it("still tells a page that comes back after the hour what happened", async () => {
+    const ana = await person("ana");
+    const [used, unused] = [await newPair(ana), await newPair(ana)];
+    const { body } = await use(used.code);
+    await call(sync, "POST", { as: body.token, body: { device: "device-one", days: [day(500)] } });
+    await sql("update public.pair_codes set created_at = now() - interval '2 hours', expires_at = now() - interval '1 hour', used_at = used_at - interval '90 minutes' where user_id = $1", [ana.id]);
+    await newPair(await person("bob")); // tidies up
+    expect(await status(ana, used.id)).toEqual({ expired: false, computer: "Ana's MacBook", posted: true });
+    expect(await status(ana, unused.id)).toMatchObject({ expired: true });
+    expect((await use(used.code)).status).toBe(401);
+  });
+
   it("keeps every command working when the page is open many times, up to a limit", async () => {
     const ana = await person("ana");
     const pairs = [];

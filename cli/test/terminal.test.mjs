@@ -13,24 +13,26 @@ import { fileURLToPath } from "node:url";
 const cliFile = fileURLToPath(new URL("../bin/aitokenmaxxing.mjs", import.meta.url));
 const skip = process.platform === "win32" || spawnSync("python3", ["-c", "import pty"]).status !== 0;
 
-// Types `early` right away and `answer` once the question is there. Prints what the terminal showed.
+// Types `early` right away, and the answer once `cue` is on the screen, a key every 0.3 seconds.
+// Prints what the terminal showed.
 const DRIVER = `
 import os, pty, select, sys, time
-early, answer, command = sys.argv[1].encode(), sys.argv[2].encode(), sys.argv[3:]
+early, answer, cue, command = sys.argv[1].encode(), sys.argv[2].encode(), sys.argv[3].encode(), sys.argv[4:]
 pid, fd = pty.fork()
 if pid == 0: os.execvp(command[0], command)
 os.write(fd, early)
 shown, asked, end = b"", False, time.time() + 20
 while time.time() < end:
-    if select.select([fd], [], [], 0.1)[0]:
+    if select.select([fd], [], [], 0.01)[0]:
         try: data = os.read(fd, 65536)
         except OSError: break
         if not data: break
         shown += data
-    if not asked and b"type 2 or 3" in shown:
+    if not asked and cue in shown:
         asked = True
-        time.sleep(0.2)
-        os.write(fd, answer)
+        for key in answer:
+            os.write(fd, bytes([key]))
+            time.sleep(0.3)
 else: os.kill(pid, 9)
 sys.stdout.buffer.write(shown)
 `;
@@ -59,9 +61,9 @@ after(() => {
   fs.rmSync(home, { recursive: true, force: true });
 });
 
-async function run(early, answer) {
+async function run(early, answer, cue = "type 2 or 3") {
   posts = 0;
-  const child = spawn("python3", ["-c", DRIVER, early, answer, process.execPath, cliFile, "4F7QX-M9P2K"], {
+  const child = spawn("python3", ["-c", DRIVER, early, answer, cue, process.execPath, cliFile, "4F7QX-M9P2K"], {
     env: {
       PATH: process.env.PATH, TERM: "xterm", HOME: home, AITOKENMAXXING_HOME: home,
       AITOKENMAXXING_URL: `http://127.0.0.1:${site.address().port}`,
@@ -84,6 +86,14 @@ test("keys typed before the question never answer it", { skip }, async () => {
   assert.match(enter.shown, /Nothing posted/);
   const half = await run("3", "\r");
   assert.equal(half.posts, 1, half.shown);
+});
+
+test("a key typed as soon as the question shows is an answer", { skip }, async () => {
+  for (const cue of ["public", "3  Not now"]) {
+    const no = await run("", "3\r", cue);
+    assert.equal(no.posts, 0, no.shown);
+    assert.match(no.shown, /Nothing posted/);
+  }
 });
 
 test("Enter posts once, and leaving with Ctrl-C or Ctrl-D posts nothing", { skip }, async () => {

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -121,6 +122,7 @@ function runCli(args, { tty = false, expectUpload = false, input = "", answer = 
           assert.equal(code, exchange.code);
           assert.ok(name, "the computer says its name");
           assert.deepEqual(rest, {});
+          if (exchange.meanwhile) fs.writeFileSync(exchange.meanwhile.file, JSON.stringify(exchange.meanwhile.config));
           return { ok: !exchange.error, status: exchange.error ? 401 : 200, json: async () => exchange.error ? { error: exchange.error } : { token: "paired-token", handle: "ana" } };
         }
         calls++;
@@ -782,6 +784,22 @@ test("cli: a spent code still works on the computer it connected, and nowhere el
   assert.match(again.stderr, /already connected as @ana/);
   assert.equal(read().token, "paired-token");
   assert.equal(JSON.stringify(read()).includes(code), false, "the code itself is not kept");
+});
+
+test("cli: another account connected in the meantime is never posted to", (t) => {
+  setupSync(t, config, { cachePrices: true });
+  const code = "4F7QX-M9P2K";
+  assert.equal(runCli([code], { tty: true, input: "3\n", exchange: { code } }).status, 0);
+  const bob = { ...config, token: "bob-token", handle: "bob" };
+  // Once with the code refused, as when it is run again, and once with daily posts on for bob.
+  for (const other of [bob, { ...bob, posting: "daily" }]) {
+    writeJson(configFile, { ...config, handle: "ana", pairedWith: crypto.createHash("sha256").update(code).digest("base64url") });
+    const run = runCli([code], { tty: true, input: "\n", exchange: { code, error: "spent", meanwhile: { file: configFile, config: other } } });
+    assert.equal(run.status, 1, run.stdout);
+    assert.match(run.stderr, /already connected as @ana/);
+    assert.match(run.stderr, /Connection or posting choice changed/);
+    assert.deepEqual(JSON.parse(fs.readFileSync(configFile, "utf8")), other);
+  }
 });
 
 test("cli: connecting always shows the totals first, whatever flags come along", (t) => {

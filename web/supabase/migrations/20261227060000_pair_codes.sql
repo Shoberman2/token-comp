@@ -4,8 +4,8 @@
 -- (sync_codes, with its verifier) stays as it is.
 --
 -- A code is 10 characters of Crockford's base 32 (50 random bits), works once and lasts an hour.
--- Only its hash is stored. A used row stays until it expires and points to the token it became, so
--- the page that showed the code can see that this computer connected and posted.
+-- Only its hash is stored. A used row stays for a day and points to the token it became, so the page
+-- that showed the code can see that this computer connected and posted.
 
 create table if not exists public.pair_codes (
   id uuid primary key default gen_random_uuid(),
@@ -37,8 +37,10 @@ begin
   end if;
 
   -- Every code works for its whole hour, also after the page is reloaded or opened twice.
-  delete from public.pair_codes where expires_at < now();
-  if (select count(*) from public.pair_codes where user_id = v_user) >= 30 then
+  delete from public.pair_codes
+  where expires_at < now() and (used_at is null or used_at < now() - interval '1 day');
+  perform 1 from public.profiles where id = v_user for no key update; -- one at a time, so the count holds
+  if (select count(*) from public.pair_codes where user_id = v_user and created_at > now() - interval '1 hour') >= 30 then
     raise exception 'That is a lot of commands for one hour. Use one you already copied, or try again later.' using errcode = '54000';
   end if;
 
@@ -107,7 +109,7 @@ revoke all on function public.use_pair_code(text, text) from public, anon, authe
 grant execute on function public.use_pair_code(text, text) to anon, authenticated;
 
 -- What /connect shows while it waits: which computer used the code, and whether that computer has
--- posted (sync_usage marks its token). Null once the hour is over.
+-- posted (sync_usage marks its token). Null once a code ran out unused.
 create or replace function public.pair_code_status(p_id uuid)
 returns jsonb
 language sql stable security definer set search_path = ''
@@ -119,7 +121,7 @@ as $$
     )
   )
   from public.pair_codes p
-  where p.id = p_id and p.user_id = auth.uid() and p.expires_at > now();
+  where p.id = p_id and p.user_id = auth.uid() and (p.used_at is not null or p.expires_at > now());
 $$;
 revoke all on function public.pair_code_status(uuid) from public, anon, authenticated;
 grant execute on function public.pair_code_status(uuid) to authenticated;

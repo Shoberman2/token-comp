@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { copyText } from "@/lib/copy";
 import styles from "./pair-computer.module.css";
 
 type Status = "idle" | "connecting" | "sent" | "show-code";
@@ -20,7 +21,8 @@ export function ConnectComputer({
 }) {
   const [status, setStatus] = useState<Status>("idle");
   const [code, setCode] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState("");
+  const shown = useRef<HTMLElement>(null);
   const [error, setError] = useState("");
 
   async function connect() {
@@ -56,8 +58,7 @@ export function ConnectComputer({
   }
 
   async function copy() {
-    await navigator.clipboard.writeText(code).catch(() => {});
-    setCopied(true);
+    setCopied(await copyText(code, shown.current));
   }
 
   const showingCode = status === "show-code";
@@ -86,9 +87,9 @@ export function ConnectComputer({
       {showingCode ? (
         <>
           <div className={`${styles.command} ${styles.arrive}`}>
-            <code className="select-all font-mono max-[420px]:max-w-[18ch]">{code}</code>
+            <code ref={shown} className="select-all font-mono max-[420px]:max-w-[18ch]">{code}</code>
             <button type="button" onClick={copy} className="btn btn-primary btn-lg">
-              {copied ? "Copied" : "Copy code"}
+              {copied || "Copy code"}
             </button>
           </div>
           <p className="mt-5 text-balance text-fog">Use it once within 10 minutes.</p>

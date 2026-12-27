@@ -3,16 +3,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { copyText } from "@/lib/copy";
 import styles from "./pair-computer.module.css";
 
 const CHECK_EVERY_MS = 2500;
 // An open tab stops asking after this long. Coming back to it starts again.
 const CHECK_FOR_MS = 15 * 60_000;
-// A code lasts an hour. An open page swaps it earlier, so the button never copies a dead one.
-const RENEW_AFTER_MS = 55 * 60_000;
+// A code lasts an hour. The page stops offering it a little earlier.
+const OLD_AFTER_MS = 55 * 60_000;
 
-type Pair = { id: string; code: string };
+type Pair = { id: string; code: string; made: number };
 type Status = { expired: boolean; computer: string | null; posted: boolean };
+
+const isOld = (pair: Pair) => Date.now() - pair.made > OLD_AFTER_MS;
 
 /**
  * The one thing to do after signing up: paste a command that already knows the account. The page
@@ -23,20 +26,17 @@ export function PairComputer() {
   const [pair, setPair] = useState<Pair | null>(null);
   const [computer, setComputer] = useState<string | null>(null);
   const [posted, setPosted] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState({ command: "", result: "" });
   const [error, setError] = useState("");
+  const shown = useRef<HTMLElement>(null);
 
   const newCode = useCallback(async () => {
-    try {
-      const res = await fetch("/api/sync/pair", { method: "POST" });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.code) throw new Error(data.error);
-      setPair({ id: data.id, code: data.code });
-      setError("");
-    } catch (e) {
-      setPair(null);
-      setError((e instanceof Error && e.message) || "Could not make your command. Try again.");
-    }
+    setPair(null); // an old command must not be copied while the new one is on its way
+    setError("");
+    const res = await fetch("/api/sync/pair", { method: "POST" }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+    if (res?.ok && data?.code) setPair({ id: data.id, code: data.code, made: Date.now() });
+    else setError(data?.error || "Could not make your command.");
   }, []);
 
   useEffect(() => {
@@ -45,15 +45,15 @@ export function PairComputer() {
     void newCode();
   }, [newCode]);
 
-  const id = pair?.id;
   const watch = useRef(() => {});
   useEffect(() => {
-    if (!id || posted) return;
-    const made = Date.now();
+    if (!pair || posted) return;
+    const { id } = pair;
     let timer = 0;
     let asking = false;
     let done = false;
     let connected = false;
+    let hereUntil = 0; // someone copied the command or came back to the tab
     let until = Date.now() + CHECK_FOR_MS;
 
     async function check() {
@@ -64,36 +64,37 @@ export function PairComputer() {
       const status: Status | null = res?.ok ? await res.json().catch(() => null) : null;
       asking = false;
       if (done) return;
-      if (res?.status === 401) {
-        done = true;
-        setPair(null);
-        setError("You're signed out. Reload this page to sign in again.");
-        return;
-      }
+      if (res?.status === 401) return stop("You're signed out. Reload this page to sign in again.");
       if (status?.computer) {
         connected = true;
         setComputer(status.computer);
       }
       if (status?.posted) return setPosted(true);
-      if (status?.expired) return renew();
+      // The answer comes first: the code may have been used while nobody looked. If it wasn't, someone
+      // who is here gets a new one. An empty room gets a button, or it would go on forever.
+      if (!connected && (status?.expired || isOld(pair!))) {
+        if (Date.now() > hereUntil) return stop("That command has expired.");
+        if (status) {
+          done = true;
+          return void newCode();
+        }
+      }
       if (Date.now() < until) timer = window.setTimeout(check, CHECK_EVERY_MS);
     }
-    // A computer that did connect stays connected, so only an unused code is replaced.
-    function renew() {
-      if (done) return;
+    function stop(why: string) {
       done = true;
-      if (!connected) void newCode();
+      setPair(null);
+      setComputer(null);
+      setError(why);
     }
     function back() {
-      if (document.hidden) return;
-      if (Date.now() - made > RENEW_AFTER_MS) return renew();
-      until = Date.now() + CHECK_FOR_MS;
+      until = hereUntil = Date.now() + CHECK_FOR_MS;
       void check();
     }
 
     watch.current = back;
     timer = window.setTimeout(check, CHECK_EVERY_MS);
-    const old = window.setTimeout(back, RENEW_AFTER_MS + 1000);
+    const old = window.setTimeout(check, OLD_AFTER_MS + 1000);
     document.addEventListener("visibilitychange", back);
     window.addEventListener("focus", back);
     return () => {
@@ -103,7 +104,7 @@ export function PairComputer() {
       document.removeEventListener("visibilitychange", back);
       window.removeEventListener("focus", back);
     };
-  }, [id, posted, newCode]);
+  }, [pair, posted, newCode]);
 
   useEffect(() => {
     if (!posted) return;
@@ -114,16 +115,16 @@ export function PairComputer() {
   const command = pair ? `npx -y aitokenmaxxing@latest ${pair.code}` : "";
 
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(command);
-      watch.current(); // they are about to run it
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    } catch {
-      /* clipboard blocked; the command is still selectable */
-    }
+    if (!pair) return;
+    // The computer may have slept through the hour.
+    if (isOld(pair)) return void newCode();
+    watch.current(); // they are about to run it
+    const result = await copyText(command, shown.current);
+    setCopied({ command, result });
+    window.setTimeout(() => setCopied({ command: "", result: "" }), result === "Copied" ? 1600 : 6000);
   }
 
+  const copyResult = copied.command === command ? copied.result : "";
   const title = posted ? "You're In" : computer ? "Review Your Totals" : "Connect Your Computer";
 
   return (
@@ -162,19 +163,19 @@ export function PairComputer() {
         <div className="mt-5 flex flex-col items-center gap-7">
           <p role="alert" className="text-balance text-lg text-fog">{error.replace(/ Try again\.$/, "")}</p>
           <button type="button" onClick={() => void newCode()} className="btn btn-primary btn-lg">
-            Try again
+            Get a new command
           </button>
         </div>
       ) : (
         <>
           <div className={styles.command}>
-            <code className="select-all text-balance font-mono max-[440px]:max-w-[30ch]">
+            <code ref={shown} className="select-all text-balance font-mono max-[440px]:max-w-[30ch]">
               {command || <span className="font-sans tracking-normal text-fog">Making your command…</span>}
             </code>
             <button type="button" onClick={copy} disabled={!pair} className="btn btn-primary btn-lg">
-              {copied ? "Copied" : "Copy command"}
+              {copyResult || "Copy command"}
             </button>
-            <span className="sr-only" role="status">{copied ? "Copied to clipboard" : ""}</span>
+            <span className="sr-only" role="status">{copyResult}</span>
           </div>
           <p className="mt-4 text-balance text-fog sm:mt-5">
             Or paste it into Claude Code, Codex or another coding agent.
