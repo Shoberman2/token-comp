@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { createPublicSupabaseClient } from "@/lib/supabase/server";
 import { GUIDES } from "@/lib/guides";
 import { everyRow } from "@/lib/insights";
-import { newestBoard, weekEnd, weekStart, weeksBefore } from "@/lib/price-board";
+import { newestBoard, weekEnd, weeksBefore } from "@/lib/price-board";
 import { SITE_URL } from "@/lib/site";
 import { TOOLS } from "@/lib/tools";
 
@@ -35,7 +35,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly" as const,
       priority: 0.7,
     })),
-    { url: `${SITE_URL}/prices`, lastModified: week ? weekStart(week) : undefined, changeFrequency: "daily", priority: 0.8 },
+    { url: `${SITE_URL}/prices`, changeFrequency: "daily", priority: 0.8 },
     ...(week ? weeksBefore(week) : []).map((w) => ({
       url: `${SITE_URL}/prices/${w}`,
       lastModified: weekEnd(w),

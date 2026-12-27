@@ -33,7 +33,7 @@ const FAMILIES = [
 export type Model = { family: string; name: string; cost: number; prices: PerKind };
 export type Board = {
   week: string;
-  /** When the prices were read or, for a finished week, when it closed. */
+  /** When the prices were read or, for a finished week, the Monday its page appears. */
   at: string;
   models: Model[];
   /** What is different from the end of the week before, one sentence each. */
@@ -64,6 +64,11 @@ export function weekEnd(week: string): Date {
   return new Date(weekStart(week).getTime() + WEEK_MS);
 }
 
+/** The last second before a Monday. A price that starts on the Monday itself belongs to the new week. */
+function lastSecondBefore(monday: Date): string {
+  return new Date(monday.getTime() - 1000).toISOString();
+}
+
 /** Every week with a page of its own before this one, oldest first. */
 export function weeksBefore(week: string): string[] {
   const weeks: string[] = [];
@@ -88,9 +93,9 @@ export function dollars(amount: number, most = 2): string {
 const REPO = "BerriAI/litellm";
 const FILE = "model_prices_and_context_window.json";
 
-/** The price list for people to look at, as it is now or as it stood at a moment. */
-export function listPage(moment?: string): string {
-  return `https://github.com/${REPO}/blob/main${moment ? encodeURIComponent(`@{${moment}}`) : ""}/${FILE}`;
+/** The price list for people to look at, as it is now or as a week closed with it. */
+export function listPage(week?: string): string {
+  return `https://github.com/${REPO}/blob/main${week ? encodeURIComponent(`@{${lastSecondBefore(weekEnd(week))}}`) : ""}/${FILE}`;
 }
 
 async function read(url: string) {
@@ -142,9 +147,9 @@ function whatChanged(before: Model[], now: Model[]): string[] {
   });
 }
 
-async function build(week: string, closed?: string): Promise<Board> {
-  const [before, models] = await Promise.all([modelsAt(weekStart(week).toISOString()), modelsAt(closed)]);
-  return { week, at: closed ?? new Date().toISOString(), models: models.sort((a, b) => a.cost - b.cost), changes: whatChanged(before, models) };
+async function build(week: string, finished = false): Promise<Board> {
+  const [before, models] = await Promise.all([modelsAt(lastSecondBefore(weekStart(week))), modelsAt(finished ? lastSecondBefore(weekEnd(week)) : undefined)]);
+  return { week, at: (finished ? weekEnd(week) : new Date()).toISOString(), models: models.sort((a, b) => a.cost - b.cost), changes: whatChanged(before, models) };
 }
 
 // Next.js keeps both between visits, and keeps what it has when GitHub can't be read: the last good week,
@@ -156,4 +161,4 @@ const KEPT_AS = ["price-board-v1", ...FAMILIES.flat()];
 export const newestBoard = unstable_cache(() => build(weekOf(new Date())), [...KEPT_AS, "newest"], { revalidate: 3600 });
 
 /** A finished week, at the prices it closed with. */
-export const weekBoard = unstable_cache((week: string) => build(week, weekEnd(week).toISOString()), [...KEPT_AS, "finished"], { revalidate: false });
+export const weekBoard = unstable_cache((week: string) => build(week, true), [...KEPT_AS, "finished"], { revalidate: false });

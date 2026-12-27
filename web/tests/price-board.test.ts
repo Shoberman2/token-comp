@@ -114,9 +114,9 @@ describe("what the day costs", () => {
     expect(dayCost(pricesOf(entry(4, 5, 0.2, 20))!)).toBeCloseTo(2 + 15 + 19.2 + 10, 9);
   });
 
-  it("bills what is saved as input when the maker has no extra price for saving", () => {
-    expect(dayCost(pricesOf(entry(0.3, 0, 0.006, 1.2))!)).toBeCloseTo(0.15 + 0.9 + 0.576 + 0.6, 9);
+  it("bills what is saved as input when no price for saving is listed, and keeps a listed 0", () => {
     expect(pricesOf(entry(3, null, 0.15, 15))!.cacheWrite).toBe(3 / 1e6);
+    expect(dayCost(pricesOf(entry(0.3, 0, 0.006, 1.2))!)).toBeCloseTo(0.15 + 0.576 + 0.6, 9);
   });
 
   it("is never guessed when a price is missing", () => {
@@ -130,9 +130,9 @@ describe("the models on the board", () => {
   it("are the newest version of each family, from its own maker, cheapest first", async () => {
     const { models } = await newestBoard();
     expect(models.map((m) => `${m.name} ${m.cost}`)).toEqual([
+      "DeepSeek Flash 1.33",
       "Claude Haiku 5.5 1.64",
       "GPT-6 Luna 1.64",
-      "DeepSeek Flash 2.23",
       "GPT-6.1 Terra 11.55",
       "Gemini 3.8 Flash 11.7",
       "Claude Sonnet 5.6 23.1",
@@ -173,13 +173,13 @@ describe("weeks", () => {
   it("get a page of their own when they are over, by themselves, Monday after Monday", async () => {
     clock("2026-12-27T23:59:00Z");
     await expect(week("2026-w52")).rejects.toThrow("404");
-    expect(await listed()).toEqual([["/prices", weekStart("2026-w52")]]);
+    expect(await listed()).toEqual([["/prices", undefined]]); // its prices can change any day
     expect(await text(PricesPage())).not.toContain("Earlier Weeks");
 
     clock("2026-12-28T01:00:00Z");
     expect(await text(week("2026-w52"))).toContain("AI Coding Costs, Week 52 Of 2026");
     await expect(week("2026-w53")).rejects.toThrow("404");
-    expect(await listed()).toEqual([["/prices", weekStart("2026-w53")], ["/prices/2026-w52", new Date("2026-12-28T00:00:00Z")]]);
+    expect(await listed()).toEqual([["/prices", undefined], ["/prices/2026-w52", new Date("2026-12-28T00:00:00Z")]]);
     expect(renderToStaticMarkup(await PricesPage())).toContain('href="/prices/2026-w52"');
 
     clock("2027-01-04T01:00:00Z");
@@ -195,6 +195,16 @@ describe("weeks", () => {
     expect(cost(await weekBoard("2026-w52"), "Gemini 3.8 Flash")).toBe(11.7);
     expect(cost(await weekBoard("2026-w53"), "Gemini 3.8 Flash")).toBe(23.4);
     expect(cost(await newestBoard(), "Gemini 3.8 Flash")).toBe(23.4);
+  });
+
+  it("leave a price that starts on a Monday to the week it starts in", async () => {
+    history[2][0] = "2026-12-28T00:00:00Z";
+    clock("2027-01-04T01:00:00Z");
+    const closed = await weekBoard("2026-w52");
+    expect(cost(closed, "Gemini 3.8 Flash")).toBe(11.7);
+    expect(closed.at).toBe("2026-12-28T00:00:00.000Z"); // the Monday its page came out
+    expect((await weekBoard("2026-w53")).changes).toEqual(["Gemini 3.8 Flash went from $11.70 to $23.40."]);
+    expect(renderToStaticMarkup(await week("2026-w52"))).toContain(encodeURIComponent("@{2026-12-27T23:59:59.000Z}"));
   });
 
   it("answer only to an address that exists", async () => {
@@ -221,9 +231,9 @@ describe("what changed", () => {
 
   it("says so when nothing did", async () => {
     clock("2026-12-28T01:00:00Z");
-    expect(await text(PricesPage())).toContain("Same models, same costs as on Monday.");
+    expect(await text(PricesPage())).toContain("Same models, same costs as at the end of the week before.");
     clock("2027-01-11T01:00:00Z");
-    expect(await text(week("2027-w01"))).toContain("Same models, same costs as the week before.");
+    expect(await text(week("2027-w01"))).toContain("Same models, same costs as at the end of the week before.");
   });
 });
 
@@ -234,7 +244,7 @@ describe("when the price list can't be read", () => {
     github.down = true;
     expect(await newestBoard()).toEqual(good);
     expect(await text(PricesPage())).toContain("Week 52, December 21 to 27, 2026. Prices read December 26.");
-    expect(await listed()).toEqual([["/prices", weekStart("2026-w52")]]); // no address nobody can open yet
+    expect(await listed()).toEqual([["/prices", undefined]]); // no address nobody can open yet
 
     github.down = false;
     expect((await newestBoard()).week).toBe("2026-w53");
@@ -253,7 +263,7 @@ describe("when the price list can't be read", () => {
     clock("2026-12-28T01:00:00Z");
     github.dates = false;
     expect(cost(await weekBoard("2026-w52"), "Claude Opus 5.6")).toBe(46.2);
-    expect(asked.some((url) => url.includes("until=2026-12-28T00:00:00.000Z"))).toBe(true);
+    expect(asked.some((url) => url.includes("until=2026-12-27T23:59:59.000Z"))).toBe(true);
   });
 
   it("fails on a site that is up, which keeps its last good page, but never stops a build", async () => {
@@ -271,6 +281,14 @@ describe("the page", () => {
     const page = await text(PricesPage());
     expect(page).toContain("The same heavy day on 14 models, at API prices. It isn't what a monthly plan costs.");
     for (const part of ["Read from cache 96%", "Saved to cache 3%", "New input 0.5%", "Output 0.5%"]) expect(page).toContain(part);
+  });
+
+  it("doesn't promise that the command uses the prices shown", async () => {
+    clock("2026-12-28T01:00:00Z");
+    for (const page of [await text(PricesPage()), await text(week("2026-w52"))]) {
+      expect(page).not.toContain("at these prices");
+      expect(page).toContain("estimates their cost with its own prices, which can differ from the ones here.");
+    }
   });
 
   it("is listed for AI assistants", async () => {

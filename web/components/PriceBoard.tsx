@@ -117,7 +117,7 @@ export function PriceBoard({ board, finished = false }: { board: Board | null; f
                 ))}
               </ul>
             ) : (
-              <p className={body}>{`Same models, same costs as ${own ? "the week before" : "on Monday"}.`}</p>
+              <p className={body}>Same models, same costs as at the end of the week before.</p>
             )}
           </section>
 
@@ -137,10 +137,10 @@ export function PriceBoard({ board, finished = false }: { board: Board | null; f
             <h2 className={h2}>The Prices Behind It</h2>
             <p className={body}>
               Dollars per million tokens, from{" "}
-              <a href={listPage(own ? board.at : undefined)} target="_blank" rel="noopener noreferrer" className={link}>
+              <a href={listPage(own ? board.week : undefined)} target="_blank" rel="noopener noreferrer" className={link}>
                 LiteLLM&apos;s public price list
               </a>
-              . Each part of the day is multiplied by its price. Where no price for saving to cache is listed, those tokens count as new input. A model without a price for reading from cache is left out. Batch and off-peak discounts aren&apos;t counted, and neither are the higher rates some models charge for long prompts, from 100,000 tokens up.
+              . Each part of the day is multiplied by its price. Where no price for saving to cache is listed, those tokens count as new input. A listed $0 counts as $0. A model without a price for reading from cache is left out. Batch and off-peak discounts aren&apos;t counted, and neither are the higher rates some models charge for long prompts, from 100,000 tokens up.
             </p>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-[16px] text-fog tabular">
@@ -194,7 +194,7 @@ export function PriceBoard({ board, finished = false }: { board: Board | null; f
       <section className="flex flex-col items-center gap-5 rounded-[24px] bg-panel-2 px-6 py-12 text-center">
         <h2 className="text-balance font-display text-[28px] font-bold leading-tight tracking-tight md:text-[36px]">What Did Your Day Cost?</h2>
         <p className="max-w-md text-balance text-[16px] leading-relaxed text-fog">
-          One command reads the logs your coding tools keep and shows your tokens and their cost at these prices. Nothing is posted.
+          One command reads the logs your coding tools keep and shows your tokens. It estimates their cost with its own prices, which can differ from the ones here. Nothing is posted.
         </p>
         <CopyCommand command="npx aitokenmaxxing@latest" onPanel />
         <Link href="/login" className="btn btn-primary btn-lg">
