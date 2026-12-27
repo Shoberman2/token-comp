@@ -766,6 +766,11 @@ test("cli: an agent that runs the command from the site is told to ask first", (
   const other = runCli(approve);
   assert.equal(other.status, 1);
   assert.match(other.stderr, /connected as @bob now, not as @ana/);
+  for (const args of [["sync", "--as=ana", "--post", "once"], ["sync", "--post=once"], ["--days=3", "sync"]]) {
+    const refused = runCli(args);
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, /a space instead of the =/);
+  }
   fs.rmSync(configFile);
   assert.match(runCli(approve).stderr, /not connected now/);
   assert.match(runCli(["sync", "--as"]).stderr, /--as <handle>/);

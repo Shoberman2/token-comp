@@ -9,15 +9,19 @@ import styles from "./pair-computer.module.css";
 const CHECK_EVERY_MS = 2500;
 // An open tab stops asking after this long. Coming back to it starts again.
 const CHECK_FOR_MS = 15 * 60_000;
-// A code lasts an hour. The page stops offering it a little earlier.
+// A code lasts an hour. The page stops offering it a little earlier, unless someone copied it late:
+// they are about to run it, so then it stays for the whole hour.
 const OLD_AFTER_MS = 55 * 60_000;
-// Someone who just copied it is about to run it, so the page keeps watching that one.
-const JUST_COPIED_MS = 5 * 60_000;
+const LATE_COPY_MS = 50 * 60_000;
+const GONE_AFTER_MS = 60 * 60_000;
 
 type Pair = { id: string; code: string; made: number };
 type Status = { expired: boolean; computer: string | null; posted: boolean };
 
-const isOld = (pair: Pair) => Date.now() - pair.made > OLD_AFTER_MS;
+function isOld({ made }: Pair, copiedAt: number) {
+  const age = Date.now() - made;
+  return age > GONE_AFTER_MS || (age > OLD_AFTER_MS && copiedAt - made < LATE_COPY_MS);
+}
 
 /**
  * The one thing to do after signing up: paste a command that already knows the account. The page
@@ -47,7 +51,8 @@ export function PairComputer() {
     void newCode();
   }, [newCode]);
 
-  const watch = useRef<(copied: boolean) => void>(() => {});
+  const watch = useRef(() => {});
+  const copiedAt = useRef(0);
   useEffect(() => {
     if (!pair || posted) return;
     const { id } = pair;
@@ -56,7 +61,6 @@ export function PairComputer() {
     let done = false;
     let connected = false;
     let hereUntil = 0; // someone copied the command or came back to the tab
-    let copiedAt = 0;
     let until = Date.now() + CHECK_FOR_MS;
 
     async function check() {
@@ -75,8 +79,7 @@ export function PairComputer() {
       if (status?.posted) return setPosted(true);
       // The answer comes first: the code may have been used while nobody looked. If it wasn't, someone
       // who is here gets a new one. An empty room gets a button, or it would go on forever.
-      const old = isOld(pair!) && Date.now() - copiedAt > JUST_COPIED_MS;
-      if (!connected && (status?.expired || old)) {
+      if (!connected && (status?.expired || isOld(pair!, copiedAt.current))) {
         if (Date.now() > hereUntil) return stop("That command has expired.");
         if (status) {
           done = true;
@@ -96,10 +99,7 @@ export function PairComputer() {
       void check();
     }
 
-    watch.current = (copied) => {
-      if (copied) copiedAt = Date.now();
-      back();
-    };
+    watch.current = back;
     timer = window.setTimeout(check, CHECK_EVERY_MS);
     const old = window.setTimeout(check, OLD_AFTER_MS + 1000);
     document.addEventListener("visibilitychange", back);
@@ -124,8 +124,9 @@ export function PairComputer() {
   async function copy() {
     if (!pair) return;
     // The computer may have slept through the hour. The page then asks, and gets a new one.
-    if (isOld(pair)) return watch.current(false);
-    watch.current(true);
+    if (isOld(pair, copiedAt.current)) return watch.current();
+    copiedAt.current = Date.now();
+    watch.current();
     const result = await copyText(command, shown.current);
     setCopied({ command, result });
     window.setTimeout(() => setCopied({ command: "", result: "" }), result === "Copied" ? 1600 : 6000);

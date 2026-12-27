@@ -805,6 +805,7 @@ async function connect(code, options) {
   try {
     config = await redeem({ code, name: computerName() }, { pairedWith });
     err(`Connected as ${bold(`@${config.handle}`)}.`);
+    if (before?.schedule || postingRule(before) === "daily") err("This is a new connection, so your daily schedule is off. Set it again below or with `posting`.");
   } catch (error) {
     // The same command again, from the terminal's history: the code is spent, the connection it made
     // isn't. Any other refused code stops here, or it would post to whoever is connected.
@@ -1365,6 +1366,8 @@ async function main(argv) {
     const i = args.indexOf(f);
     return i >= 0 ? args[i + 1] : undefined;
   };
+  const joined = args.find((a) => /^--(days|finish|post|as)=/.test(a));
+  if (joined) throw new Error(`Write a space instead of the = in ${joined}`);
   const postIndex = args.indexOf("--post");
   const post = value("--post");
   const command = args.find((a, i) => !a.startsWith("-") && !["--days", "--finish", "--post", "--as"].includes(args[i - 1])) || "stats";
