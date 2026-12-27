@@ -121,7 +121,8 @@ struct UsageView: View {
                             .padding(.top, 16)
                             .task(id: PairingTurn(open: scenePhase == .active, round: model.pairing.round)) {
                                 guard scenePhase == .active, await model.pairing.watch() else { return }
-                                await model.loadUsage()
+                                // On its own, so changing tabs now doesn't stop it halfway.
+                                Task { await model.loadUsage() }
                             }
                     } else {
                         let trends = UsageTrends(days: model.usage, rank: model.usageRank)

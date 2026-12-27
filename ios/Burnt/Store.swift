@@ -48,6 +48,8 @@ final class AppModel {
     var moderationNotice: String?
     private var feedRequest = 0
     private var boardRequest = 0
+    private var usageRequest = 0
+    private var usageAnswered = 0
     private var friendsRequest = 0
     private var friendsAnswered = 0
 
@@ -235,6 +237,8 @@ final class AppModel {
             return
         }
         let generation = accountGeneration
+        usageRequest += 1
+        let request = usageRequest
         usageFailed = false
         loadingUsage = true
         defer { if generation == accountGeneration { loadingUsage = false } }
@@ -251,13 +255,15 @@ final class AppModel {
             }
             #endif
             let response = try await API.usage()
-            guard generation == accountGeneration else { return }
+            // An answer older than the one on screen may be from before the computer posted.
+            guard generation == accountGeneration, request > usageAnswered else { return }
+            usageAnswered = request
             usage = response.days
             usageRank = response.rank
             usageLoaded = true
             if !usage.isEmpty { pairing = Pairing() }
         } catch {
-            guard generation == accountGeneration else { return }
+            guard generation == accountGeneration, request > usageAnswered else { return }
             if SessionStore.load() == nil {
                 sessionDidEnd()
             } else {

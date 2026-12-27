@@ -15,13 +15,15 @@ struct APIError: LocalizedError {
     static var made: [(code: PairCode, at: Date)] = []
     static var computer: [String: String] = [:]
     static var posted: Set<String> = []
+    /// Usage from a computer that ran another command.
+    static var usageElsewhere = false
     static var offline = false
     static var refusal: String?
     static var asked = 0
 
     static func reset() {
         (clock, made, computer, posted) = (Date(timeIntervalSince1970: 0), [], [:], [])
-        (offline, refusal, asked) = (false, nil, 0)
+        (offline, refusal, asked, usageElsewhere) = (false, nil, 0, false)
     }
 
     static func newPairCode() async throws -> PairCode {
@@ -37,6 +39,14 @@ struct APIError: LocalizedError {
         if offline { throw URLError(.notConnectedToInternet) }
         let old = clock.timeIntervalSince(made[Int(id)! - 1].at) > 3600
         return PairStatus(expired: old && computer[id] == nil, computer: computer[id], posted: posted.contains(id))
+    }
+
+    static func usage() async throws -> UsageResponse {
+        asked += 1
+        if offline { throw URLError(.notConnectedToInternet) }
+        guard usageElsewhere || !posted.isEmpty else { return UsageResponse(days: [], rank: nil) }
+        return UsageResponse(days: [UsageDay(id: "1", day: "2026-12-27", tokens: 1, cost: 0, tools: [], models: [], cacheShare: nil,
+                                             sessions: 1, computers: 1, lastActivityAt: "")], rank: nil)
     }
 }
 
@@ -73,7 +83,7 @@ enum PairingTests {
         p = pairing { _, _ in }
         let idle = await p.watch()
         precondition(!idle && p.command == nil && p.problem == "That command has expired." && API.made.count == 1)
-        precondition(API.asked < 420, "It asks less often once nobody seems to be there")
+        precondition(API.asked < 520, "It asks less often once nobody seems to be there")
         p.startOver()
         let again = Task { await p.watch() }
         while p.command == nil { await Task.yield() }
@@ -118,6 +128,50 @@ enum PairingTests {
             precondition((p.take() != nil) == works && p.round == round + 1, "Taken at \(taken ?? 0)")
         }
         print("PASS old commands")
+
+        // Posted just before the code gets old, and the answer that would have said so is lost.
+        API.reset()
+        p = pairing { t, p in
+            if t >= 54 * 60 { API.computer["1"] = "Studio"; API.posted = ["1"] }
+            API.offline = (54 * 60 ..< 58 * 60).contains(t)
+            if t > 57 * 60, API.offline { precondition(p.command == nil && p.problem != nil, "Too old to offer, not given up on") }
+        }
+        let late = await p.watch()
+        precondition(late && API.made.count == 1)
+        print("PASS a lost answer")
+
+        // Back after an hour without a connection: the old command is gone, a new one comes with the connection.
+        API.reset()
+        var asleep: Task<Bool, Never>?
+        p = pairing { t, p in
+            if t < 60 { asleep?.cancel() } else {
+                precondition(p.command?.hasSuffix("CODE1") != true, "An expired command is never on offer")
+                if t > 7220 { API.offline = false }
+                if p.command != nil { asleep?.cancel() }
+            }
+        }
+        asleep = Task { await p.watch() }
+        _ = await asleep!.value
+        API.clock = Date(timeIntervalSince1970: 7200)
+        API.offline = true
+        asleep = Task { await p.watch() }
+        _ = await asleep!.value
+        precondition(p.command?.hasSuffix("CODE2") == true && p.problem == nil)
+        print("PASS back without a connection")
+
+        // iOS closed the app after the copy, so it watches a new code while the first one posts.
+        API.reset()
+        p = pairing { t, _ in if t >= 30 { API.usageElsewhere = true } }
+        let other = await p.watch()
+        precondition(other && API.clock.timeIntervalSince1970 < 60)
+        print("PASS an earlier command")
+
+        // Connected, then left alone with the question open. It stops asking.
+        API.reset()
+        p = pairing { t, _ in if t >= 10 { API.computer["1"] = "Studio" } }
+        let open = await p.watch()
+        precondition(!open && p.computer == "Studio" && API.clock.timeIntervalSince1970 < 7300 && API.made.count == 1)
+        print("PASS connected and left alone")
 
         // Offline: it says so, keeps a command it already has, and recovers when the screen opens again.
         API.reset()

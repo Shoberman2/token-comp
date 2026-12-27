@@ -6,6 +6,7 @@ import UIKit
 struct ConnectView: View {
     let pairing: Pairing
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var copied = false
     @State private var helping = false
 
@@ -17,7 +18,7 @@ struct ConnectView: View {
                 .font(.custom(Geist.name(.semibold), size: 40, relativeTo: .largeTitle))
                 .tracking(-2)
                 .foregroundStyle(Palette.bone)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                 .minimumScaleFactor(0.5)
                 .accessibilityAddTraits(.isHeader)
             lead
@@ -178,6 +179,8 @@ struct ConnectWallet<Content: View>: View {
             }
             .padding(.horizontal, 10)
             .accessibilityHidden(true)
+            // They are only decoration, so at large sizes the room goes to the command.
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
 
             VStack(spacing: 12) { content }
                 .foregroundStyle(Color(hex: 0xFAFAFA))
