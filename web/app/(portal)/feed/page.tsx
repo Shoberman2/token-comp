@@ -17,7 +17,7 @@ export default async function FeedPage() {
     <div className="flex w-full flex-col gap-8">
       <PageHeader title="Feed" />
       <NudgeBanner />
-      <Feed />
+      <Feed signedIn={signedIn} />
       {signedIn ? null : <ProductHuntBadge />}
     </div>
   );

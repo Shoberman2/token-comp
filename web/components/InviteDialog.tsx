@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Check, Loader2, Shuffle, X } from "lucide-react";
 
 /** Opens the invite pop-up from anywhere on the page (the nav listens for it). */
@@ -236,6 +237,7 @@ function TeamPanel({ onOpen }: { onOpen: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const origin = useOrigin();
+  const router = useRouter();
 
   const load = useCallback(() => {
     fetch("/api/orgs")
@@ -258,6 +260,7 @@ function TeamPanel({ onOpen }: { onOpen: () => void }) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || fallback);
       load();
+      router.refresh(); // the rail lists your teams
       setName("");
       setCode("");
     } catch (e) {

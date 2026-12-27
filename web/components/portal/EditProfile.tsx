@@ -42,7 +42,7 @@ export function EditProfile({ me }: { me: Account }) {
   }, []);
 
   async function uploadAvatar(file: File | null) {
-    if (!file) return;
+    if (!file || uploading) return;
     if (file.size > 5 * 1024 * 1024) {
       setError("Profile image is too large (max 5MB).");
       return;
@@ -127,6 +127,7 @@ export function EditProfile({ me }: { me: Account }) {
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
+          disabled={uploading}
           className="relative w-fit rounded-full"
           aria-label="Upload profile picture"
         >

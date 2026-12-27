@@ -3,9 +3,10 @@ import { ProfileView } from "@/components/ProfileView";
 import { PublicStats } from "@/components/PublicStats";
 import { compact } from "@/lib/format";
 import { userInsights } from "@/lib/insights";
-import { profile } from "@/lib/store";
+import { placeOf, profile } from "@/lib/store";
 import { pageMeta } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export async function generateMetadata({
   params,
@@ -32,7 +33,9 @@ export default async function UserProfilePage({
 }) {
   const { handle } = await params;
   const data = await profile(handle).catch(() => null);
-  const insights = data?.id ? await userInsights(data.id) : null;
+  const [insights, month] = data?.id
+    ? await Promise.all([userInsights(data.id), createServerSupabaseClient().then((db) => db && placeOf(data.id!, "month", db)).catch(() => null)])
+    : [null, null];
 
   const url = data?.id ? `${SITE_URL}/u/${data.handle}` : null;
 
@@ -60,7 +63,7 @@ export default async function UserProfilePage({
       ) : null}
       <ProfileView
         handle={handle}
-        insights={data ? <PublicStats insights={insights} /> : null}
+        insights={data ? <PublicStats insights={insights} monthRank={month?.rank ?? null} /> : null}
       />
     </>
   );

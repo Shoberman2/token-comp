@@ -27,7 +27,6 @@ export type Insights = {
   weekChange: number | null;
   longestStreak: number;
   heat: { day: string; tokens: number }[];
-  percentile: { value: number; people: number } | null;
 };
 
 export type WeekSnapshot = {
@@ -112,7 +111,7 @@ function shares(totals: Map<string, number>, limit: number): Share[] {
 }
 
 /** Pure: turns someone's synced days into the numbers on their public profile. */
-export function buildInsights(input: SyncDay[], todayKey: string, peers?: Map<string, number>, userId?: string): Insights | null {
+export function buildInsights(input: SyncDay[], todayKey: string): Insights | null {
   const days = input.filter((d) => d.tokens > 0).sort((a, b) => a.day.localeCompare(b.day));
   if (days.length === 0) return null;
 
@@ -133,14 +132,6 @@ export function buildInsights(input: SyncDay[], todayKey: string, peers?: Map<st
     longestStreak = Math.max(longestStreak, run);
   }
 
-  let percentile: Insights["percentile"] = null;
-  if (peers && userId && peers.size >= 5 && peers.has(userId)) {
-    const mine = peers.get(userId) ?? 0;
-    const others = [...peers.entries()].filter(([id]) => id !== userId);
-    const below = others.filter(([, v]) => v < mine).length;
-    percentile = { value: below / others.length, people: peers.size };
-  }
-
   return {
     activeDays: days.length,
     firstDay: days[0].day,
@@ -149,7 +140,6 @@ export function buildInsights(input: SyncDay[], todayKey: string, peers?: Map<st
     weekChange: prev7 > 0 && dayNumber(days[0].day) <= today - 13 ? last7 / prev7 - 1 : null,
     longestStreak,
     heat: days.map(({ day, tokens }) => ({ day, tokens })),
-    percentile,
   };
 }
 
@@ -236,8 +226,7 @@ export async function usageDays(userId: string): Promise<UsageDay[]> {
 /** One person's public numbers. Returns null when they have not synced yet. */
 export async function userInsights(userId: string): Promise<Insights | null> {
   try {
-    const [days, peers] = await Promise.all([usageDays(userId), peerTotals().catch((): [string, number][] => [])]);
-    return buildInsights(days, todayKey(), new Map(peers), userId);
+    return buildInsights(await usageDays(userId), todayKey());
   } catch {
     return null;
   }

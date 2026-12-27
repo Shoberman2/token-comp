@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ChartNoAxesColumn, Flame, House, Trophy, Users, type LucideIcon } from "lucide-react";
 import { Avatar } from "../Avatar";
 import { InviteDialog, openInvite } from "../InviteDialog";
@@ -20,14 +20,26 @@ const places: { href: string; label: string; icon: LucideIcon }[] = [
 
 export function PortalNav({ me }: { me: Account }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const last = useRef(pathname);
   const panel = useRef<HTMLDialogElement>(null);
   // Connecting a computer is a single task: no tabs over its buttons.
   const isTask = pathname === "/connect";
 
-  // A new page is never left behind a pop-up.
   useEffect(() => {
+    if (last.current === pathname) return;
+    // A new page is never left behind a pop-up.
     for (const open of document.querySelectorAll<HTMLDialogElement>("dialog[open]")) open.close();
-  }, [pathname]);
+    // This nav stays while pages change. After connecting a computer or joining a team it has old news.
+    if (/^\/(?:connect$|orgs\/)/.test(last.current)) router.refresh();
+    last.current = pathname;
+  }, [pathname, router]);
+
+  // Shows what is known at once, and the newest numbers a moment later.
+  function openPanel() {
+    panel.current?.showModal();
+    router.refresh();
+  }
 
   return (
     <>
@@ -58,7 +70,7 @@ export function PortalNav({ me }: { me: Account }) {
       <div className="absolute right-5 top-4 z-30 flex items-center gap-3 sm:right-8 lg:fixed lg:right-7 lg:top-8 lg:flex-col lg:gap-2">
         <button
           type="button"
-          onClick={() => panel.current?.showModal()}
+          onClick={openPanel}
           aria-haspopup="dialog"
           aria-label="Your profile and settings"
           className="rounded-full transition hover:opacity-85 lg:order-first"

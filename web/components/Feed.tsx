@@ -10,7 +10,7 @@ import { TokenMark } from "./Logo";
 import { compact } from "@/lib/format";
 import type { Burn, Suggestion } from "@/lib/types";
 
-export function Feed() {
+export function Feed({ signedIn }: { signedIn: boolean }) {
   const [burns, setBurns] = useState<Burn[] | null>(null);
   const [viewerId, setViewerId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -55,7 +55,7 @@ export function Feed() {
   // Beside the posts on a computer. On a phone there is no room, so they come after the second post.
   const people = (
     <aside className="flex flex-col gap-10">
-      {viewerId ? (
+      {signedIn ? (
         <div className="flex flex-col items-start gap-3 rounded-[24px] bg-panel-2 p-6">
           <h2 className="font-display text-[22px] font-bold tracking-[-0.03em]">Bring Your Friends</h2>
           <p className="text-[16px] leading-relaxed text-fog">
@@ -70,7 +70,7 @@ export function Feed() {
             </button>
           </div>
         </div>
-      ) : burns !== null ? (
+      ) : (
         <div className="flex flex-col items-start gap-3 rounded-[24px] bg-panel-2 p-6">
           <h2 className="font-display text-[22px] font-bold tracking-[-0.03em]">Join The Feed</h2>
           <p className="text-[16px] leading-relaxed text-fog">
@@ -80,8 +80,8 @@ export function Feed() {
             Start burning
           </Link>
         </div>
-      ) : null}
-      {suggestions ? <FollowList suggestions={suggestions} signedIn={Boolean(viewerId)} /> : null}
+      )}
+      {suggestions ? <FollowList suggestions={suggestions} signedIn={signedIn} /> : null}
     </aside>
   );
 

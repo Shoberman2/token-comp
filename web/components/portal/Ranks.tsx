@@ -22,7 +22,7 @@ const CARDS = 4;
 
 /** "3 burns · 2h ago", as in how much and how recent. */
 function posted(e: BoardEntry) {
-  return `${e.posts} burn${e.posts === 1 ? "" : "s"}${e.lastBurnAt ? ` · ${timeAgo(e.lastBurnAt)}` : ""}`;
+  return `${e.posts} burn${e.posts === 1 ? "" : "s"}${e.lastBurnAt ? ` · ${timeAgo(e.lastBurnAt)} ago` : ""}`;
 }
 
 export function Ranks() {
@@ -130,10 +130,7 @@ function BoardView({ board, scope, asked, shown }: { board: Board; scope: Scope;
                           {e.rank}. {e.handle === mine?.handle ? "You" : e.displayName}
                         </span>
                         <span className={`${styles.tokens} tabular`}>{compact(e.totalTokens)}</span>
-                        <span className={styles.more}>
-                          {posted(e)}
-                          {e.streak > 0 ? <span className="block">{e.streak} day streak</span> : null}
-                        </span>
+                        <span className={styles.more}>{posted(e)}</span>
                       </span>
                       <svg viewBox="0 0 245 225" className={styles.art} aria-hidden>
                         {foldArt(3 - place).map(({ d, dx, dy, shadow, face, edge }, layer) => (

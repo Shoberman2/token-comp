@@ -55,7 +55,8 @@ export function WatchAccount({ id }: { id: string }) {
   return null;
 }
 
-const hasSession = () => /(?:^|;\s*)sb-[^=;]*-auth-token/.test(document.cookie);
+// Long sessions are cut into .0, .1 and so on. The verifier of a sign-in under way is not a session.
+const hasSession = () => /(?:^|;\s*)sb-[^=;]*-auth-token(?:\.\d+)?=/.test(document.cookie);
 
 /** The website, open in a tab while someone signs in in another: it makes way for the portal. */
 export function WatchVisitor() {

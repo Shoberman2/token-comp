@@ -27,8 +27,9 @@ export function AccountPanel({ me, ref }: { me: Account; ref: Ref<HTMLDialogElem
   }
 
   async function signOut() {
-    await createClient().auth.signOut();
-    window.location.href = "/login?mode=sign-in";
+    // WatchAccount sees it, and leaves the portal here and in every other tab.
+    const { error } = await createClient().auth.signOut();
+    if (error) window.location.assign("/login?mode=sign-in");
   }
 
   return (

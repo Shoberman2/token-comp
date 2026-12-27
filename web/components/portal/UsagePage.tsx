@@ -87,7 +87,7 @@ export function UsagePage({ days, todayKey, handle }: { days: UsageDay[]; todayK
             <Bars usage={usage} />
             <Ranked title="Models" rows={usage.models} withCost />
             <Ranked title="Tools" rows={usage.tools} />
-            <NewAndRepeated usage={usage} />
+            <FromCache usage={usage} />
           </>
         ) : null}
         {week ? <Weekdays week={week} /> : null}
@@ -141,7 +141,7 @@ function Totals({ usage, during, before }: { usage: UsageSummary; during: string
           <Fact
             value={withCommas(usage.sessions)}
             label={usage.sessions === 1 ? "Session" : "Sessions"}
-            note={`${compact(usage.tokens / usage.sessions)} tokens in each, on average.`}
+            note={`${compact(usage.tokens / usage.sessions)} tokens in each, on average. One that runs past midnight counts on both days.`}
           />
         ) : null}
         <Fact
@@ -256,22 +256,19 @@ function Ranked({ title, rows, withCost }: { title: string; rows: UsageRow[]; wi
   );
 }
 
-function NewAndRepeated({ usage }: { usage: UsageSummary }) {
-  const share = usage.repeated;
+function FromCache({ usage }: { usage: UsageSummary }) {
+  const share = usage.cached;
   if (share == null) return null;
   return (
-    <Section title="New And Repeated Text">
+    <Section title="Read From A Cache" note="On a typical day">
       <div aria-hidden className="flex h-12 gap-1 overflow-hidden rounded-2xl">
-        <span className="bg-smoke" style={{ width: `${share * 100}%` }} />
-        <span className="min-w-1.5 flex-1 bg-[#f15724]" />
+        <span className="bg-bone" style={{ width: `${share * 100}%` }} />
+        <span className="min-w-1.5 flex-1 bg-smoke" />
       </div>
-      <dl className="grid grid-cols-2 gap-8">
-        <Fact value={pct(share)} label="Repeated" note="Earlier parts of a conversation, sent again." />
-        <Fact value={pct(1 - share)} label="New" note="Sent to the models for the first time." />
-      </dl>
-      <p className="max-w-[62ch] text-[16px] leading-relaxed text-fog">
-        Shares of the text your tools send. They send the whole conversation again with every message, so most of it is
-        repeated. That part is read from a cache, which costs less.
+      <p className="font-display text-[32px] font-bold leading-none tracking-[-0.04em] tabular">{pct(share)}</p>
+      <p className="-mt-3 max-w-[62ch] text-[16px] leading-relaxed text-fog">
+        of what your tools send to the models. They send the whole conversation again with every message, and the part a
+        cache still has costs less.
       </p>
     </Section>
   );

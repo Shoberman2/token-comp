@@ -18,11 +18,10 @@ const inDays = (n: number) => `${withCommas(n)} day${n === 1 ? "" : "s"}`;
  * this month and the days they synced. What they use in all (models, tools, cost) is only added up on
  * their own Usage page. Server-rendered.
  */
-export function PublicStats({ insights: i }: { insights: Insights | null }) {
+export function PublicStats({ insights: i, monthRank }: { insights: Insights | null; monthRank: number | null }) {
   if (!i) return null;
 
   const change = i.weekChange;
-  const month = i.percentile;
 
   return (
     <>
@@ -33,13 +32,7 @@ export function PublicStats({ insights: i }: { insights: Insights | null }) {
           note={change == null ? "tokens" : `tokens, ${change >= 0 ? "up" : "down"} ${pct(Math.abs(change))} on the 7 days before`}
         />
         <Fact label="Longest streak" value={inDays(i.longestStreak)} note={`${inDays(i.activeDays)} synced since ${shortDate(i.firstDay)}`} />
-        {month ? (
-          <Fact
-            label="In the last 30 days"
-            value={`#${withCommas(month.people - Math.round(month.value * (month.people - 1)))}`}
-            note={`of ${withCommas(month.people)} people, by tokens`}
-          />
-        ) : null}
+        {monthRank ? <Fact label="In the last 30 days" value={`#${withCommas(monthRank)}`} note="by tokens, among everyone" /> : null}
       </dl>
       <section aria-labelledby="activity-title" className="flex flex-col gap-5">
         <h2 id="activity-title" className="font-display text-2xl font-bold tracking-tight">

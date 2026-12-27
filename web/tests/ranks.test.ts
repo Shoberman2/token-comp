@@ -115,9 +115,11 @@ it("says how far the next person is, also below the end of the list", () => {
   const say = (rank: number, totalTokens: number, entries = [one(1, 900), one(2, 500), one(3, 500)]) =>
     nextStep({ range: "week", entries, me: { handle: `p${rank}`, rank, totalTokens } } as Board, "week", "everyone");
   expect(say(1, 900)).toBe("400 ahead of P2.");
-  expect(say(2, 500)).toBe("400 more puts you ahead of P1.");
+  expect(say(2, 500)).toBe("401 more puts you ahead of P1.");
   expect(say(3, 500)).toBe("As many as P2.");
-  expect(say(101, 20)).toBe("480 more puts you in the top 3.");
+  expect(say(101, 20)).toBe("481 more puts you in the top 3.");
+  expect(say(101, 500)).toBe("1 more puts you in the top 3."); // as many as the third, who keeps the place
+  expect(say(2, 1000, [one(1, 2049), one(2, 1000)])).toBe("1.1K more puts you ahead of P1.");
   expect(say(1, 900, [one(1, 900)])).toBe("Nobody else has synced in the last 7 days.");
   expect(nextStep({ range: "week", entries: [], me: { handle: "x", rank: null, totalTokens: 0 } }, "week", "friends")).toBeNull();
 });
@@ -141,16 +143,19 @@ it("adds up a stretch of days, and compares it only when the one before was sync
   const week = summarize(days, "2026-12-27", 7);
   expect(week).toMatchObject({ tokens: 500, cost: 5, sessions: 2, activeDays: 2, length: 7, longestRun: 2, best: { day: "2026-12-26", tokens: 300 } });
   expect(week.change).toBeCloseTo(500 / 100 - 1); // Dec 14 to 20
-  expect(week.repeated).toBe(0.5); // of the days that say
+  expect(week.cached).toBe(0.5); // the only day that says
   expect(week.bars.map((b) => b.tokens)).toEqual([0, 0, 0, 0, 200, 300, 0]);
   expect(summarize(days.slice(1), "2026-12-27", 7).change).toBeNull();
   expect(summarize(days, "2026-12-27", null)).toMatchObject({ tokens: 650, length: 15, change: null });
-  expect(summarize([], "2026-12-27", 7)).toMatchObject({ tokens: 0, activeDays: 0, best: null, repeated: null });
+  expect(summarize([], "2026-12-27", 7)).toMatchObject({ tokens: 0, activeDays: 0, best: null, cached: null });
 });
 
 it("counts a day that has only begun further east, and shows a long time in weeks", () => {
   const east = summarize([day("2026-12-28", 70)], "2026-12-27", 7);
   expect([east.tokens, east.bars.at(-1), east.bars.length]).toEqual([70, { from: "2026-12-28", to: "2026-12-28", tokens: 70 }, 7]);
+  const shares = [0.9, 0.1, 0.5].map((cacheShare, i) => day(`2026-12-2${i}`, 10 ** i, { cacheShare }));
+  expect(summarize(shares, "2026-12-24", 7).cached).toBe(0.5); // the middle day, however big the others are
+  expect(summarize(shares.slice(0, 2), "2026-12-24", 7).cached).toBe(0.5);
   const long = summarize([day("2026-10-01", 10), day("2026-12-27", 20)], "2026-12-27", null);
   expect(long.bars.at(-1)).toEqual({ from: "2026-12-21", to: "2026-12-27", tokens: 20 });
   expect(long.bars.reduce((n, b) => n + b.tokens, 0)).toBe(30);

@@ -28,10 +28,10 @@ export type UsageSummary = {
   /** Against the same number of days just before it (0.25 = up 25%). Null unless those were synced too. */
   change: number | null;
   /**
-   * How much of what was sent to the models had been sent before and was read from a cache, 0 to 1.
-   * Bigger days count for more; what was sent is not known by itself. Null when no day says.
+   * On a typical day (the median), how much of what was sent to the models was read from a cache, 0 to 1.
+   * A day only says its own share, not how much was sent, so the days can't be added up. Null when none says.
    */
-  repeated: number | null;
+  cached: number | null;
   models: UsageRow[];
   tools: UsageRow[];
   bars: UsageBar[];
@@ -61,7 +61,7 @@ function ranked(rows: { name: string; tokens: number; cost?: number }[], all: { 
   const sum = (list: typeof named, key: "tokens" | "cost") => list.reduce((n, row) => n + row[key], 0);
   const total = Math.max(all.tokens, sum(named, "tokens")) || 1;
   const missing = total - sum(named, "tokens");
-  const extra = missing / total >= 0.005; // less is rounding
+  const extra = missing > 0;
   const shown = named.slice(0, named.length + (extra ? 1 : 0) > MAX_ROWS ? MAX_ROWS - 1 : MAX_ROWS);
   const top = shown.map((row) => ({ ...row, share: row.tokens / total }));
   if (shown.length === named.length && !extra) return top;
@@ -82,13 +82,8 @@ export function summarize(all: UsageDay[], today: string, span: Span): UsageSumm
   const before = span ? synced.filter((d) => dayNumber(d.day) >= start - span && dayNumber(d.day) < start) : [];
   const prior = sum(before, "tokens");
 
-  let known = 0;
-  let cached = 0;
-  for (const d of days) {
-    if (d.cacheShare == null) continue;
-    known += d.tokens;
-    cached += d.cacheShare * d.tokens;
-  }
+  const cached = days.flatMap((d) => (d.cacheShare == null ? [] : [d.cacheShare])).sort((a, b) => a - b);
+  const middle = (cached.length - 1) / 2;
 
   const byDay = new Map(days.map((d) => [d.day, d.tokens]));
   const length = last - start + 1;
@@ -118,7 +113,7 @@ export function summarize(all: UsageDay[], today: string, span: Span): UsageSumm
     activeDays: days.length,
     length,
     change: span && prior > 0 && first <= start - span ? tokens / prior - 1 : null,
-    repeated: known > 0 ? cached / known : null,
+    cached: cached.length ? (cached[Math.floor(middle)] + cached[Math.ceil(middle)]) / 2 : null,
     models: ranked(days.flatMap((d) => d.models), { tokens, cost: sum(days, "cost") }, "models"),
     tools: ranked(days.flatMap((d) => d.tools), { tokens, cost: 0 }, "tools"),
     bars,
