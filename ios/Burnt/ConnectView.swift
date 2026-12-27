@@ -74,7 +74,6 @@ struct ConnectView: View {
                     Text(command)
                         .font(.custom(Geist.monoName(.medium), size: 17, relativeTo: .body))
                         .tracking(-0.4)
-                        .textSelection(.enabled)
                 } else {
                     Text("Making your command…").font(.geist(.body)).foregroundStyle(ConnectWallet<EmptyView>.quiet)
                 }

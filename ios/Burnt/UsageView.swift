@@ -92,8 +92,9 @@ struct UsageView: View {
     @State private var range: UsageRange = .today
     @State private var copied = false
 
-    /// Nothing posted yet. Stays on screen while the numbers are read again.
-    private var connecting: Bool { model.usage.isEmpty && model.usageLoaded && !model.usageFailed }
+    /// Nothing posted yet. Stays on screen while the numbers are read again, also when that fails:
+    /// it is waiting for a computer.
+    private var connecting: Bool { model.usage.isEmpty && model.usageLoaded }
 
     /// The app watches for the computer again after coming back to the front, and after every tap.
     private struct PairingTurn: Equatable {
@@ -112,7 +113,7 @@ struct UsageView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     if !connecting { header }
-                    if model.usage.isEmpty && model.usageFailed {
+                    if model.usage.isEmpty && model.usageFailed && !connecting {
                         retryWallet
                     } else if model.usage.isEmpty && !model.usageLoaded {
                         ProgressView().tint(Palette.bone).padding(.top, 60)
@@ -120,9 +121,15 @@ struct UsageView: View {
                         ConnectView(pairing: model.pairing)
                             .padding(.top, 16)
                             .task(id: PairingTurn(open: scenePhase == .active, round: model.pairing.round)) {
-                                guard scenePhase == .active, await model.pairing.watch() else { return }
-                                // On its own, so changing tabs now doesn't stop it halfway.
-                                Task { await model.loadUsage() }
+                                guard scenePhase == .active else { return }
+                                // The numbers are there, so a read that fails is tried again.
+                                for wait in [2.0, 4, 8, 15, 30, 60] {
+                                    guard await model.pairing.watch() else { return }
+                                    // On its own, so changing tabs now doesn't stop it halfway.
+                                    await Task { await model.loadUsage() }.value
+                                    guard model.usage.isEmpty else { return }
+                                    try? await Task.sleep(for: .seconds(wait))
+                                }
                             }
                     } else {
                         let trends = UsageTrends(days: model.usage, rank: model.usageRank)
