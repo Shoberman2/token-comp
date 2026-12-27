@@ -3,7 +3,7 @@ import { removeAccountUploads } from "@/lib/storage";
 import { getAuthenticatedRequest } from "@/lib/supabase/server";
 
 export async function DELETE(request: Request) {
-  const { supabase, user } = await getAuthenticatedRequest(request);
+  const { supabase, user } = await getAuthenticatedRequest(request, { mayEnd: true });
   if (!supabase || !user) {
     return NextResponse.json({ error: "Sign in to delete your account." }, { status: 401 });
   }

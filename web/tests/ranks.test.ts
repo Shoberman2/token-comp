@@ -78,7 +78,7 @@ it("opening the site signed in goes to the portal and keeps the renewed session"
       auth: {
         getClaims: async () => {
           const signedIn = claims();
-          if (failure) cookies.setAll([{ name: "sb-test-auth-token", value: "", options: { path: "/", maxAge: 0 } }]);
+          if (failure && !signedIn) cookies.setAll([{ name: "sb-test-auth-token", value: "", options: { path: "/", maxAge: 0 } }]);
           if (signedIn) cookies.setAll([{ name: "sb-test-auth-token", value: "renewed", options: { path: "/" } }]);
           return { data: signedIn ? { claims: { sub: "1" } } : null, error: failure };
         },
@@ -110,6 +110,11 @@ it("opening the site signed in goes to the portal and keeps the renewed session"
     expect([busy.headers.get("location"), busy.headers.get("set-cookie")]).toEqual(["https://www.aitokenmaxxing.co/profile", null]);
     expect((await open("/guides")).headers.get("x-middleware-request-cookie")).toBe("sb-test-auth-token=mine");
   }
+  // Renewed, and only then out of reach: the new session is kept, since the old one is used up.
+  claims.mockReturnValue(true);
+  failure = new AuthRetryableFetchError("down", 503);
+  expect((await open("/")).headers.get("set-cookie")).toContain("sb-test-auth-token=renewed");
+  claims.mockReturnValue(false);
   failure = new AuthApiError("no such session", 403, undefined);
   expect((await open("/")).headers.get("location")).toBeNull();
   vi.doUnmock("@supabase/ssr");

@@ -11,6 +11,7 @@ export async function updateSession(request: NextRequest): Promise<{ response: N
   }
 
   const before = request.headers.get("cookie") ?? "";
+  let renewed = false;
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient<Database>(supabaseUrl, supabasePublishableKey, {
@@ -19,6 +20,7 @@ export async function updateSession(request: NextRequest): Promise<{ response: N
         return request.cookies.getAll();
       },
       setAll(cookiesToSet, headers) {
+        renewed = cookiesToSet.some(({ value }) => value);
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
         response = NextResponse.next({ request });
         cookiesToSet.forEach(({ name, value, options }) => {
@@ -34,10 +36,10 @@ export async function updateSession(request: NextRequest): Promise<{ response: N
 
   // Someone with a session that can't be checked right now is sent to the portal, which checks it itself.
   // Supabase drops the session when it is too busy to renew it. Here they keep it, for the next try.
-  if (isOutage(error)) {
+  if (isOutage(error) && !renewed) {
     request.headers.set("cookie", before);
     return { response: NextResponse.next({ request }), signedIn: true };
   }
 
-  return { response, signedIn: Boolean(data?.claims) };
+  return { response, signedIn: Boolean(data?.claims) || isOutage(error) };
 }
