@@ -187,7 +187,7 @@ export function ProfileView({ handle, first: sent = null, insights }: { handle?:
               )}
             </div>
           ) : (
-            <BurnList burns={p.burns} />
+            <BurnList burns={p.burns} best={p.bestBurn} />
           )}
         </section>
       </div>
@@ -196,8 +196,8 @@ export function ProfileView({ handle, first: sent = null, insights }: { handle?:
 }
 
 /** Posted days as rows: the date and the tokens, with a bar against their biggest day. */
-function BurnList({ burns }: { burns: Burn[] }) {
-  const top = Math.max(1, ...burns.map((b) => b.tokens));
+function BurnList({ burns, best }: { burns: Burn[]; best: number }) {
+  const top = Math.max(1, best, ...burns.map((b) => b.tokens));
   // The server doesn't know the reader's time zone. The first render matches it, then their own takes over.
   const timeZone = useHydrated() ? undefined : "UTC";
   return (

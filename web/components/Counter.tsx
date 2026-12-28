@@ -22,8 +22,8 @@ export function Counter({
     if (!node) return;
     let frame = 0;
     const seen = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
         seen.disconnect();
         const start = performance.now();
         const step = (now: number) => {

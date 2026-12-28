@@ -19,8 +19,8 @@ function useFadeUp(index: number) {
     const card = ref.current;
     if (!card || card.getBoundingClientRect().top < window.innerHeight) return;
     const seen = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
         seen.disconnect();
         card.style.opacity = "";
         if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;

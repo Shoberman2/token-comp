@@ -24,6 +24,9 @@ export function Avatar({
         alt=""
         className={`shrink-0 rounded-full object-cover lit ${className ?? ""}`}
         style={{ width: size, height: size }}
+        // After the page's own pictures: some people upload big files.
+        loading="lazy"
+        fetchPriority="low"
         aria-hidden
       />
     );

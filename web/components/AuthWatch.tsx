@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { onReturn } from "@/lib/on-return";
-import { createClient } from "@/lib/supabase/client";
+import { loadClient } from "@/lib/supabase/on-demand";
 
 /**
  * The portal stays up while someone moves between its pages, so it has to notice when they sign out
@@ -14,8 +14,8 @@ export function WatchAccount({ id }: { id: string }) {
   const first = useRef(true);
 
   useEffect(() => {
-    const auth = createClient().auth;
     let gone = false;
+    let unsubscribe = () => {};
     const leave = (now: string | null) => {
       if (gone || now === id) return;
       gone = true;
@@ -23,20 +23,28 @@ export function WatchAccount({ id }: { id: string }) {
       else window.location.assign("/login?mode=sign-in");
     };
     async function check() {
-      const { data, error } = await auth.getSession();
+      const { data, error } = await (await loadClient()).auth.getSession();
       if (!error) leave(data.session?.user.id ?? null);
     }
+    // Offline, say. The next return to this tab tries again.
+    const look = () => void check().catch(() => {});
     // The server decided a moment ago that this is the right person. Look again on the next page.
     if (first.current) first.current = false;
-    else void check();
-    const { data } = auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT") leave(null);
-      else if (event === "SIGNED_IN") leave(session?.user.id ?? null);
-    });
-    const stop = onReturn(() => void check());
+    else look();
+    loadClient()
+      .then(({ auth }) => {
+        if (gone) return;
+        const { data } = auth.onAuthStateChange((event, session) => {
+          if (event === "SIGNED_OUT") leave(null);
+          else if (event === "SIGNED_IN") leave(session?.user.id ?? null);
+        });
+        unsubscribe = () => data.subscription.unsubscribe();
+      })
+      .catch(() => {});
+    const stop = onReturn(look);
     return () => {
       gone = true;
-      data.subscription.unsubscribe();
+      unsubscribe();
       stop();
     };
   }, [id, pathname]);

@@ -6,7 +6,7 @@ import { Avatar } from "../Avatar";
 import { ModelSelect } from "../ModelSelect";
 import { Popup } from "./Popup";
 import { BASE_MODELS } from "@/lib/models";
-import { createClient } from "@/lib/supabase/client";
+import { loadClient } from "@/lib/supabase/on-demand";
 import type { Account } from "@/lib/types";
 
 const OPEN = "atm-edit-profile";
@@ -90,7 +90,7 @@ function ProfileForm({ me }: { me: Saved }) {
     setError(null);
 
     try {
-      const supabase = createClient();
+      const supabase = await loadClient();
       const {
         data: { user },
         error: userError,

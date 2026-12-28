@@ -10,7 +10,7 @@ import { openInvite } from "../InviteDialog";
 import { openEditProfile } from "./EditProfile";
 import { openSettings } from "./Settings";
 import { compact } from "@/lib/format";
-import { createClient } from "@/lib/supabase/client";
+import { loadClient } from "@/lib/supabase/on-demand";
 import type { Account } from "@/lib/types";
 
 /**
@@ -31,8 +31,12 @@ export function AccountPanel({ me, ref }: { me: Account; ref: Ref<HTMLDialogElem
   async function signOut() {
     // WatchAccount sees it, and leaves the portal here and in every other tab.
     setStuck(false);
-    const { error } = await createClient().auth.signOut();
-    if (error) setStuck(true);
+    try {
+      const { error } = await (await loadClient()).auth.signOut();
+      if (error) setStuck(true);
+    } catch {
+      setStuck(true);
+    }
   }
 
   return (
