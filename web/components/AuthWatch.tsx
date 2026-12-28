@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import { onReturn } from "@/lib/on-return";
 import { loadClient } from "@/lib/supabase/on-demand";
 
+const sessionCookies = () => document.cookie.split("; ").filter((cookie) => cookie.startsWith("sb-")).sort().join();
+
 /**
  * The portal stays up while someone moves between its pages, so it has to notice when they sign out
  * or in as somebody else in another tab. Renders nothing.
@@ -15,6 +17,7 @@ export function WatchAccount({ id }: { id: string }) {
 
   useEffect(() => {
     let gone = false;
+    const before = sessionCookies();
     let unsubscribe = () => {};
     const leave = (now: string | null) => {
       if (gone || now === id) return;
@@ -39,6 +42,8 @@ export function WatchAccount({ id }: { id: string }) {
           else if (event === "SIGNED_IN") leave(session?.user.id ?? null);
         });
         unsubscribe = () => data.subscription.unsubscribe();
+        // Signed out, or in as somebody else, while the library was on its way.
+        if (sessionCookies() !== before) look();
       })
       .catch(() => {});
     const stop = onReturn(look);
