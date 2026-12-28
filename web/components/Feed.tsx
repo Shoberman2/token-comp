@@ -8,15 +8,17 @@ import { Avatar } from "./Avatar";
 import { FollowButton } from "./FollowButton";
 import { TokenMark } from "./Logo";
 import { compact } from "@/lib/format";
-import type { Burn, Suggestion } from "@/lib/types";
+import type { Burn, FirstFeed, Suggestion } from "@/lib/types";
 
-export function Feed({ signedIn }: { signedIn: boolean }) {
-  const [burns, setBurns] = useState<Burn[] | null>(null);
-  const [viewerId, setViewerId] = useState<string | null>(null);
+const SUGGESTED = 12;
+
+export function Feed({ signedIn, first }: { signedIn: boolean; first: FirstFeed | null }) {
+  const [burns, setBurns] = useState<Burn[] | null>(first?.burns ?? null);
+  const [viewerId, setViewerId] = useState<string | null>(first?.viewerId ?? null);
   const [notice, setNotice] = useState("");
   const [revision, setRevision] = useState(0);
   // Null until they arrive, so nobody is told there is no one to follow too early.
-  const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
+  const [suggestions, setSuggestions] = useState<Suggestion[] | null>(first?.suggestions?.slice(0, SUGGESTED) ?? null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -37,7 +39,7 @@ export function Feed({ signedIn }: { signedIn: boolean }) {
     fetch("/api/discover", { signal })
       .then((r) => r.json())
       .then((d) => {
-        if (!signal.aborted) setSuggestions((d.suggestions as Suggestion[]).slice(0, 12));
+        if (!signal.aborted) setSuggestions((d.suggestions as Suggestion[]).slice(0, SUGGESTED));
       })
       .catch(() => {});
     return () => controller.abort();

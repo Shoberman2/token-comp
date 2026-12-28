@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Trophy } from "lucide-react";
 import { Avatar } from "./Avatar";
@@ -12,13 +12,17 @@ import { Counter } from "./Counter";
 import { compact } from "@/lib/format";
 import type { Burn, Profile } from "@/lib/types";
 
+type Loaded = { profile: Profile; isFollowing: boolean; isSelf: boolean };
+
 /**
  * Someone's public profile. Others see who they are, their streak and how many tokens they burn,
  * and the days they posted. Each post has that day's models and cost; the sums are on their own Usage page.
  * On a computer: who they are on the left, the numbers and posts on the right.
  */
-export function ProfileView({ handle, insights }: { handle?: string; insights?: React.ReactNode }) {
-  const [data, setData] = useState<{ profile: Profile; isFollowing: boolean; isSelf: boolean } | null>(null);
+export function ProfileView({ handle, first = null, insights }: { handle?: string; first?: Loaded | null; insights?: React.ReactNode }) {
+  // What came with the page shows at once. It is still read again: going back can bring an older page.
+  const [data, setData] = useState<Loaded | null>(first);
+  const reads = useRef(0);
   const [missing, setMissing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [notice, setNotice] = useState("");
@@ -27,8 +31,10 @@ export function ProfileView({ handle, insights }: { handle?: string; insights?: 
 
   const load = useCallback(() => {
     if (!target) return;
+    const read = ++reads.current;
     fetch(`/api/profile?handle=${encodeURIComponent(target)}`)
       .then(async (res) => {
+        if (read !== reads.current) return null;
         if (res.status === 404) {
           setMissing(true);
           return null;
@@ -37,7 +43,7 @@ export function ProfileView({ handle, insights }: { handle?: string; insights?: 
         return res.json();
       })
       .then((next) => {
-        if (next) setData(next);
+        if (next && read === reads.current) setData(next);
       })
       .catch(() => {});
   }, [target]);
@@ -186,16 +192,20 @@ export function ProfileView({ handle, insights }: { handle?: string; insights?: 
   );
 }
 
+const stay = () => () => {};
+
 /** Posted days as rows: the date and the tokens, with a bar against their biggest day. */
 function BurnList({ burns }: { burns: Burn[] }) {
   const top = Math.max(1, ...burns.map((b) => b.tokens));
+  // The server doesn't know the reader's time zone. The first render matches it, then their own takes over.
+  const timeZone = useSyncExternalStore(stay, () => undefined, () => "UTC");
   return (
     <ol className="-mx-3 flex flex-col">
       {burns.map((b) => (
         <li key={b.id}>
           <Link href={`/b/${b.id}`} className="group flex items-center gap-5 rounded-2xl px-3 py-3 transition hover:bg-panel-2">
             <span className="w-28 shrink-0 text-[15px] text-fog sm:w-32">
-              {new Date(b.createdAt).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}
+              {new Date(b.createdAt).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone })}
             </span>
             <span className="hidden h-2 min-w-0 flex-1 rounded-full bg-panel-2 group-hover:bg-ash sm:block" aria-hidden>
               <span className="block h-2 rounded-full bg-bone" style={{ width: `${Math.max(3, (b.tokens / top) * 100)}%` }} />

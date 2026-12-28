@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { animate, useInView } from "motion/react";
 import { compact, withCommas } from "@/lib/format";
 
 export function Counter({
@@ -16,23 +15,33 @@ export function Counter({
   duration?: number;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
-  // Vertical margin only: a narrow number near the left edge must still count as in view.
-  const inView = useInView(ref, { once: true, margin: "-40px 0px" });
   const fmt = format === "full" ? withCommas : compact;
 
   useEffect(() => {
-    if (!inView) return;
     const node = ref.current;
     if (!node) return;
-    const controls = animate(0, value, {
-      duration,
-      ease: [0.22, 1, 0.36, 1],
-      onUpdate(v) {
-        node.textContent = fmt(v);
+    let frame = 0;
+    const seen = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        seen.disconnect();
+        const start = performance.now();
+        const step = (now: number) => {
+          const t = Math.min(1, Math.max(0, (now - start) / (duration * 1000)));
+          node.textContent = fmt(value * (1 - (1 - t) ** 5)); // fast, then settles
+          if (t < 1) frame = requestAnimationFrame(step);
+        };
+        frame = requestAnimationFrame(step);
       },
-    });
-    return () => controls.stop();
-  }, [inView, value, duration]); // eslint-disable-line react-hooks/exhaustive-deps
+      // Vertical margin only: a narrow number near the left edge must still count as in view.
+      { rootMargin: "-40px 0px" },
+    );
+    seen.observe(node);
+    return () => {
+      seen.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [value, duration]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <span ref={ref} className={`tabular ${className ?? ""}`}>

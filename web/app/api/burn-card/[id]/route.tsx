@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { ImageResponse } from "next/og";
 import { compact } from "@/lib/format";
 import { geistFonts } from "@/lib/og-fonts";
@@ -14,6 +15,25 @@ export const runtime = "nodejs";
 const SIZE = 1200;
 const POCKET = 640; // where the pocket starts
 const FIRST = 150; // the 4:3 crop hides everything above this
+
+// Two models from one family share a color, so the edge between their cards has to show.
+// The soft shadow along a card's top edge, 0 -8px 34px at 22%, as thin layers. A real blur draws the
+// same picture but took the server three seconds.
+const RADIUS = 64;
+const ROOM = 60; // above the edge
+// How dark the blur is `out` pixels from the edge.
+const dark = (out: number) => 0.22 / (1 + Math.exp(out / 10));
+// Widest first. Anything further in than these is hidden behind the card.
+const SHADOW = Array.from({ length: 12 }, (_, i) => 40 - i * 4).map((out, i) => {
+  const under = i ? dark(out + 2) : 0;
+  const r = RADIUS + out;
+  const y = ROOM - 8 - out;
+  const bottom = ROOM + RADIUS;
+  return {
+    d: `M${-out} ${bottom}V${y + r}A${r} ${r} 0 0 1 ${r - out} ${y}H${SIZE + out - r}A${r} ${r} 0 0 1 ${SIZE + out} ${y + r}V${bottom}Z`,
+    opacity: ((dark(out - 2) - under) / (1 - under)).toFixed(4),
+  };
+});
 
 type Row = { name: string; tokens: number };
 
@@ -74,30 +94,36 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       }}
     >
       {cards.map((card, i) => (
-        <div
-          key={card.name}
-          style={{
-            position: "absolute",
-            left: 0,
-            top: i === 0 ? 0 : FIRST + i * lip,
-            width: SIZE,
-            height: SIZE,
-            display: "flex",
-            justifyContent: "space-between",
-            padding: `${i === 0 ? FIRST + 34 : 34}px ${inset}px 0`,
-            borderRadius: i === 0 ? 0 : 64,
-            // Two models from one family share a color, so the edge has to show.
-            boxShadow: "0 -8px 34px rgba(16, 16, 24, 0.22)",
-            background: card.stock.paper,
-            color: card.stock.ink,
-            fontSize: 48,
-            fontWeight: 600,
-            letterSpacing: -1.6,
-          }}
-        >
-          <span style={{ maxWidth: 1000 - inset * 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{card.name}</span>
-          <span>{compact(card.tokens)}</span>
-        </div>
+        <Fragment key={card.name}>
+          {i === 0 ? null : (
+            <svg width={SIZE} height={ROOM + RADIUS} viewBox={`0 0 ${SIZE} ${ROOM + RADIUS}`} style={{ position: "absolute", left: 0, top: FIRST + i * lip - ROOM }}>
+              {SHADOW.map(({ d, opacity }) => (
+                <path key={d} d={d} fill="#101018" fillOpacity={opacity} />
+              ))}
+            </svg>
+          )}
+          <div
+            style={{
+              position: "absolute",
+              left: 0,
+              top: i === 0 ? 0 : FIRST + i * lip,
+              width: SIZE,
+              height: SIZE,
+              display: "flex",
+              justifyContent: "space-between",
+              padding: `${i === 0 ? FIRST + 34 : 34}px ${inset}px 0`,
+              borderRadius: i === 0 ? 0 : RADIUS,
+              background: card.stock.paper,
+              color: card.stock.ink,
+              fontSize: 48,
+              fontWeight: 600,
+              letterSpacing: -1.6,
+            }}
+          >
+            <span style={{ maxWidth: 1000 - inset * 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{card.name}</span>
+            <span>{compact(card.tokens)}</span>
+          </div>
+        </Fragment>
       ))}
       <div
         style={{

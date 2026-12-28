@@ -2,19 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { onReturn } from "@/lib/on-return";
 import { createClient } from "@/lib/supabase/client";
-
-const RETURNS = ["focus", "pageshow", "visibilitychange"] as const;
-
-function onReturn(check: () => void) {
-  const seen = () => {
-    if (!document.hidden) check();
-  };
-  for (const name of RETURNS) (name === "visibilitychange" ? document : window).addEventListener(name, seen);
-  return () => {
-    for (const name of RETURNS) (name === "visibilitychange" ? document : window).removeEventListener(name, seen);
-  };
-}
 
 /**
  * The portal stays up while someone moves between its pages, so it has to notice when they sign out
@@ -51,29 +40,6 @@ export function WatchAccount({ id }: { id: string }) {
       stop();
     };
   }, [id, pathname]);
-
-  return null;
-}
-
-// Long sessions are cut into .0, .1 and so on. The verifier of a sign-in under way is not a session.
-const hasSession = () => /(?:^|;\s*)sb-[^=;]*-auth-token(?:\.\d+)?=/.test(document.cookie);
-
-/** The website, open in a tab while someone signs in in another: it makes way for the portal. */
-export function WatchVisitor() {
-  const pathname = usePathname();
-  // A session that was there before and didn't count (expired, say) is no reason to load again.
-  const before = useRef<boolean | null>(null);
-
-  useEffect(() => {
-    before.current ??= hasSession();
-    const check = () => {
-      const now = hasSession();
-      if (now && !before.current) window.location.reload();
-      before.current = now;
-    };
-    check();
-    return onReturn(check);
-  }, [pathname]);
 
   return null;
 }

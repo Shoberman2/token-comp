@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { TokenMark } from "./Logo";
-import { WatchVisitor } from "./AuthWatch";
 import { SiteNav } from "./SiteNav";
+import { WatchVisitor } from "./WatchVisitor";
 import { COMPANY_LEGAL } from "@/lib/site";
 import { TOOLS } from "@/lib/tools";
 

@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { followCounts, getUserById } from "./social";
+import { followCountsById, getUserById } from "./social";
 import { profileStats } from "./store";
 import { createServerSupabaseClient, getCurrentSupabaseUser } from "./supabase/server";
 import type { Account } from "./types";
@@ -20,13 +20,14 @@ export const account = cache(async (): Promise<Account | null> => {
   const supabase = await createServerSupabaseClient();
   if (!supabase) return null;
 
-  const [person, stats, code, teams] = await Promise.all([
+  const [person, stats, code, teams, follows] = await Promise.all([
     getUserById(user.id, supabase).catch(() => undefined),
     profileStats(user.id, supabase).catch(() => null),
     supabase.rpc("my_join_code"),
     supabase.from("organization_members").select("organizations(name, slug)").eq("user_id", user.id),
+    followCountsById(user.id, supabase).catch(() => null),
   ]);
-  const counts = person ? await followCounts(person.handle, supabase).catch(() => null) : null;
+  const counts = person ? follows : null;
 
   return {
     id: user.id,

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
 import { UsagePage } from "@/components/portal/UsagePage";
-import { account } from "@/lib/account";
+import { account, viewer } from "@/lib/account";
 import { todayKey, usageDays } from "@/lib/insights";
 
 export const metadata = {
@@ -13,9 +13,10 @@ export const metadata = {
 // The portal's first screen. It keeps the address /profile, which the command, the iPhone app and
 // old links open. Who you are is under your picture; what others see is /u/<handle>.
 export default async function YourUsagePage() {
-  const me = await account();
+  const user = await viewer();
+  if (!user) redirect("/login?mode=sign-in&next=/profile");
+  const [me, days] = await Promise.all([account(), usageDays(user.id)]);
   if (!me) redirect("/login?mode=sign-in&next=/profile");
-  const days = await usageDays(me.id);
 
   return (
     <div className="flex flex-col gap-8">

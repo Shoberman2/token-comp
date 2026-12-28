@@ -25,10 +25,11 @@ function posted(e: BoardEntry) {
   return `${e.posts} burn${e.posts === 1 ? "" : "s"}${e.lastBurnAt ? ` · ${timeAgo(e.lastBurnAt)} ago` : ""}`;
 }
 
-export function Ranks() {
+/** `week` is everyone's last 7 days, which the page opens on. The other ranks load when asked for. */
+export function Ranks({ week }: { week: Board | null }) {
   const [scope, setScope] = useState<Scope>("everyone");
   const [range, setRange] = useState<Range>("week");
-  const [loaded, setLoaded] = useState<Record<string, Loaded>>({});
+  const [loaded, setLoaded] = useState<Record<string, Loaded>>(week ? { "everyone:week": { board: week, failed: false } } : {});
   const [attempt, setAttempt] = useState(0);
 
   // The range asked for, or the next wider one that has people in it.
@@ -130,7 +131,7 @@ function BoardView({ board, scope, asked, shown }: { board: Board; scope: Scope;
                           {e.rank}. {e.handle === mine?.handle ? "You" : e.displayName}
                         </span>
                         <span className={`${styles.tokens} tabular`}>{compact(e.totalTokens)}</span>
-                        <span className={styles.more}>{posted(e)}</span>
+                        <span className={styles.more} suppressHydrationWarning>{posted(e)}</span>
                       </span>
                       <svg viewBox="0 0 245 225" className={styles.art} aria-hidden>
                         {foldArt(3 - place).map(({ d, dx, dy, shadow, face, edge }, layer) => (
@@ -244,7 +245,7 @@ function Row({ e, me, share }: { e: BoardEntry; me: boolean; share: number }) {
       <span aria-hidden className="hidden h-2.5 rounded-full bg-bone @3xl/page:block" style={{ width: `${Math.max(1, share * 100)}%` }} />
       <span className="text-right">
         <span className="block font-display text-[19px] font-bold tabular">{compact(e.totalTokens)}</span>
-        <span className="block whitespace-nowrap text-[14px] text-fog">{posted(e)}</span>
+        <span className="block whitespace-nowrap text-[14px] text-fog" suppressHydrationWarning>{posted(e)}</span>
       </span>
     </li>
   );
