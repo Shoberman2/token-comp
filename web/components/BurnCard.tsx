@@ -3,21 +3,21 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { compact, usd, timeAgo, estimateCost } from "@/lib/format";
+import { compact, usd, estimateCost } from "@/lib/format";
+import { Ago } from "./Ago";
 import { Avatar } from "./Avatar";
 import { ModerationActions } from "./ModerationActions";
 import { ShareButton } from "./ShareButton";
 import type { Burn } from "@/lib/types";
 
-/** The first cards are there at once. The ones below fade up as they are scrolled to. */
+/** Cards below the screen fade up as they are scrolled to. Those already on it are left alone. */
 function useFadeUp(index: number) {
   const ref = useRef<HTMLElement>(null);
-  const [waits] = useState(index > 1);
   const [delay] = useState(Math.min(index, 6) * 40);
 
   useEffect(() => {
     const card = ref.current;
-    if (!waits || !card) return;
+    if (!card || card.getBoundingClientRect().top < window.innerHeight) return;
     const seen = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) return;
@@ -33,11 +33,15 @@ function useFadeUp(index: number) {
       },
       { rootMargin: "-60px" },
     );
+    card.style.opacity = "0";
     seen.observe(card);
-    return () => seen.disconnect();
-  }, [waits, delay]);
+    return () => {
+      seen.disconnect();
+      card.style.opacity = "";
+    };
+  }, [delay]);
 
-  return { ref, style: waits ? { opacity: 0 } : undefined };
+  return ref;
 }
 
 export function BurnCard({
@@ -49,7 +53,7 @@ export function BurnCard({
   onModerated?: (action: "report" | "block") => void;
 }) {
   const router = useRouter();
-  const fadeUp = useFadeUp(index);
+  const card = useFadeUp(index);
   const [notice, setNotice] = useState("");
 
   const cost = burn.cost ?? estimateCost(burn.tokens);
@@ -58,7 +62,7 @@ export function BurnCard({
   const image = wallet ? `${burn.imageUrl}${burn.imageUrl.includes("?") ? "&" : "?"}fit=web` : burn.imageUrl;
   return (
     <article
-      {...fadeUp}
+      ref={card}
       className="glass card-hover overflow-hidden rounded-[24px]"
     >
       <div className="relative z-10 flex items-center">
@@ -68,7 +72,7 @@ export function BurnCard({
             <div className="truncate text-[15px] font-semibold text-bone">{burn.displayName}</div>
             <div className="truncate text-[14px] text-fog">@{burn.handle}</div>
           </div>
-          <div className="text-[14px] text-dim" suppressHydrationWarning>{timeAgo(burn.createdAt)}</div>
+          <div className="text-[14px] text-dim"><Ago at={burn.createdAt} /></div>
         </Link>
         {burn.userId && burn.userId !== viewerId && (
           <div className="mr-2">

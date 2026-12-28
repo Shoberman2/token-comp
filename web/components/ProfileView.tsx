@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Trophy } from "lucide-react";
 import { Avatar } from "./Avatar";
@@ -10,6 +10,8 @@ import { NudgeButton } from "./NudgeButton";
 import { openEditProfile } from "./portal/EditProfile";
 import { Counter } from "./Counter";
 import { compact } from "@/lib/format";
+import { useFirst } from "@/lib/use-first";
+import { useHydrated } from "@/lib/use-hydrated";
 import type { Burn, Profile } from "@/lib/types";
 
 type Loaded = { profile: Profile; isFollowing: boolean; isSelf: boolean };
@@ -19,8 +21,9 @@ type Loaded = { profile: Profile; isFollowing: boolean; isSelf: boolean };
  * and the days they posted. Each post has that day's models and cost; the sums are on their own Usage page.
  * On a computer: who they are on the left, the numbers and posts on the right.
  */
-export function ProfileView({ handle, first = null, insights }: { handle?: string; first?: Loaded | null; insights?: React.ReactNode }) {
-  // What came with the page shows at once. It is still read again: going back can bring an older page.
+export function ProfileView({ handle, first: sent = null, insights }: { handle?: string; first?: Loaded | null; insights?: React.ReactNode }) {
+  // What came with the page shows at once. The rest of a long list of days comes with the next read.
+  const first = useFirst(sent);
   const [data, setData] = useState<Loaded | null>(first);
   const reads = useRef(0);
   const [missing, setMissing] = useState(false);
@@ -192,13 +195,11 @@ export function ProfileView({ handle, first = null, insights }: { handle?: strin
   );
 }
 
-const stay = () => () => {};
-
 /** Posted days as rows: the date and the tokens, with a bar against their biggest day. */
 function BurnList({ burns }: { burns: Burn[] }) {
   const top = Math.max(1, ...burns.map((b) => b.tokens));
   // The server doesn't know the reader's time zone. The first render matches it, then their own takes over.
-  const timeZone = useSyncExternalStore(stay, () => undefined, () => "UTC");
+  const timeZone = useHydrated() ? undefined : "UTC";
   return (
     <ol className="-mx-3 flex flex-col">
       {burns.map((b) => (

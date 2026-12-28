@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Flame } from "lucide-react";
+import { Ago } from "../Ago";
 import { Avatar } from "../Avatar";
 import { openInvite } from "../InviteDialog";
 import { NudgeButton } from "../NudgeButton";
 import { RangeTabs } from "../RangeTabs";
-import { compact, timeAgo } from "@/lib/format";
+import { compact } from "@/lib/format";
 import { during, nextStep, ranked, type Scope } from "@/lib/ranks";
+import { useFirst } from "@/lib/use-first";
 import { foldArt, palette } from "@/lib/wallet";
 import { type Board, type BoardEntry, type Range } from "@/lib/types";
 import styles from "../connect-wallet.module.css";
@@ -22,11 +24,17 @@ const CARDS = 4;
 
 /** "3 burns · 2h ago", as in how much and how recent. */
 function posted(e: BoardEntry) {
-  return `${e.posts} burn${e.posts === 1 ? "" : "s"}${e.lastBurnAt ? ` · ${timeAgo(e.lastBurnAt)} ago` : ""}`;
+  return (
+    <>
+      {`${e.posts} burn${e.posts === 1 ? "" : "s"}`}
+      {e.lastBurnAt ? <> · <Ago at={e.lastBurnAt} /> ago</> : null}
+    </>
+  );
 }
 
 /** `week` is everyone's last 7 days, which the page opens on. The other ranks load when asked for. */
-export function Ranks({ week }: { week: Board | null }) {
+export function Ranks({ week: sent }: { week: Board | null }) {
+  const week = useFirst(sent);
   const [scope, setScope] = useState<Scope>("everyone");
   const [range, setRange] = useState<Range>("week");
   const [loaded, setLoaded] = useState<Record<string, Loaded>>(week ? { "everyone:week": { board: week, failed: false } } : {});
@@ -131,7 +139,7 @@ function BoardView({ board, scope, asked, shown }: { board: Board; scope: Scope;
                           {e.rank}. {e.handle === mine?.handle ? "You" : e.displayName}
                         </span>
                         <span className={`${styles.tokens} tabular`}>{compact(e.totalTokens)}</span>
-                        <span className={styles.more} suppressHydrationWarning>{posted(e)}</span>
+                        <span className={styles.more}>{posted(e)}</span>
                       </span>
                       <svg viewBox="0 0 245 225" className={styles.art} aria-hidden>
                         {foldArt(3 - place).map(({ d, dx, dy, shadow, face, edge }, layer) => (
@@ -245,7 +253,7 @@ function Row({ e, me, share }: { e: BoardEntry; me: boolean; share: number }) {
       <span aria-hidden className="hidden h-2.5 rounded-full bg-bone @3xl/page:block" style={{ width: `${Math.max(1, share * 100)}%` }} />
       <span className="text-right">
         <span className="block font-display text-[19px] font-bold tabular">{compact(e.totalTokens)}</span>
-        <span className="block whitespace-nowrap text-[14px] text-fog" suppressHydrationWarning>{posted(e)}</span>
+        <span className="block whitespace-nowrap text-[14px] text-fog">{posted(e)}</span>
       </span>
     </li>
   );

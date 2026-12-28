@@ -8,11 +8,13 @@ import { Avatar } from "./Avatar";
 import { FollowButton } from "./FollowButton";
 import { TokenMark } from "./Logo";
 import { compact } from "@/lib/format";
+import { useFirst } from "@/lib/use-first";
 import type { Burn, FirstFeed, Suggestion } from "@/lib/types";
 
 const SUGGESTED = 12;
 
-export function Feed({ signedIn, first }: { signedIn: boolean; first: FirstFeed | null }) {
+export function Feed({ signedIn, first: sent }: { signedIn: boolean; first: FirstFeed | null }) {
+  const first = useFirst(sent);
   const [burns, setBurns] = useState<Burn[] | null>(first?.burns ?? null);
   const [viewerId, setViewerId] = useState<string | null>(first?.viewerId ?? null);
   const [notice, setNotice] = useState("");
