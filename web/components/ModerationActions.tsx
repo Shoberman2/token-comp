@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { SUPPORT_EMAIL } from "@/lib/site";
+import { forgetFirst } from "@/lib/use-first";
 
 type Action = "report" | "block";
 
@@ -50,6 +51,7 @@ export function ModerationActions({
         const data = await response.json().catch(() => null);
         throw new Error(data?.error ?? "Could not complete this action. Try again.");
       }
+      if (!reporting) forgetFirst();
       dialog.current?.close();
       if (menu.current) menu.current.open = false;
       onComplete(action);

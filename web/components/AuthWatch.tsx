@@ -2,19 +2,10 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { onReturn } from "@/lib/on-return";
+import { loadClient } from "@/lib/supabase/on-demand";
 
-const RETURNS = ["focus", "pageshow", "visibilitychange"] as const;
-
-function onReturn(check: () => void) {
-  const seen = () => {
-    if (!document.hidden) check();
-  };
-  for (const name of RETURNS) (name === "visibilitychange" ? document : window).addEventListener(name, seen);
-  return () => {
-    for (const name of RETURNS) (name === "visibilitychange" ? document : window).removeEventListener(name, seen);
-  };
-}
+const sessionCookies = () => document.cookie.split("; ").filter((cookie) => cookie.startsWith("sb-")).sort().join();
 
 /**
  * The portal stays up while someone moves between its pages, so it has to notice when they sign out
@@ -25,8 +16,9 @@ export function WatchAccount({ id }: { id: string }) {
   const first = useRef(true);
 
   useEffect(() => {
-    const auth = createClient().auth;
     let gone = false;
+    const before = sessionCookies();
+    let unsubscribe = () => {};
     const leave = (now: string | null) => {
       if (gone || now === id) return;
       gone = true;
@@ -34,46 +26,33 @@ export function WatchAccount({ id }: { id: string }) {
       else window.location.assign("/login?mode=sign-in");
     };
     async function check() {
-      const { data, error } = await auth.getSession();
+      const { data, error } = await (await loadClient()).auth.getSession();
       if (!error) leave(data.session?.user.id ?? null);
     }
+    // Offline, say. The next return to this tab tries again.
+    const look = () => void check().catch(() => {});
     // The server decided a moment ago that this is the right person. Look again on the next page.
     if (first.current) first.current = false;
-    else void check();
-    const { data } = auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT") leave(null);
-      else if (event === "SIGNED_IN") leave(session?.user.id ?? null);
-    });
-    const stop = onReturn(() => void check());
+    else look();
+    loadClient()
+      .then(({ auth }) => {
+        if (gone) return;
+        const { data } = auth.onAuthStateChange((event, session) => {
+          if (event === "SIGNED_OUT") leave(null);
+          else if (event === "SIGNED_IN") leave(session?.user.id ?? null);
+        });
+        unsubscribe = () => data.subscription.unsubscribe();
+        // Signed out, or in as somebody else, while the library was on its way.
+        if (sessionCookies() !== before) look();
+      })
+      .catch(() => {});
+    const stop = onReturn(look);
     return () => {
       gone = true;
-      data.subscription.unsubscribe();
+      unsubscribe();
       stop();
     };
   }, [id, pathname]);
-
-  return null;
-}
-
-// Long sessions are cut into .0, .1 and so on. The verifier of a sign-in under way is not a session.
-const hasSession = () => /(?:^|;\s*)sb-[^=;]*-auth-token(?:\.\d+)?=/.test(document.cookie);
-
-/** The website, open in a tab while someone signs in in another: it makes way for the portal. */
-export function WatchVisitor() {
-  const pathname = usePathname();
-  // A session that was there before and didn't count (expired, say) is no reason to load again.
-  const before = useRef<boolean | null>(null);
-
-  useEffect(() => {
-    before.current ??= hasSession();
-    const check = () => {
-      const now = hasSession();
-      if (now && !before.current) window.location.reload();
-      before.current = now;
-    };
-    check();
-    return onReturn(check);
-  }, [pathname]);
 
   return null;
 }

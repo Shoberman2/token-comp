@@ -295,17 +295,19 @@ export async function followCounts(handle: string, client?: ServerSupabaseClient
     const supabase = client ?? (await createServerSupabaseClient());
     const user = await getUser(h, supabase);
     if (!supabase || !user?.id) return { followers: 0, following: 0 };
-
-    const [{ count: followers, error: followersError }, { count: following, error: followingError }] =
-      await Promise.all([
-        supabase.from("follows").select("*", { count: "exact", head: true }).eq("following_id", user.id),
-        supabase.from("follows").select("*", { count: "exact", head: true }).eq("follower_id", user.id),
-      ]);
-
-    if (followersError) throw followersError;
-    if (followingError) throw followingError;
-    return { followers: followers ?? 0, following: following ?? 0 };
+    return followCountsById(user.id, supabase);
   }
 
   return { followers: 0, following: 0 };
+}
+
+export async function followCountsById(id: string, supabase: ServerSupabaseClient): Promise<{ followers: number; following: number }> {
+  const [{ count: followers, error: followersError }, { count: following, error: followingError }] = await Promise.all([
+    supabase.from("follows").select("*", { count: "exact", head: true }).eq("following_id", id),
+    supabase.from("follows").select("*", { count: "exact", head: true }).eq("follower_id", id),
+  ]);
+
+  if (followersError) throw followersError;
+  if (followingError) throw followingError;
+  return { followers: followers ?? 0, following: following ?? 0 };
 }

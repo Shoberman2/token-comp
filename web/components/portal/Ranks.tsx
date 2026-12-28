@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Flame } from "lucide-react";
+import { Ago } from "../Ago";
 import { Avatar } from "../Avatar";
 import { openInvite } from "../InviteDialog";
 import { NudgeButton } from "../NudgeButton";
 import { RangeTabs } from "../RangeTabs";
-import { compact, timeAgo } from "@/lib/format";
+import { compact } from "@/lib/format";
 import { during, nextStep, ranked, type Scope } from "@/lib/ranks";
+import { useFirst } from "@/lib/use-first";
 import { foldArt, palette } from "@/lib/wallet";
 import { type Board, type BoardEntry, type Range } from "@/lib/types";
 import styles from "../connect-wallet.module.css";
@@ -22,13 +24,20 @@ const CARDS = 4;
 
 /** "3 burns · 2h ago", as in how much and how recent. */
 function posted(e: BoardEntry) {
-  return `${e.posts} burn${e.posts === 1 ? "" : "s"}${e.lastBurnAt ? ` · ${timeAgo(e.lastBurnAt)} ago` : ""}`;
+  return (
+    <>
+      {`${e.posts} burn${e.posts === 1 ? "" : "s"}`}
+      {e.lastBurnAt ? <> · <Ago at={e.lastBurnAt} /> ago</> : null}
+    </>
+  );
 }
 
-export function Ranks() {
+/** `week` is everyone's last 7 days, which the page opens on. The other ranks load when asked for. */
+export function Ranks({ week: sent }: { week: Board | null }) {
+  const week = useFirst(sent);
   const [scope, setScope] = useState<Scope>("everyone");
   const [range, setRange] = useState<Range>("week");
-  const [loaded, setLoaded] = useState<Record<string, Loaded>>({});
+  const [loaded, setLoaded] = useState<Record<string, Loaded>>(week ? { "everyone:week": { board: week, failed: false } } : {});
   const [attempt, setAttempt] = useState(0);
 
   // The range asked for, or the next wider one that has people in it.

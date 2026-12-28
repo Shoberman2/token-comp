@@ -14,6 +14,12 @@ export function FollowButton({
   onChange?: (following: boolean) => void;
 }) {
   const [following, setFollowing] = useState(initialFollowing);
+  // The page can look again and find a newer answer.
+  const [given, setGiven] = useState(initialFollowing);
+  if (given !== initialFollowing) {
+    setGiven(initialFollowing);
+    setFollowing(initialFollowing);
+  }
   const [busy, setBusy] = useState(false);
 
   async function toggle() {

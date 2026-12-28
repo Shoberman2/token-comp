@@ -2,13 +2,47 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { motion } from "motion/react";
-import { compact, usd, timeAgo, estimateCost } from "@/lib/format";
+import { useEffect, useRef, useState } from "react";
+import { compact, usd, estimateCost } from "@/lib/format";
+import { Ago } from "./Ago";
 import { Avatar } from "./Avatar";
 import { ModerationActions } from "./ModerationActions";
 import { ShareButton } from "./ShareButton";
 import type { Burn } from "@/lib/types";
+
+/** Cards below the screen fade up as they are scrolled to. Those already on it are left alone. */
+function useFadeUp(index: number) {
+  const ref = useRef<HTMLElement>(null);
+  const [delay] = useState(Math.min(index, 6) * 40);
+
+  useEffect(() => {
+    const card = ref.current;
+    if (!card || card.getBoundingClientRect().top < window.innerHeight) return;
+    const seen = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        seen.disconnect();
+        card.style.opacity = "";
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        card.animate([{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, transform: "none" }], {
+          duration: 300,
+          delay,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          fill: "backwards",
+        });
+      },
+      { rootMargin: "-60px" },
+    );
+    card.style.opacity = "0";
+    seen.observe(card);
+    return () => {
+      seen.disconnect();
+      card.style.opacity = "";
+    };
+  }, [delay]);
+
+  return ref;
+}
 
 export function BurnCard({
   burn, index = 0, viewerId, onModerated,
@@ -19,6 +53,7 @@ export function BurnCard({
   onModerated?: (action: "report" | "block") => void;
 }) {
   const router = useRouter();
+  const card = useFadeUp(index);
   const [notice, setNotice] = useState("");
 
   const cost = burn.cost ?? estimateCost(burn.tokens);
@@ -26,11 +61,8 @@ export function BurnCard({
   const wallet = burn.imageUrl.includes("/api/burn-card/");
   const image = wallet ? `${burn.imageUrl}${burn.imageUrl.includes("?") ? "&" : "?"}fit=web` : burn.imageUrl;
   return (
-    <motion.article
-      initial={{ opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-60px" }}
-      transition={{ delay: Math.min(index, 6) * 0.04, ease: [0.22, 1, 0.36, 1] }}
+    <article
+      ref={card}
       className="glass card-hover overflow-hidden rounded-[24px]"
     >
       <div className="relative z-10 flex items-center">
@@ -40,7 +72,7 @@ export function BurnCard({
             <div className="truncate text-[15px] font-semibold text-bone">{burn.displayName}</div>
             <div className="truncate text-[14px] text-fog">@{burn.handle}</div>
           </div>
-          <div className="text-[14px] text-dim">{timeAgo(burn.createdAt)}</div>
+          <div className="text-[14px] text-dim"><Ago at={burn.createdAt} /></div>
         </Link>
         {burn.userId && burn.userId !== viewerId && (
           <div className="mr-2">
@@ -69,7 +101,8 @@ export function BurnCard({
           src={image}
           alt={`${burn.displayName}'s token usage`}
           className={`${wallet ? "aspect-square" : "aspect-[4/5]"} w-full object-cover sm:aspect-[4/3]`}
-          loading="lazy"
+          loading={index === 0 ? "eager" : "lazy"}
+          fetchPriority={index === 0 ? "high" : undefined}
         />
         {wallet ? null : (
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
@@ -108,6 +141,6 @@ export function BurnCard({
           text={`@${burn.handle} burned ${compact(burn.tokens)} AI tokens today.`}
         />
       </div>
-    </motion.article>
+    </article>
   );
 }

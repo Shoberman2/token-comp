@@ -138,3 +138,6 @@ export function rangeWindowMs(range: Range): number {
       return Number.POSITIVE_INFINITY;
   }
 }
+
+/** What the feed page already has when it opens. */
+export type FirstFeed = { burns: Burn[]; suggestions: Suggestion[] | null; viewerId: string | null };

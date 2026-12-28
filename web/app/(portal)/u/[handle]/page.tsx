@@ -1,12 +1,21 @@
+import { cache } from "react";
 import { JsonLd } from "@/components/JsonLd";
 import { ProfileView } from "@/components/ProfileView";
 import { PublicStats } from "@/components/PublicStats";
+import { account } from "@/lib/account";
 import { compact } from "@/lib/format";
 import { userInsights } from "@/lib/insights";
+import { isFollowingUserId } from "@/lib/social";
 import { placeOf, profile } from "@/lib/store";
 import { pageMeta } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+
+// The page and its title need the same person: read them once.
+const read = cache((handle: string) => profile(handle));
+
+/** Enough posted days for the first screens. The rest arrive when the profile looks again. */
+const FIRST_DAYS = 90;
 
 export async function generateMetadata({
   params,
@@ -15,7 +24,7 @@ export async function generateMetadata({
 }) {
   const { handle } = await params;
   try {
-    const data = await profile(handle);
+    const data = await read(handle);
     const title = `${data.displayName} (@${data.handle}) AI token usage`;
     const description =
       data.bio ||
@@ -32,10 +41,17 @@ export default async function UserProfilePage({
   params: Promise<{ handle: string }>;
 }) {
   const { handle } = await params;
-  const data = await profile(handle).catch(() => null);
-  const [insights, month] = data?.id
-    ? await Promise.all([userInsights(data.id), createServerSupabaseClient().then((db) => db && placeOf(data.id!, "month", db)).catch(() => null)])
-    : [null, null];
+  const [data, me] = await Promise.all([read(handle).catch(() => null), account()]);
+  const isSelf = Boolean(me && me.id === data?.id);
+  const [insights, month, isFollowing] = data?.id
+    ? await Promise.all([
+        userInsights(data.id),
+        createServerSupabaseClient().then((db) => db && placeOf(data.id!, "month", db)).catch(() => null),
+        // Null when it can't be read: the profile then loads as a whole instead of offering the wrong button.
+        me && !isSelf ? isFollowingUserId(me.id, handle).catch(() => null) : false,
+      ])
+    : [null, null, null];
+  const first = data && isFollowing !== null ? { profile: { ...data, burns: data.burns.slice(0, FIRST_DAYS) }, isFollowing, isSelf } : null;
 
   const url = data?.id ? `${SITE_URL}/u/${data.handle}` : null;
 
@@ -62,7 +78,9 @@ export default async function UserProfilePage({
         />
       ) : null}
       <ProfileView
+        key={handle}
         handle={handle}
+        first={first}
         insights={data ? <PublicStats insights={insights} monthRank={month?.rank ?? null} /> : null}
       />
     </>
